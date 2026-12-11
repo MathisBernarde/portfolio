@@ -279,7 +279,31 @@ function coverHTML(p) {
 }
 
 function applyFilter() {
-    $$('.card', grid).forEach((c) => c.classList.toggle('is-hidden', currentFilter !== 'all' && c.dataset.cat !== currentFilter));
+    const skill = currentFilter.startsWith('skill:') ? SKILLS[+currentFilter.slice(6)] : null;
+    $$('.card', grid).forEach((c) => c.classList.toggle('is-hidden',
+        skill ? !skill[1].includes(c.dataset.id) : currentFilter !== 'all' && c.dataset.cat !== currentFilter));
+    renderSkillChip();
+}
+
+/* Pastille « Compétence : PHP ✕ » quand la grille est filtrée depuis la matrice */
+function renderSkillChip() {
+    let chip = $('#skill-chip');
+    if (!currentFilter.startsWith('skill:')) { if (chip) chip.remove(); return; }
+    const si = +currentFilter.slice(6);
+    const label = LANG === 'en' ? SKILLS_EN[si] : SKILLS[si][0];
+    if (!chip) {
+        chip = document.createElement('button');
+        chip.id = 'skill-chip';
+        chip.className = 'chip chip--skill is-on';
+        chip.addEventListener('click', () => {
+            currentFilter = 'all';
+            $$('.chip[data-filter]').forEach((b) => { const on = b.dataset.filter === 'all'; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+            applyFilter();
+        });
+        $('.filters').appendChild(chip);
+    }
+    chip.setAttribute('aria-label', t().skillClear);
+    chip.innerHTML = `${t().skillFilter} : <strong>${esc(label)}</strong> <span aria-hidden="true">✕</span>`;
 }
 
 function renderGrid() {
@@ -401,6 +425,12 @@ function renderSheet(id, { animate = true } = {}) {
         sheetBody.classList.remove('is-anim');
         void sheetBody.offsetWidth;
         sheetBody.classList.add('is-anim');
+        // Chaque titre se « déchiffre » quand son bloc apparaît, les chiffres clés comptent
+        $$('.sx', sheetBody).forEach((block) => {
+            const delay = parseInt(block.style.getPropertyValue('--d') || 0, 10) * 70 + 160;
+            $$('h4.mono', block).forEach((h) => setTimeout(() => decrypt(h), delay));
+            $$('.sheet__metrics dd', block).forEach((dd) => countUp(dd, delay));
+        });
     }
     return true;
 }
@@ -450,7 +480,7 @@ function renderMatrix() {
         }<th scope="col"><span class="sr-only">${tt.count}</span></th></tr></thead>`;
     const body = `<tbody>${SKILLS.map(([skillFr, ids], si) => {
         const skill = LANG === 'en' ? SKILLS_EN[si] : skillFr;
-        return `<tr data-skill="${si}"><th scope="row">${esc(skill)}</th>${cols.map((p) =>
+        return `<tr data-skill="${si}"><th scope="row"><button class="skill-btn" data-skill="${si}" title="${esc(tt.skillGo)}">${esc(skill)}<span aria-hidden="true">→</span></button></th>${cols.map((p) =>
             `<td data-col="${p.id}">${ids.includes(p.id) ? `<span class="cell" style="--d:${d++}" title="${esc(skill)} — ${esc(p.name)}"></span><span class="sr-only">${tt.yes}</span>` : ''}</td>`).join('')
             }<td class="count">${ids.length}</td></tr>`;
     }).join('')}</tbody>`;
@@ -655,7 +685,21 @@ langHooks.push(() => {
    ========================================================================== */
 document.addEventListener('click', (e) => {
     const open = e.target.closest('[data-open]');
-    if (open) { openSheet(open.dataset.open); return; }
+    if (open) {
+        const cover = open.classList.contains('card__btn') ? $('.cover', open) : null;
+        if (cover) morphOpen(open.dataset.open, cover); else openSheet(open.dataset.open);
+        return;
+    }
+
+    // Matrice : une compétence filtre la grille des projets
+    const sk = e.target.closest('.skill-btn');
+    if (sk) {
+        currentFilter = 'skill:' + sk.dataset.skill;
+        $$('.chip[data-filter]').forEach((b) => { b.classList.remove('is-on'); b.setAttribute('aria-pressed', false); });
+        applyFilter();
+        $('#projets').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+        return;
+    }
 
     const pre = e.target.closest('[data-prefill]');
     if (pre) {
@@ -808,6 +852,133 @@ const deep = location.hash.match(/^#projet-(\w+)$/);
             icon.setAttribute('href', normal);
         }
     });
+})();
+
+/* ==========================================================================
+   ANIMATIONS
+   ========================================================================== */
+
+/* 1. Effet « déchiffrement » : le texte part de caractères aléatoires */
+const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&+=/<>';
+function decrypt(el) {
+    if (reduceMotion || el.children.length) return;
+    const final = el.textContent, n = final.length;
+    if (!n) return;
+    const keep = (c) => /[\s·.,:;!?'’()\-—]/.test(c);
+    const dur = Math.min(900, 28 * n + 260), t0 = performance.now();
+    let written = final;
+    const step = (now) => {
+        if (el.textContent !== written) return; // le texte a changé entre-temps (langue) : on s'arrête
+        const p = Math.min(1, (now - t0) / dur);
+        const fixed = Math.floor(n * p);
+        let s = final.slice(0, fixed);
+        for (let i = fixed; i < n; i++) s += keep(final[i]) ? final[i] : GLYPHS[(Math.random() * GLYPHS.length) | 0];
+        el.textContent = written = p < 1 ? s : final;
+        if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+}
+const decryptIO = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        decryptIO.unobserve(e.target);
+        decrypt(e.target);
+    }
+}, { threshold: 0.6 });
+$$('.eyebrow, .step__t .mono, .hero__kicker').forEach((el) => decryptIO.observe(el));
+
+/* 7. Compteurs : les chiffres clés montent jusqu'à leur valeur */
+function countUp(el, delay = 0) {
+    if (reduceMotion) return;
+    const raw = el.textContent;
+    const m = raw.match(/^([^\d]*?)(\d[\d\s,.\u202f]*\d|\d)(.*)$/);
+    if (!m || /[A-Za-z€$]/.test(m[1]) || /^\//.test(m[3])) return;
+    const num = parseInt(m[2].replace(/[^\d]/g, ''), 10);
+    if (!(num >= 5)) return;
+    const grouped = /[\s,.\u202f]/.test(m[2]);
+    const fmt = new Intl.NumberFormat(t().locale);
+    const t0 = performance.now() + delay, dur = 1200;
+    let written = null;
+    const step = (now) => {
+        if (written !== null && el.textContent !== written) return;
+        const p = Math.max(0, Math.min(1, (now - t0) / dur));
+        const v = Math.round(num * (1 - Math.pow(1 - p, 3)));
+        el.textContent = written = p < 1 ? m[1] + (grouped ? fmt.format(v) : v) + m[3] : raw;
+        if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+}
+const figuresIO = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        figuresIO.unobserve(e.target);
+        $$('dd', e.target).forEach((dd, i) => countUp(dd, i * 120));
+    }
+}, { threshold: 0.6 });
+$$('.figures').forEach((f) => figuresIO.observe(f));
+
+/* 2. Cartes éclairées : un halo suit le curseur, le bord s'illumine */
+if (finePointer && !reduceMotion) {
+    grid.addEventListener('pointermove', (e) => {
+        const b = e.target.closest('.card__btn');
+        if (!b) return;
+        const r = b.getBoundingClientRect();
+        b.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+        b.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+}
+
+/* 3. Transition carte → fiche : la couverture devient l'écran vidéo de la fiche */
+function morphOpen(id, cover) {
+    if (!document.startViewTransition || reduceMotion || sheet.open) { openSheet(id); return; }
+    cover.style.viewTransitionName = 'proj-media';
+    sheet.classList.add('no-slide');
+    const tr = document.startViewTransition(() => {
+        cover.style.viewTransitionName = '';
+        openSheet(id);
+        const screen = $('.vid__screen', sheetBody);
+        if (screen) screen.style.viewTransitionName = 'proj-media';
+    });
+    tr.finished.finally(() => {
+        const screen = $('.vid__screen', sheetBody);
+        if (screen) screen.style.viewTransitionName = '';
+        sheet.classList.remove('no-slide');
+    });
+}
+
+/* 6. Barre du haut : section en cours soulignée + progression de lecture */
+(function sectionIndicator() {
+    const links = $$('.topnav a');
+    const ind = $('.topnav__ind');
+    const byId = { phare: 0, hpb: 0, projets: 1, competences: 2, parcours: 3 };
+    const move = (a) => {
+        links.forEach((l) => l.classList.toggle('is-current', l === a));
+        if (!a) { ind.style.opacity = 0; return; }
+        ind.style.opacity = 1;
+        ind.style.transform = `translateX(${a.offsetLeft}px)`;
+        ind.style.width = a.offsetWidth + 'px';
+    };
+    let current = null;
+    const io2 = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+            if (e.isIntersecting) current = e.target.id;
+            else if (current === e.target.id) current = null;
+        }
+        move(current != null && current in byId ? links[byId[current]] : null);
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    $$('main > section[id]').forEach((s) => io2.observe(s));
+    langHooks.push(() => { const a = $('.topnav a.is-current'); if (a) move(a); });
+
+    // Progression : CSS pur si le navigateur gère les animations liées au défilement
+    if (!CSS.supports('animation-timeline: scroll()')) {
+        const bar = $('.topbar__progress');
+        const upd = () => {
+            const max = document.documentElement.scrollHeight - innerHeight;
+            bar.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+        };
+        addEventListener('scroll', upd, { passive: true });
+        upd();
+    }
 })();
 
 /* ==========================================================================

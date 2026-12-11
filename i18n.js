@@ -97,6 +97,7 @@ const EN = {
     skills_eyebrow: 'Not a wall of logos',
     skills_title: 'Every skill,<br><span class="muted">with the project that proves it.</span>',
     matrix_caption: 'Skills by project',
+    skills_hint: 'Click a skill to see the projects that prove it.',
     skills_also: 'Also practised at school or on my own: Arduino, MongoDB, Kali Linux.',
 
     path_eyebrow: 'Education, experience, projects',
@@ -168,6 +169,7 @@ const T = {
         videoAsk: 'demander une démo →',
         videoLabel: (n) => `Vidéo de présentation : ${n}`,
 
+        skillFilter: 'Compétence', skillClear: 'Retirer ce filtre', skillGo: 'Voir les projets',
         skill: 'Compétence', count: 'Nombre de projets', openSheet: (n) => `Ouvrir la fiche ${n}`, yes: 'oui',
         privateRepo: ' · privé',
 
@@ -220,6 +222,7 @@ const T = {
         videoAsk: 'request a demo →',
         videoLabel: (n) => `Presentation video: ${n}`,
 
+        skillFilter: 'Skill', skillClear: 'Remove this filter', skillGo: 'See the projects',
         skill: 'Skill', count: 'Number of projects', openSheet: (n) => `Open the ${n} case study`, yes: 'yes',
         privateRepo: ' · private',
 
