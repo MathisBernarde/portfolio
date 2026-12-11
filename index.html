@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mathis Bernardé — Développeur full-stack</title>
+    <meta name="description" content="Mathis Bernardé, développeur full-stack. Intranets en production, applications web chiffrées de bout en bout, extensions navigateur, serveurs auto-hébergés. Projets, code et contact.">
+    <meta name="theme-color" content="#2430E6">
+    <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml" id="favicon">
+    <link rel="alternate icon" href="assets/img/favicon-32.png" type="image/png">
+    <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+
+    <meta property="og:title" content="Mathis Bernardé — Développeur full-stack">
+    <meta property="og:description" content="Je construis des outils qui servent vraiment : intranets en production, apps web chiffrées, serveurs.">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="assets/img/profile.webp">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Geist:wght@300..700&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <a class="skip" href="#projets" data-i18n="skip">Aller aux projets</a>
+
+    <!-- ============ BARRE DU HAUT ============ -->
+    <header class="topbar" data-theme="blue">
+        <a href="#top" class="brand">Mathis Bernardé</a>
+        <nav class="topnav" aria-label="Navigation principale" data-i18n-attr="aria-label:nav_label">
+            <a href="#phare" data-i18n="nav_flag">Projets phares</a>
+            <a href="#projets" data-i18n="nav_projects">Projets</a>
+            <a href="#competences" data-i18n="nav_skills">Compétences</a>
+            <a href="#parcours" data-i18n="nav_path">Parcours</a>
+        </nav>
+        <div class="topmeta">
+            <div class="lang" role="group" aria-label="Langue / Language">
+                <button class="lang__btn is-on" data-lang="fr" aria-pressed="true" lang="fr">FR</button>
+                <button class="lang__btn" data-lang="en" aria-pressed="false" lang="en">EN</button>
+                <i class="lang__pill" aria-hidden="true"></i>
+            </div>
+            <div class="langhint" id="langhint" hidden>
+                <button class="langhint__go" id="langhint-go" type="button"><span data-i18n="lang_hint">Passez le site en anglais, et regardez la vague</span> <span aria-hidden="true">→</span></button>
+                <button class="langhint__x" id="langhint-x" type="button" aria-label="Fermer" data-i18n-attr="aria-label:close">✕</button>
+            </div>
+            <a href="#contact" class="topcta" data-prefill="hello"><span data-i18n="top_cta">Me contacter</span> <span aria-hidden="true">→</span></a>
+        </div>
+    </header>
+
+    <main id="top">
+
+        <!-- ============ HERO ============ -->
+        <section class="hero" data-theme="blue" aria-labelledby="hero-name">
+            <p class="hero__kicker mono reveal" data-i18n="hero_kicker">Développeur full-stack · Intranets · SaaS · Extensions · Infra</p>
+
+            <h1 id="hero-name" class="hero__name" aria-label="Mathis Bernardé">
+                <span class="hero__line" data-split>MATHIS</span>
+                <span class="hero__line" data-split>BERNARDÉ</span>
+            </h1>
+
+            <div class="hero__grid">
+                <div class="hero__pitch reveal">
+                    <p class="hero__lead" data-i18n="hero_lead">
+                        Je construis des outils qui servent vraiment&nbsp;: des intranets <em>utilisés en production</em>,
+                        des applications web chiffrées de bout en bout, et les serveurs qui les font tourner.
+                    </p>
+                    <p class="hero__sub" data-i18n="hero_sub">
+                        Du premier commit au déploiement&nbsp;: interface, API, base de données, tests, sécurité.
+                        Tout est fait à la main, et le code est sur GitHub.
+                    </p>
+                    <div class="hero__cta">
+                        <a href="#projets" class="btn btn--light"><span data-i18n="hero_cta1">Voir les projets</span> <span aria-hidden="true">↓</span></a>
+                        <a href="#contact" class="btn btn--ghost" data-prefill="hello" data-i18n="hero_cta2">Me contacter</a>
+                    </div>
+                </div>
+
+                <!-- Démo live : chiffrement réel dans le navigateur -->
+                <aside class="crypto reveal" aria-labelledby="crypto-title">
+                    <div class="crypto__head">
+                        <span id="crypto-title" class="mono" data-i18n="crypto_title">Démo en direct · chiffrement</span>
+                        <span class="crypto__status mono" id="crypto-status">…</span>
+                    </div>
+
+                    <label class="crypto__label mono" for="crypto-input" data-i18n="crypto_in">Ce que tu écris</label>
+                    <input id="crypto-input" class="crypto__input" type="text" maxlength="80"
+                        value="Appeler le dentiste jeudi 14h" autocomplete="off" spellcheck="false">
+
+                    <div class="crypto__arrow mono" aria-hidden="true">
+                        <span>AES-256-GCM</span>
+                        <span class="crypto__arrow-line"></span>
+                    </div>
+
+                    <p class="crypto__label mono" data-i18n="crypto_out">Ce que mon serveur reçoit</p>
+                    <pre class="crypto__out mono" id="crypto-out" aria-live="polite">…</pre>
+
+                    <p class="crypto__foot" data-i18n="crypto_foot">
+                        Clé dérivée par PBKDF2 (600&nbsp;000 itérations) et chiffrement faits <strong>dans ton navigateur</strong>.
+                        C'est le principe de la synchro de ma <a href="#phare">to-do list</a>&nbsp;: le serveur ne voit jamais le contenu.
+                    </p>
+                </aside>
+            </div>
+        </section>
+
+        <!-- ============ PREUVES ============ -->
+        <section id="preuves" class="proofs" data-theme="ink" aria-label="Quelques chiffres" data-i18n-attr="aria-label:proofs_label">
+            <div class="proof reveal">
+                <span class="proof__n" data-count="48" data-suffix=" h">48 h</span>
+                <span class="proof__l" data-i18n="proof1">du cahier des charges à la production, pour un intranet de ~23&nbsp;000 lignes</span>
+            </div>
+            <div class="proof reveal">
+                <span class="proof__n" data-count="3">3</span>
+                <span class="proof__l" data-i18n="proof2">applications en production sur un serveur que j'administre seul, pour 0&nbsp;€ par mois</span>
+            </div>
+            <div class="proof reveal">
+                <span class="proof__n" data-count="170" data-prefix="~">~170</span>
+                <span class="proof__l" data-i18n="proof3">tests automatisés qui verrouillent un seul projet</span>
+            </div>
+            <div class="proof reveal">
+                <span class="proof__n">AES-256</span>
+                <span class="proof__l" data-i18n="proof4">chiffrement de bout en bout entre navigateur et iPhone</span>
+            </div>
+        </section>
+
+        <!-- ============ PROJET PHARE ============ -->
+        <section id="phare" class="flagship" aria-labelledby="flag-title">
+            <header class="section-head">
+                <p class="eyebrow mono" data-i18n="flag_eyebrow">Projet phare · 2026 · v2.5.2</p>
+                <h2 id="flag-title" class="h2 reveal" data-i18n="flag_title">
+                    Une to-do list.<br>
+                    <span class="muted">Puis une synchro chiffrée, une app iPhone et un serveur.</span>
+                </h2>
+            </header>
+
+            <div class="flagship__grid">
+                <div class="flagship__story">
+                    <article class="step reveal">
+                        <h3 class="step__t"><span class="mono" data-i18n="flag_s1">Problème</span></h3>
+                        <p data-i18n="flag_p1">Les gestionnaires de tâches sont soit trop lourds, soit imposent un compte chez quelqu'un d'autre.
+                            Je voulais mes tâches dans la barre du navigateur <em>et</em> sur mon téléphone,
+                            sans que personne d'autre puisse les lire.</p>
+                    </article>
+                    <article class="step reveal">
+                        <h3 class="step__t"><span class="mono" data-i18n="flag_s2">Décisions</span></h3>
+                        <ul class="ticks" data-i18n="flag_list">
+                            <li><strong>Hors ligne d'abord&nbsp;:</strong> chaque appareil garde ses données et marche sans réseau.</li>
+                            <li><strong>Chiffrement sur l'appareil&nbsp;:</strong> AES-256-GCM. Le serveur ne stocke que des blocs illisibles.</li>
+                            <li><strong>Le mot de passe ne quitte jamais l'appareil&nbsp;:</strong> PBKDF2 en dérive deux clés, une seule est envoyée.</li>
+                            <li><strong>Une seule base de code&nbsp;:</strong> la popup de l'extension devient la PWA iPhone au build.</li>
+                            <li><strong>Fusion champ par champ&nbsp;:</strong> la modification la plus récente de chaque champ gagne.</li>
+                        </ul>
+                    </article>
+                    <article class="step reveal">
+                        <h3 class="step__t"><span class="mono" data-i18n="flag_s3">Résultat</span></h3>
+                        <p data-i18n="flag_p3">Dossiers, récurrences, sous-tâches, calendrier (.ics), rappels Web Push, notes verrouillées par
+                            Face ID / Windows Hello, import/export, FR/EN. Avec une suite de ~170 tests qui tourne
+                            sur un Chromium neuf à chaque fois, et un audit de sécurité dont chaque faille a un test.</p>
+                    </article>
+                    <div class="flagship__links reveal">
+                        <a class="btn btn--blue" href="https://github.com/MathisBernarde/to-do-list-extention" target="_blank" rel="noopener noreferrer" data-i18n="flag_code">Code source ↗</a>
+                        <button class="btn btn--line" data-open="todo" data-i18n="sheet_open">Fiche détaillée</button>
+                    </div>
+                </div>
+
+                <!-- Schéma d'architecture animé -->
+                <figure class="arch reveal" aria-label="Architecture de la synchronisation chiffrée" data-i18n-attr="aria-label:arch_label">
+                    <div class="arch__node">
+                        <span class="arch__tag mono" data-i18n="arch_browser">Navigateur</span>
+                        <strong data-i18n="arch_ext">Extension Chrome</strong>
+                        <span class="arch__meta mono">MV3 · JS vanilla · Web Crypto</span>
+                        <span class="arch__clear mono" data-i18n="arch_clear">« Appeler le dentiste »</span>
+                    </div>
+
+                    <div class="arch__wire" aria-hidden="true">
+                        <span class="packet">a9f3…c1</span>
+                        <span class="packet packet--back">7e02…4b</span>
+                    </div>
+
+                    <div class="arch__node arch__node--server">
+                        <span class="arch__tag mono" data-i18n="arch_server">Serveur</span>
+                        <strong>API PHP 8.3</strong>
+                        <span class="arch__meta mono">MariaDB · Docker · Web Push</span>
+                        <span class="arch__blind mono" data-i18n="arch_blind">voit : ▒▒▒▒▒▒▒▒▒▒▒▒</span>
+                    </div>
+
+                    <div class="arch__wire" aria-hidden="true">
+                        <span class="packet packet--slow">5d1b…e9</span>
+                        <span class="packet packet--back packet--slow">c40a…12</span>
+                    </div>
+
+                    <div class="arch__node">
+                        <span class="arch__tag mono" data-i18n="arch_phone">Téléphone</span>
+                        <strong>PWA iPhone</strong>
+                        <span class="arch__meta mono">Service Worker · IndexedDB</span>
+                        <span class="arch__clear mono" data-i18n="arch_clear">« Appeler le dentiste »</span>
+                    </div>
+
+                    <figcaption class="arch__cap mono" data-i18n="arch_cap">
+                        Le texte n'existe en clair que sur tes appareils. Entre les deux, seulement des blocs chiffrés.
+                    </figcaption>
+                </figure>
+            </div>
+
+            <ul class="stackline mono reveal" aria-label="Technologies du projet" data-i18n-attr="aria-label:stack_label">
+                <li>JavaScript</li><li>Web Crypto</li><li>Manifest V3</li><li>Service Worker</li><li>IndexedDB</li>
+                <li>PHP 8.3</li><li>MariaDB</li><li>Docker</li><li>Web Push (VAPID)</li><li>Playwright</li>
+            </ul>
+        </section>
+
+        <!-- ============ PROJET PHARE 2 : HPB ============ -->
+        <section id="hpb" class="feature" data-theme="ink" aria-labelledby="hpb-title">
+            <header class="section-head">
+                <p class="eyebrow mono" data-i18n="hpb_eyebrow">Projet phare · Intranet en production · 2026</p>
+                <h2 id="hpb-title" class="h2 reveal" data-i18n="hpb_title">
+                    Un intranet entier.<br>
+                    <span class="muted">Et un bot Discord qui lui obéit.</span>
+                </h2>
+            </header>
+
+            <div class="feature__intro">
+                <p class="feature__lead reveal" data-i18n="hpb_lead">
+                    HPB est l'intranet privé d'un groupe de joueurs sur un serveur GTA RP&nbsp;: membres, grades, stocks,
+                    véhicules, carte, votes, relations avec les autres groupes. Écrit en PHP sans framework,
+                    il est relié au serveur Discord du groupe par un bot en Python.
+                </p>
+
+                <div class="flow reveal" aria-label="Le site décide, le bot exécute" data-i18n-attr="aria-label:flow_label">
+                    <div class="flow__node"><span class="mono" data-i18n="flow_site">Site</span><strong>PHP 8.5 · MariaDB</strong><span class="flow__note" data-i18n="flow_site_n">décide et rédige</span></div>
+                    <div class="flow__arrow mono" aria-hidden="true"><span data-i18n="flow_api">API interne</span><i></i><span data-i18n="flow_key">clé secrète</span></div>
+                    <div class="flow__node flow__node--bot"><span class="mono">Bot</span><strong>Python · discord.py</strong><span class="flow__note" data-i18n="flow_bot_n">poste, ne touche jamais la base</span></div>
+                </div>
+            </div>
+
+            <ul class="modules" data-i18n="hpb_modules">
+                <li class="reveal"><span class="mono">Comptes &amp; grades</span>Connexion avec Discord, grades synchronisés dans les deux sens.</li>
+                <li class="reveal"><span class="mono">Permissions</span>26 permissions, plus une règle de hiérarchie&nbsp;: on n'agit que sous soi.</li>
+                <li class="reveal"><span class="mono">Stocks &amp; mouvements</span>Validation sur le site ou d'un bouton sur Discord.</li>
+                <li class="reveal"><span class="mono">Votes</span>Anonymes par conception&nbsp;: aucune ligne ne relie un membre à son choix.</li>
+                <li class="reveal"><span class="mono">Carte</span>Filtrée par rôle dès la requête SQL&nbsp;: rien de réservé n'atteint le navigateur.</li>
+                <li class="reveal"><span class="mono">Relations</span>Schéma des groupes, avec des liens tracés pour ne passer sous aucun groupe.</li>
+                <li class="reveal"><span class="mono">Corbeille</span>Restauration pendant 7&nbsp;jours, puis effacement anonymisé.</li>
+                <li class="reveal"><span class="mono">Journal</span>Chaque action importante est tracée, avec son auteur.</li>
+                <li class="reveal"><span class="mono">Sécurité</span>CSP stricte, CSRF, contrôle d'origine, et chaque route gardée, vérifiée par les tests.</li>
+            </ul>
+
+            <div class="feature__foot">
+                <dl class="figures reveal" data-i18n="hpb_figures">
+                    <div><dt class="mono">du cahier des charges à la prod</dt><dd>48 h</dd></div>
+                    <div><dt class="mono">lignes de code</dt><dd>~23k</dd></div>
+                    <div><dt class="mono">framework</dt><dd>0</dd></div>
+                    <div><dt class="mono">bot Discord en service</dt><dd>24/7</dd></div>
+                </dl>
+                <div class="feature__cta reveal">
+                    <button class="btn btn--light" data-open="hpb" data-i18n="sheet_open">Fiche détaillée</button>
+                    <a href="#contact" class="mono feature__priv" data-prefill="demo" data-project="hpb" data-i18n="hpb_demo">Code privé · demander une démo →</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ HUB PROJETS ============ -->
+        <section id="projets" class="hub" aria-labelledby="hub-title">
+            <header class="section-head section-head--row">
+                <div>
+                    <p class="eyebrow mono" data-i18n="hub_eyebrow">Tout ce que je construis</p>
+                    <h2 id="hub-title" class="h2 reveal" data-i18n="hub_title">Projets</h2>
+                </div>
+                <div class="now reveal">
+                    <p class="mono now__l"><span class="dot dot--wip" aria-hidden="true"></span> <span data-i18n="now_label">En chantier</span></p>
+                    <p data-i18n="now_text">FinTrack&nbsp;: budget avec connexion bancaire automatique (Powens) et carte des dépenses.</p>
+                </div>
+            </header>
+
+            <div class="filters" role="toolbar" aria-label="Filtrer les projets" data-i18n-attr="aria-label:filters_label">
+                <button class="chip is-on" data-filter="all" aria-pressed="true"><span data-i18n="f_all">Tous</span> <span class="chip__n" data-n="all"></span></button>
+                <button class="chip" data-filter="ext" aria-pressed="false"><span data-i18n="f_ext">Extensions</span> <span class="chip__n" data-n="ext"></span></button>
+                <button class="chip" data-filter="web" aria-pressed="false"><span data-i18n="f_web">Sites, SaaS &amp; intranets</span> <span class="chip__n" data-n="web"></span></button>
+                <button class="chip" data-filter="tool" aria-pressed="false"><span data-i18n="f_tool">IA, outils &amp; automatisation</span> <span class="chip__n" data-n="tool"></span></button>
+                <button class="chip" data-filter="infra" aria-pressed="false"><span data-i18n="f_infra">Infra &amp; système</span> <span class="chip__n" data-n="infra"></span></button>
+            </div>
+
+            <ul class="grid" id="grid"><!-- rempli par app.js --></ul>
+
+            <div class="more">
+                <p class="eyebrow mono" data-i18n="more_title">Aussi sur GitHub</p>
+                <ul id="more"><!-- rempli par app.js --></ul>
+            </div>
+        </section>
+
+        <!-- ============ COMPÉTENCES (preuves) ============ -->
+        <section id="competences" class="skills" aria-labelledby="skills-title">
+            <header class="section-head">
+                <p class="eyebrow mono" data-i18n="skills_eyebrow">Pas une liste de logos</p>
+                <h2 id="skills-title" class="h2 reveal" data-i18n="skills_title">Chaque compétence,<br><span class="muted">avec le projet qui la prouve.</span></h2>
+            </header>
+
+            <div class="matrix-wrap reveal">
+                <table class="matrix" id="matrix">
+                    <caption class="sr-only" data-i18n="matrix_caption">Compétences par projet</caption>
+                </table>
+            </div>
+            <p class="skills__also" data-i18n="skills_also">Aussi pratiqué en cours ou en perso&nbsp;: Arduino, MongoDB, Kali Linux.</p>
+        </section>
+
+        <!-- ============ PARCOURS (frise) ============ -->
+        <section id="parcours" class="path" aria-labelledby="path-title">
+            <header class="section-head section-head--row">
+                <div>
+                    <p class="eyebrow mono" data-i18n="path_eyebrow">Formation, expériences, projets</p>
+                    <h2 id="path-title" class="h2 reveal" data-i18n="path_title">Parcours</h2>
+                </div>
+                <ul class="path__legend mono" aria-hidden="true">
+                    <li class="is-edu" data-i18n="lane_edu">Formation</li>
+                    <li class="is-work" data-i18n="lane_work">Expérience</li>
+                    <li class="is-proj" data-i18n="lane_proj">Projets</li>
+                </ul>
+            </header>
+
+            <div class="path__scroller reveal" id="path-scroller" tabindex="0" aria-label="Frise chronologique" data-i18n-attr="aria-label:path_label">
+                <div class="path__track" id="path-track"><!-- rempli par app.js --></div>
+            </div>
+            <article class="path__detail" id="path-detail" aria-live="polite"><!-- rempli par app.js --></article>
+        </section>
+
+        <!-- ============ À PROPOS ============ -->
+        <section class="about" aria-labelledby="about-title">
+            <div class="about__photo reveal">
+                <img src="assets/img/profile.webp" alt="Mathis Bernardé" width="480" height="600" loading="lazy">
+            </div>
+            <div class="about__text">
+                <p class="eyebrow mono" data-i18n="about_eyebrow">Qui code tout ça</p>
+                <h2 id="about-title" class="h2 reveal" data-i18n="about_title">Je pars d'un vrai problème.<br><span class="muted">Le mien, en général.</span></h2>
+                <p class="reveal" data-i18n="about_p1">
+                    Presque tout ce qui est sur cette page est né d'un agacement&nbsp;: convertir une unité sans ouvrir d'onglet,
+                    suivre mes candidatures, savoir à quelle heure je peux partir du travail. J'écris l'outil, je l'utilise tous les jours,
+                    puis je le rends solide&nbsp;: tests, sécurité, déploiement.
+                </p>
+                <p class="reveal" data-i18n="about_p2">
+                    Étudiant en Bachelor informatique et numérique à l'ESILV, j'aime comprendre chaque couche&nbsp;: le JavaScript sans framework
+                    quand il suffit, React et TypeScript quand il le faut, PHP et SQL côté serveur, et la machine Linux en dessous.
+                </p>
+                <div class="about__cta reveal">
+                    <a href="#contact" class="btn btn--blue" data-prefill="hello" data-i18n="about_cta">Travaillons ensemble</a>
+                    <a href="#contact" class="btn btn--line" id="cv-link" data-prefill="cv" data-i18n="about_cv">Recevoir mon CV</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============ CONTACT ============ -->
+        <section id="contact" class="contact" data-theme="blue" aria-labelledby="contact-title">
+            <p class="eyebrow mono">Contact</p>
+            <h2 id="contact-title" class="contact__title">
+                <span data-split data-i18n="contact_l1">Un projet&nbsp;?</span>
+                <span data-split data-i18n="contact_l2">Écris-moi.</span>
+            </h2>
+
+            <div class="contact__grid">
+                <div class="contact__direct">
+                    <!-- L'adresse n'existe dans la page qu'après un vrai clic : un robot qui lit la page ne la trouve pas -->
+                    <div class="mail" id="mail">
+                        <p class="mail__label mono" data-i18n="mail_label">Mon adresse email</p>
+                        <p class="mail__addr" id="mail-addr"><span class="mail__ghost" aria-hidden="true">••••••••••••••@•••••.com</span></p>
+                        <div class="mail__row">
+                            <button class="btn btn--light mail__reveal" id="mail-reveal" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span data-i18n="mail_show">Afficher mon email</span></button>
+                            <div class="mail__actions" id="mail-actions" hidden>
+                                <button class="btn btn--light" type="button" id="mail-copy" data-i18n="mail_copy">Copier</button>
+                                <a class="btn btn--ghost" id="mail-write" href="#contact" data-i18n="mail_write">Ouvrir ma messagerie</a>
+                            </div>
+                        </div>
+                        <p class="mail__hint mono" id="mail-hint" data-i18n="mail_hint">Masquée pour les robots · un clic suffit pour l'afficher</p>
+                    </div>
+                    <p class="contact__note" data-i18n="contact_note">Le plus simple reste le formulaire&nbsp;: il arrive directement dans ma boîte.</p>
+                    <ul class="socials">
+                        <li><a href="https://github.com/MathisBernarde" target="_blank" rel="noopener noreferrer">GitHub ↗</a></li>
+                        <li><a href="https://www.linkedin.com/in/mathis-bernard%C3%A9-97b712354/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></li>
+                        <li><a href="https://www.buymeacoffee.com/Mathis_Berenarde" target="_blank" rel="noopener noreferrer">Buy me a coffee ↗</a></li>
+                    </ul>
+                </div>
+
+                <form class="form" id="form" novalidate>
+                    <!-- Clé publique Web3Forms : elle route le message vers ma boîte sans exposer mon adresse -->
+                    <input type="hidden" name="access_key" value="6a874fcb-dcf6-4507-ae13-fa1ea2a6f6da">
+                    <!-- Pots de miel : invisibles pour un humain, remplis par les robots -->
+                    <div class="hp" aria-hidden="true">
+                        <label>Ne pas remplir <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+                        <input type="checkbox" name="botcheck" tabindex="-1" autocomplete="off">
+                    </div>
+
+                    <fieldset class="form__type">
+                        <legend class="mono" data-i18n="form_type">C'est pour</legend>
+                        <label><input type="radio" name="type" value="opportunity" checked><span data-i18n="form_t1">Une opportunité</span></label>
+                        <label><input type="radio" name="type" value="project"><span data-i18n="form_t2">Un projet</span></label>
+                        <label><input type="radio" name="type" value="cv"><span data-i18n="form_t3">Mon CV</span></label>
+                        <label><input type="radio" name="type" value="other"><span data-i18n="form_t4">Autre chose</span></label>
+                    </fieldset>
+
+                    <div class="form__row">
+                        <label class="field"><span class="mono" data-i18n="form_name">Nom</span><input name="name" required minlength="2" maxlength="100" autocomplete="name" placeholder="Prénom Nom" data-i18n-attr="placeholder:ph_name"><em class="field__err" data-i18n="err_name">Indique ton nom.</em></label>
+                        <label class="field"><span class="mono">Email</span><input name="email" type="email" required maxlength="160" autocomplete="email" placeholder="vous@entreprise.com" data-i18n-attr="placeholder:ph_email"><em class="field__err" data-i18n="err_email">Cette adresse ne semble pas valide.</em></label>
+                    </div>
+                    <label class="field"><span class="mono">Message</span><textarea name="message" rows="7" required minlength="10" maxlength="5000"></textarea><em class="field__err" data-i18n="err_msg">Quelques mots de plus : complète le modèle.</em></label>
+
+                    <p class="form__privacy" data-i18n="form_privacy">Tes informations servent uniquement à te répondre. Elles ne sont ni revendues ni utilisées pour autre chose.</p>
+
+                    <div class="form__foot">
+                        <button class="btn btn--light" type="submit" id="send"><span data-i18n="form_send">Envoyer</span></button>
+                        <p class="form__status mono" id="form-status" role="status" aria-live="polite"></p>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer mono" data-theme="ink">
+        <span>© <span id="year">2026</span> Mathis Bernardé</span>
+        <span data-i18n="footer_made">Codé à la main. Sans framework, sans template.</span>
+        <a href="#top" data-i18n="footer_top">Haut de page ↑</a>
+    </footer>
+
+    <!-- ============ FICHE PROJET (dialog) ============ -->
+    <dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
+        <div class="sheet__bar">
+            <span class="sheet__mini mono" id="sheet-mini"></span>
+            <button class="sheet__close" id="sheet-close" aria-label="Fermer la fiche" data-i18n-attr="aria-label:sheet_close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+            </button>
+            <i class="sheet__progress" id="sheet-progress" aria-hidden="true"></i>
+        </div>
+        <div class="sheet__inner" id="sheet-body"></div>
+        <div class="sheet__scrollhint" id="sheet-hint" aria-hidden="true"><span data-i18n="sheet_scroll">Faites défiler : besoin, livraison, technique</span> <i>↓</i></div>
+    </dialog>
+
+    <script src="projects.js" defer></script>
+    <script src="projects.en.js" defer></script>
+    <script src="i18n.js" defer></script>
+    <script src="app.js" defer></script>
+    <script src="tsunami.js" defer></script>
+</body>
+</html>

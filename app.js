@@ -1,0 +1,876 @@
+/* ==========================================================================
+   Portfolio — Mathis Bernardé
+   JavaScript sans dépendance.
+   Données : projects.js (FR), projects.en.js (EN), i18n.js (interface + frise).
+   ========================================================================== */
+
+'use strict';
+
+document.documentElement.classList.add('js');
+
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ==========================================================================
+   LANGUE
+   ========================================================================== */
+let LANG = 'fr';
+const t = () => T[LANG];
+const cats = () => (LANG === 'en' ? CATS_EN : CATS);
+
+/* Projet dans la langue courante */
+function L(p) {
+    if (LANG !== 'en') return p;
+    const e = PROJECTS_EN[p.id] || {};
+    return {
+        ...p, ...e,
+        status: { ...p.status, ...(e.status || {}) },
+        cover: { ...p.cover, ...(e.cover || {}) },
+        links: (p.links || []).map((l, i) => ({ ...l, label: (e.links && e.links[i]) || l.label })),
+    };
+}
+const project = (id) => PROJECTS.find((p) => p.id === id);
+
+/* Mémorise le français écrit dans le HTML, avant toute transformation */
+$$('[data-i18n]').forEach((el) => { el._fr = el.innerHTML; });
+$$('[data-i18n-attr]').forEach((el) => {
+    el._frAttr = {};
+    el.dataset.i18nAttr.split(';').forEach((pair) => {
+        const [attr] = pair.split(':');
+        el._frAttr[attr] = el.getAttribute(attr);
+    });
+});
+
+function applyStatic(lang) {
+    $$('[data-i18n]').forEach((el) => {
+        const html = lang === 'en' ? EN[el.dataset.i18n] : el._fr;
+        if (html == null) return;
+        el.innerHTML = html;
+        if (el.hasAttribute('data-split')) splitLetters(el);
+        $$('.reveal', el).forEach((r) => r.classList.add('is-in'));
+    });
+    $$('[data-i18n-attr]').forEach((el) => {
+        el.dataset.i18nAttr.split(';').forEach((pair) => {
+            const [attr, key] = pair.split(':');
+            const v = lang === 'en' ? EN[key] : el._frAttr[attr];
+            if (v != null) el.setAttribute(attr, v);
+        });
+    });
+    document.documentElement.lang = lang;
+    document.title = T[lang].title;
+    $('meta[name="description"]').setAttribute('content', T[lang].desc);
+    $$('.lang__btn').forEach((b) => {
+        const on = b.dataset.lang === lang;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', on);
+    });
+    $('.lang').dataset.active = lang;
+}
+
+const langHooks = []; // fonctions à rappeler après un changement de langue
+
+function applyLang(lang) {
+    LANG = lang;
+    applyStatic(lang);
+    langHooks.forEach((fn) => fn());
+}
+
+function initialLang() {
+    const q = new URLSearchParams(location.search).get('lang');
+    if (q === 'fr' || q === 'en') return q;
+    try { const s = localStorage.getItem('lang'); if (s === 'fr' || s === 'en') return s; } catch { /* stockage bloqué */ }
+    return (navigator.language || 'fr').toLowerCase().startsWith('fr') ? 'fr' : 'en';
+}
+
+/* ==========================================================================
+   Titres découpés en lettres
+   ========================================================================== */
+function splitLetters(el) {
+    const text = el.textContent;
+    let i = 0;
+    const chars = [...text].map((c) => `<span class="ch" style="--i:${i++}">${esc(c === ' ' ? ' ' : c)}</span>`).join('');
+    el.innerHTML = `<span class="sr-only">${esc(text)}</span><span aria-hidden="true">${chars}</span>`;
+    if (el.closest('.contact__title')) $$('.ch', el).forEach((c) => { c.style.transitionDelay = 'calc(var(--i) * 30ms)'; });
+}
+$$('[data-split]').forEach(splitLetters);
+
+// Index continu sur les deux lignes du nom, pour une cascade unique
+$$('.hero__name .ch').forEach((c, n) => c.style.setProperty('--i', n));
+
+function intro() {
+    document.body.classList.add('is-ready');
+    setTimeout(() => $$('.hero__name .ch').forEach((c) => c.style.setProperty('--i', 0)), 1600);
+}
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(intro));
+setTimeout(intro, 1500);
+
+const contactTitle = $('.contact__title');
+
+/* ==========================================================================
+   Nom du hero : typographie variable qui réagit au curseur
+   ========================================================================== */
+if (finePointer && !reduceMotion) {
+    const chars = $$('.hero__name .ch');
+    let px = -9999, py = -9999, raf = 0;
+    const RADIUS = 280;
+    const paint = () => {
+        raf = 0;
+        for (const c of chars) {
+            const r = c.getBoundingClientRect();
+            const d = Math.hypot(px - (r.left + r.width / 2), py - (r.top + r.height / 2));
+            const k = Math.max(0, 1 - d / RADIUS);
+            const e = k * k * (3 - 2 * k);
+            c.style.fontVariationSettings = `'wdth' ${(125 - e * 60).toFixed(1)}, 'wght' ${(900 - e * 650).toFixed(0)}`;
+        }
+    };
+    const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
+    $('.hero').addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; queue(); });
+    $('.hero').addEventListener('pointerleave', () => { px = py = -9999; queue(); });
+}
+
+/* ==========================================================================
+   Apparitions au scroll + compteurs
+   ========================================================================== */
+const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        e.target.classList.add('is-in');
+        io.unobserve(e.target);
+    }
+}, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+$$('.reveal').forEach((el) => io.observe(el));
+
+new IntersectionObserver((entries, obs) => {
+    if (entries[0].isIntersecting) { contactTitle.classList.add('is-ready'); obs.disconnect(); }
+}, { threshold: 0.3 }).observe(contactTitle);
+
+const counter = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        counter.unobserve(e.target);
+        const el = e.target, end = +el.dataset.count, pre = el.dataset.prefix || '', suf = el.dataset.suffix || '';
+        if (reduceMotion || end < 2) continue;
+        const t0 = performance.now(), dur = 1300;
+        const step = (now) => {
+            const p = Math.min(1, (now - t0) / dur);
+            el.textContent = pre + Math.round(end * (1 - Math.pow(1 - p, 3))) + suf;
+            if (p < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+    }
+}, { threshold: 0.6 });
+$$('[data-count]').forEach((el) => counter.observe(el));
+
+/* ==========================================================================
+   Barre du haut : couleur selon la section sous elle
+   ========================================================================== */
+(function topbar() {
+    const bar = $('.topbar');
+    const sections = $$('main > section, footer');
+    const update = () => {
+        bar.classList.toggle('is-scrolled', window.scrollY > 10);
+        for (const s of sections) {
+            const r = s.getBoundingClientRect();
+            if (r.top <= 32 && r.bottom > 32) { bar.dataset.theme = s.dataset.theme || 'paper'; break; }
+        }
+    };
+    window.addEventListener('scroll', update, { passive: true });
+    update();
+    $('#year').textContent = new Date().getFullYear();
+})();
+
+/* ==========================================================================
+   Démo : chiffrement réel (même principe que la synchro de la to-do list)
+   ========================================================================== */
+(async function cryptoDemo() {
+    const input = $('#crypto-input'), out = $('#crypto-out'), status = $('#crypto-status');
+    const subtle = window.crypto && window.crypto.subtle;
+    let ms = null, lastNote = null;
+    const relabel = () => {
+        status.textContent = !subtle ? t().cryptoNo : ms == null ? t().cryptoDeriving : t().cryptoReady(ms);
+        if (lastNote) $('#c-note').textContent = t().cryptoNote(...lastNote);
+        if (input.value === T.fr.cryptoDefault || input.value === T.en.cryptoDefault) {
+            input.value = t().cryptoDefault;
+            input.dispatchEvent(new Event('input'));
+        }
+    };
+    langHooks.push(relabel);
+    relabel();
+    if (!subtle) { out.textContent = '—'; return; }
+
+    const enc = new TextEncoder();
+    const b64 = (u8) => btoa(String.fromCharCode(...u8));
+    const hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const t0 = performance.now();
+    const base = await subtle.importKey('raw', enc.encode('mot-de-passe-de-demonstration'), 'PBKDF2', false, ['deriveBits']);
+    const bits = new Uint8Array(await subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' }, base, 512));
+    const key = await subtle.importKey('raw', bits.slice(32), { name: 'AES-GCM' }, false, ['encrypt']);
+    ms = Math.round(performance.now() - t0);
+    status.classList.add('is-ok');
+
+    const id = 'task_' + hex(crypto.getRandomValues(new Uint8Array(3)));
+    let rev = 41, seq = 0, current = '', anim = 0;
+    out.innerHTML = `<span class="k">{\n  "id": </span>"${id}"<span class="k">,\n  "type": </span>"task"<span class="k">,\n  "rev": </span><span id="c-rev"></span><span class="k">,\n  "blob": </span>"<span id="c-blob"></span>"<span class="k">\n}</span>\n<span class="s" id="c-note"></span>`;
+    const elRev = $('#c-rev'), elBlob = $('#c-blob');
+
+    function scramble(target) {
+        cancelAnimationFrame(anim);
+        if (reduceMotion) { elBlob.textContent = target; current = target; return; }
+        const from = current, t1 = performance.now(), dur = 420;
+        const frame = (now) => {
+            const p = Math.min(1, (now - t1) / dur);
+            const fixed = Math.floor(target.length * p);
+            let s = target.slice(0, fixed);
+            const len = Math.round(from.length + (target.length - from.length) * p);
+            for (let i = fixed; i < len; i++) s += ALPHA[(Math.random() * 64) | 0];
+            elBlob.textContent = s;
+            if (p < 1) anim = requestAnimationFrame(frame); else current = target;
+        };
+        anim = requestAnimationFrame(frame);
+    }
+
+    async function encryptNow() {
+        const my = ++seq;
+        const plain = enc.encode(input.value);
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, key, plain));
+        if (my !== seq) return;
+        const blob = new Uint8Array(iv.length + ct.length);
+        blob.set(iv); blob.set(ct, iv.length);
+        elRev.textContent = ++rev;
+        scramble(b64(blob));
+        lastNote = [plain.length, blob.length];
+        $('#c-note').textContent = t().cryptoNote(...lastNote);
+    }
+
+    input.addEventListener('input', encryptNow);
+    relabel();
+    encryptNow();
+
+    if (!reduceMotion) {
+        let visible = false;
+        new IntersectionObserver((e) => { visible = e[0].isIntersecting; }).observe(out);
+        setInterval(() => { if (visible && document.activeElement !== input && !document.hidden) encryptNow(); }, 3200);
+    }
+})();
+
+/* ==========================================================================
+   Hub projets
+   ========================================================================== */
+const grid = $('#grid');
+let currentFilter = 'all';
+
+function statusHTML(s) {
+    const dot = { live: 'dot--live', wip: 'dot--wip', private: 'dot--private', done: '' }[s.kind];
+    return `<span class="status">${dot ? `<span class="dot ${dot}" aria-hidden="true"></span>` : ''}${esc(s.label)}</span>`;
+}
+function coverHTML(p) {
+    const long = !p.wide && Math.max(...p.cover.sig.split(' ').map((w) => w.length)) > 7 ? ' is-long' : '';
+    const font = p.cover.mono ? ' style="font-family:var(--f-mono);font-weight:600;letter-spacing:-.02em"' : '';
+    return `<div class="cover" style="--c-bg:${p.cover.bg};--c-fg:${p.cover.fg}">
+        <span class="cover__cat">${cats()[p.cat]}</span><span class="cover__year">${esc(p.year)}</span>
+        <span class="cover__sig${long}"${font}>${esc(p.cover.sig)}</span></div>`;
+}
+
+function applyFilter() {
+    $$('.card', grid).forEach((c) => c.classList.toggle('is-hidden', currentFilter !== 'all' && c.dataset.cat !== currentFilter));
+}
+
+function renderGrid() {
+    grid.innerHTML = PROJECTS.map((raw) => {
+        const p = L(raw);
+        return `
+        <li class="card${p.wide ? ' is-wide' : ''}" data-cat="${p.cat}" data-id="${p.id}">
+            <button class="card__btn" data-open="${p.id}" aria-haspopup="dialog">
+                ${coverHTML(p)}
+                <div class="card__body">
+                    <div class="card__top"><h3 class="card__name">${esc(p.name)}</h3>${statusHTML(p.status)}</div>
+                    <p class="card__pitch">${esc(p.pitch)}</p>
+                    <ul class="tags">${p.stack.slice(0, 4).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+                    <span class="card__more">${t().seeSheet}</span>
+                </div>
+            </button>
+        </li>`;
+    }).join('');
+    grid.style.gridAutoFlow = 'dense';
+    applyFilter();
+}
+
+function renderMore() {
+    $('#more').innerHTML = MORE.map((m, i) => {
+        const name = LANG === 'en' ? MORE_NAMES_EN[i] : m.name;
+        const what = LANG === 'en' ? MORE_EN[i] : m.what;
+        const open = m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">` : '<span>';
+        return `<li>${open}<strong>${esc(name)}</strong><span class="more__what">${esc(what)}</span><span class="mono more__stack">${esc(m.stack)}${m.url ? ' ↗' : t().privateRepo}</span>${m.url ? '</a>' : '</span>'}</li>`;
+    }).join('');
+}
+
+$$('[data-n]').forEach((el) => {
+    const k = el.dataset.n;
+    el.textContent = k === 'all' ? PROJECTS.length : PROJECTS.filter((p) => p.cat === k).length;
+});
+
+$$('.chip[data-filter]').forEach((btn) => btn.addEventListener('click', () => {
+    currentFilter = btn.dataset.filter;
+    $$('.chip[data-filter]').forEach((b) => { const on = b === btn; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+    applyFilter();
+}));
+
+/* ==========================================================================
+   Fiche projet
+   ========================================================================== */
+const sheet = $('#sheet'), sheetBody = $('#sheet-body'), sheetMini = $('#sheet-mini'), sheetProgress = $('#sheet-progress');
+let sheetId = null;
+
+/* Vidéo : video: { src, poster } (fichier dans assets/videos/) ou video: { embed } (YouTube, Vimeo…) — voir docs/VIDEOS.md */
+function videoHTML(p) {
+    const v = p.video, tt = t();
+    let screen;
+    if (v && v.embed) {
+        screen = `<iframe src="${esc(v.embed)}" title="${esc(tt.videoLabel(p.name))}" loading="lazy"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+    } else if (v && v.src) {
+        const type = v.src.endsWith('.webm') ? 'video/webm' : 'video/mp4';
+        screen = `<video controls playsinline preload="metadata"${v.poster ? ` poster="${esc(v.poster)}"` : ''} aria-label="${esc(tt.videoLabel(p.name))}">
+            <source src="${esc(v.src)}" type="${type}"></video>`;
+    } else {
+        screen = `<div class="vid__ph" style="--c-bg:${p.cover.bg};--c-fg:${p.cover.fg}">
+            <span class="vid__sig"${p.cover.mono ? ' data-mono' : ''} aria-hidden="true">${esc(p.cover.sig)}</span>
+            <span class="vid__play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z"/></svg></span>
+            <span class="vid__soon mono">${tt.videoSoon}</span>
+        </div>`;
+    }
+    return `<figure class="vid${v ? '' : ' is-empty'}">
+        <div class="vid__chrome" aria-hidden="true"><i></i><i></i><i></i><span class="mono">${esc(p.name)} — ${tt.videoTitle}</span></div>
+        <div class="vid__screen">${screen}</div>
+        ${v ? '' : `<figcaption class="vid__cap">${tt.videoWait} <a href="#contact" data-prefill="demo" data-project="${p.id}">${tt.videoAsk}</a></figcaption>`}
+    </figure>`;
+}
+
+function renderSheet(id, { animate = true } = {}) {
+    const i = PROJECTS.findIndex((x) => x.id === id);
+    if (i < 0) return false;
+    const p = L(PROJECTS[i]), tt = t();
+    const prev = L(PROJECTS[(i - 1 + PROJECTS.length) % PROJECTS.length]);
+    const next = L(PROJECTS[(i + 1) % PROJECTS.length]);
+    let n = 0;
+    const d = () => `style="--d:${n++}"`;
+    const list = (arr) => arr.map((x) => `<li>${esc(x)}</li>`).join('');
+    const links = (p.links || []).map((l) =>
+        `<a class="btn btn--line" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>`).join('');
+
+    sheetBody.innerHTML = `
+        <header class="sx sheet__head" ${d()}>
+            <p class="sheet__kicker mono"><span>${cats()[p.cat]}</span><span>${esc(p.year)}</span>${statusHTML(p.status)}</p>
+            <h3 id="sheet-title">${esc(p.name)}</h3>
+            <p class="sheet__tagline">${esc(p.tagline || p.pitch)}</p>
+        </header>
+        <div class="sx" ${d()}>${videoHTML(p)}</div>
+        ${p.metrics ? `<dl class="sx sheet__metrics" ${d()}>${p.metrics.map((m) =>
+            `<div><dt class="mono">${esc(m.l)}</dt><dd>${esc(m.n)}</dd></div>`).join('')}</dl>` : ''}
+        ${p.role ? `<p class="sx sheet__role" ${d()}><span class="mono">${tt.role}</span><span>${esc(p.role)}</span></p>` : ''}
+        <div class="sx sheet__duo" ${d()}>
+            <section><h4 class="mono">${tt.need}</h4><p>${esc(p.need)}</p></section>
+            <section><h4 class="mono">${tt.delivered}</h4><p>${esc(p.delivered)}</p></section>
+        </div>
+        <section class="sx sheet__value" ${d()}><h4 class="mono">${tt.value}</h4><ul>${list(p.value)}</ul></section>
+        <section class="sx" ${d()}>
+            <h4 class="mono">${tt.tech}</h4>
+            <div class="sheet__tech">${p.tech.map((g) => `<article><h5>${esc(g.t)}</h5><ul>${list(g.items)}</ul></article>`).join('')}</div>
+        </section>
+        <section class="sx" ${d()}><h4 class="mono">${tt.stack}</h4><ul class="tags tags--lg">${list(p.stack)}</ul></section>
+        <footer class="sx sheet__cta" ${d()}>
+            <div class="sheet__actions">
+                <a class="btn btn--blue" href="#contact" data-prefill="talk" data-project="${p.id}">${tt.talk}</a>
+                ${links}
+                ${links ? '' : `<span class="mono sheet__priv">${tt.privateCode}</span>`}
+            </div>
+            <nav class="sheet__nav" aria-label="${tt.others}">
+                <button data-open="${prev.id}"><span class="mono">${tt.prev}</span>${esc(prev.name)}</button>
+                <button data-open="${next.id}"><span class="mono">${tt.next}</span>${esc(next.name)}</button>
+            </nav>
+        </footer>`;
+    sheetMini.textContent = p.name;
+    if (animate) {
+        sheetBody.classList.remove('is-anim');
+        void sheetBody.offsetWidth;
+        sheetBody.classList.add('is-anim');
+    }
+    return true;
+}
+
+function openSheet(id) {
+    if (!renderSheet(id)) return;
+    sheetId = id;
+    if (!sheet.open) {
+        const root = document.documentElement;
+        root.style.setProperty('--sbw', (window.innerWidth - root.clientWidth) + 'px');
+        root.classList.add('is-locked'); // la page derrière ne défile plus
+        sheet.showModal();
+    }
+    sheet.scrollTop = 0;
+    sheet.classList.remove('is-scrolled', 'has-scrolled');
+    sheetProgress.style.setProperty('--p', 0);
+    history.replaceState(null, '', '#projet-' + id);
+}
+function closeSheet() { sheet.close(); }
+
+sheet.addEventListener('close', () => {
+    document.documentElement.classList.remove('is-locked');
+    $$('video', sheetBody).forEach((v) => v.pause());
+    sheetBody.innerHTML = '';
+    sheetId = null;
+    history.replaceState(null, '', location.pathname + location.search);
+});
+sheet.addEventListener('scroll', () => {
+    const max = sheet.scrollHeight - sheet.clientHeight;
+    sheetProgress.style.setProperty('--p', max > 0 ? (sheet.scrollTop / max).toFixed(3) : 0);
+    sheet.classList.toggle('is-scrolled', sheet.scrollTop > 160);
+    if (sheet.scrollTop > 140) sheet.classList.add('has-scrolled'); // l'indication de défilement a servi
+}, { passive: true });
+$('#sheet-close').addEventListener('click', closeSheet);
+sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
+
+/* ==========================================================================
+   Matrice compétences × projets
+   ========================================================================== */
+const matrixTable = $('#matrix');
+function renderMatrix() {
+    const tt = t(), cols = PROJECTS.map(L);
+    let d = 0;
+    $$('thead, tbody', matrixTable).forEach((n) => n.remove());
+    const head = `<thead><tr><th scope="col"><span class="sr-only">${tt.skill}</span></th>${cols.map((p) =>
+        `<th scope="col" data-col="${p.id}"><button data-open="${p.id}" title="${esc(tt.openSheet(p.name))}"><span>${esc(p.short)}</span></button></th>`).join('')
+        }<th scope="col"><span class="sr-only">${tt.count}</span></th></tr></thead>`;
+    const body = `<tbody>${SKILLS.map(([skillFr, ids], si) => {
+        const skill = LANG === 'en' ? SKILLS_EN[si] : skillFr;
+        return `<tr data-skill="${si}"><th scope="row">${esc(skill)}</th>${cols.map((p) =>
+            `<td data-col="${p.id}">${ids.includes(p.id) ? `<span class="cell" style="--d:${d++}" title="${esc(skill)} — ${esc(p.name)}"></span><span class="sr-only">${tt.yes}</span>` : ''}</td>`).join('')
+            }<td class="count">${ids.length}</td></tr>`;
+    }).join('')}</tbody>`;
+    matrixTable.insertAdjacentHTML('beforeend', head + body);
+}
+new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { matrixTable.classList.add('is-in'); o.disconnect(); } }, { threshold: 0.2 }).observe(matrixTable);
+matrixTable.addEventListener('pointerover', (e) => {
+    const cell = e.target.closest('[data-col]');
+    $$('.col-hl', matrixTable).forEach((c) => c.classList.remove('col-hl'));
+    if (cell) $$(`[data-col="${cell.dataset.col}"]`, matrixTable).forEach((c) => c.classList.add('col-hl'));
+});
+matrixTable.addEventListener('pointerleave', () => $$('.col-hl', matrixTable).forEach((c) => c.classList.remove('col-hl')));
+
+/* ==========================================================================
+   Parcours : frise chronologique
+   ========================================================================== */
+const path = { scroller: $('#path-scroller'), track: $('#path-track'), detail: $('#path-detail'), selected: 'mki' };
+/* Les années récentes, plus denses en projets, ont plus de place */
+const YEAR_W = { 2021: 0.6, 2022: 0.6, 2023: 0.7, 2024: 1, 2025: 1.8, 2026: 2.7, 2027: 1 };
+const YEARS = Object.keys(YEAR_W).map(Number);
+const YEAR_SUM = YEARS.reduce((a, y) => a + YEAR_W[y], 0);
+
+function renderTimeline() {
+    const W = Math.max(path.scroller.clientWidth, 1500);
+    const pad = 24, unit = (W - pad * 2) / YEAR_SUM;
+    const x = (y) => {
+        let acc = pad;
+        for (const yr of YEARS) {
+            if (y < yr + 1) return acc + Math.max(0, y - yr) * YEAR_W[yr] * unit;
+            acc += YEAR_W[yr] * unit;
+        }
+        return acc;
+    };
+    const tt = t();
+    const ROW = 44;
+    const LANES = { edu: { top: 56, rows: 2 }, work: { top: 56 + 2 * ROW + 26, rows: 2 } };
+    LANES.proj = { top: LANES.work.top + 2 * ROW + 26, rows: 5 };
+
+    // Rangées : on place chaque élément sur la première rangée libre de sa voie
+    const rowsEnd = { edu: [], work: [], proj: [] };
+    const placed = TIMELINE.map((it) => {
+        const x0 = x(it.from);
+        // une période trop courte pour son libellé est affichée comme un point
+        const bar = it.to && x(it.to) - x0 >= 130;
+        const x1 = bar ? x(it.to) : x0;
+        const need = it.lane === 'proj' ? 135 : (bar ? x1 - x0 + 12 : 250);
+        const ends = rowsEnd[it.lane];
+        let r = 0;
+        while (r < LANES[it.lane].rows - 1 && ends[r] != null && ends[r] > x0) r++;
+        ends[r] = x0 + need;
+        return { it, x0, x1, bar, top: LANES[it.lane].top + r * ROW };
+    });
+
+    let years = '';
+    for (const y of YEARS) years += `<span class="path__year" style="left:${x(y)}px">${y}</span>`;
+    const lanes = ['edu', 'work', 'proj'].map((k) =>
+        `<span class="path__lane is-${k}" style="top:${LANES[k].top - 8}px;height:${LANES[k].rows * ROW}px"></span>`).join('');
+
+    const items = placed.map(({ it, x0, x1, bar, top }) => {
+        const tx = it[LANG] || it.fr;
+        const sel = it.id === path.selected ? ' is-sel' : '';
+        if (it.lane === 'proj') {
+            return `<button class="tl tl--dot is-proj${sel}" data-tl="${it.id}" style="left:${x0}px;top:${top}px"><i></i><span>${esc(tx.title)}</span></button>`;
+        }
+        if (bar) {
+            return `<button class="tl tl--bar is-${it.lane}${sel}" data-tl="${it.id}" style="left:${x0}px;width:${Math.max(x1 - x0, 26)}px;top:${top}px"><span>${esc(tx.title)}</span></button>`;
+        }
+        return `<button class="tl tl--pt is-${it.lane}${sel}" data-tl="${it.id}" style="left:${x0}px;top:${top}px"><i></i><span>${esc(tx.title)}</span></button>`;
+    }).join('');
+
+    const H = LANES.proj.top + LANES.proj.rows * ROW + 10;
+    path.track.style.width = W + 'px';
+    path.track.style.height = H + 'px';
+    path.track.innerHTML = `<div class="path__axis">${years}</div>${lanes}
+        <span class="path__today" style="left:${x(TODAY)}px"><em class="mono">${tt.today}</em></span>${items}`;
+    renderTimelineDetail();
+    // On ouvre la frise sur « aujourd'hui »
+    if (!path.scrolled) { path.scroller.scrollLeft = x(TODAY) - path.scroller.clientWidth * 0.7; path.scrolled = true; }
+}
+
+function renderTimelineDetail() {
+    const it = TIMELINE.find((i) => i.id === path.selected) || TIMELINE[0];
+    const tx = it[LANG] || it.fr, tt = t();
+    const lane = { edu: EN.lane_edu, work: EN.lane_work, proj: EN.lane_proj };
+    const laneFr = { edu: 'Formation', work: 'Expérience', proj: 'Projet' };
+    let body = '';
+    if (it.lane === 'proj') {
+        const p = L(project(it.project));
+        body = `<p>${esc(p.pitch)}</p>`;
+    } else {
+        body = `${tx.place ? `<p class="path__place mono">${esc(tx.place)}</p>` : ''}<p>${esc(tx.text)}</p>`;
+    }
+    path.detail.className = `path__detail is-${it.lane}`;
+    path.detail.innerHTML = `
+        <p class="path__when mono"><span>${LANG === 'en' ? lane[it.lane] : laneFr[it.lane]}</span>${esc(tx.when)}</p>
+        <h3>${esc(tx.title)}</h3>
+        ${body}
+        ${it.project ? `<button class="btn btn--line" data-open="${it.project}">${tt.seeProject}</button>` : ''}`;
+}
+
+path.track.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-tl]');
+    if (!b) return;
+    path.selected = b.dataset.tl;
+    $$('.tl', path.track).forEach((n) => n.classList.toggle('is-sel', n === b));
+    renderTimelineDetail();
+});
+
+// Glisser pour faire défiler la frise à la souris
+(function dragScroll() {
+    const s = path.scroller;
+    let down = false, sx = 0, sl = 0, moved = false;
+    s.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        down = true; moved = false; sx = e.clientX; sl = s.scrollLeft;
+    });
+    window.addEventListener('pointermove', (e) => {
+        if (!down) return;
+        const dx = e.clientX - sx;
+        if (Math.abs(dx) > 4) { moved = true; s.classList.add('is-drag'); }
+        s.scrollLeft = sl - dx;
+    });
+    window.addEventListener('pointerup', () => { down = false; s.classList.remove('is-drag'); });
+    s.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+})();
+
+let resizeT = 0;
+window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(renderTimeline, 150); });
+
+/* ==========================================================================
+   Formulaire : pré-remplissage depuis n'importe quel bouton
+   data-prefill="hello | cv | demo | talk" (+ data-project="id")
+   ========================================================================== */
+const form = $('#form');
+const msgField = form.querySelector('textarea[name="message"]');
+
+const currentType = () => form.querySelector('input[name="type"]:checked').value;
+
+/* kind : un type du formulaire (opportunity, project, cv, other), « demo » ou « talk » (+ id de projet) */
+function prefillText(kind, pid) {
+    const pf = t().prefill;
+    const name = pid ? L(project(pid)).name : '';
+    if (kind === 'demo') return pf.demo(name);
+    if (kind === 'talk') return pf.talk(name);
+    return pf.types[kind] || pf.types.opportunity;
+}
+
+function prefill(kind, pid) {
+    if (kind === 'hello') kind = currentType();
+    const type = { cv: 'cv', demo: 'project', opportunity: 'opportunity', project: 'project', other: 'other' }[kind];
+    if (type) form.querySelector(`input[name="type"][value="${type}"]`).checked = true;
+    const text = prefillText(kind, pid);
+    // On ne remplace jamais un message que la personne a déjà commencé à écrire
+    if (!msgField.value.trim() || msgField.value === msgField.dataset.auto) {
+        msgField.value = text;
+        msgField.dataset.auto = text;
+        msgField.dataset.kind = kind;
+        msgField.dataset.pid = pid || '';
+    }
+}
+
+/* Amène vraiment la personne sur le formulaire (pas seulement en haut de la section) */
+function goToForm() {
+    if (sheet.open) closeSheet();
+    const top = form.getBoundingClientRect().top + window.scrollY - (innerWidth < 900 ? 80 : 120);
+    window.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
+    const nameField = form.querySelector('input[name="name"]');
+    let done = false;
+    const land = () => {
+        if (done) return;
+        done = true;
+        const target = nameField.value.trim() ? msgField : nameField;
+        target.focus({ preventScroll: true });
+        if (target === msgField) msgField.setSelectionRange(msgField.value.length, msgField.value.length);
+        form.classList.remove('is-flash');
+        void form.offsetWidth;
+        form.classList.add('is-flash');
+    };
+    if (reduceMotion) land();
+    else {
+        window.addEventListener('scrollend', land, { once: true });
+        setTimeout(land, 1100); // navigateurs sans « scrollend »
+    }
+}
+
+// Chaque type du formulaire a son propre modèle de message
+form.addEventListener('change', (e) => {
+    if (e.target.name === 'type') prefill(e.target.value);
+});
+
+// Message automatique traduit si la langue change avant que la personne n'écrive
+langHooks.push(() => {
+    if (msgField.value && msgField.value === msgField.dataset.auto) {
+        const text = prefillText(msgField.dataset.kind, msgField.dataset.pid);
+        msgField.value = text;
+        msgField.dataset.auto = text;
+    }
+});
+
+/* ==========================================================================
+   Clics globaux : ouverture de fiche, pré-remplissage
+   ========================================================================== */
+document.addEventListener('click', (e) => {
+    const open = e.target.closest('[data-open]');
+    if (open) { openSheet(open.dataset.open); return; }
+
+    const pre = e.target.closest('[data-prefill]');
+    if (pre) {
+        e.preventDefault();
+        prefill(pre.dataset.prefill, pre.dataset.project);
+        goToForm();
+    }
+});
+
+const deep = location.hash.match(/^#projet-(\w+)$/);
+
+/* ==========================================================================
+   Email protégé : jamais écrit en clair dans le code ni dans la page.
+   Il n'est reconstitué qu'après un vrai clic (event.isTrusted).
+   ========================================================================== */
+(function mail() {
+    const X = '3772b01648e8133876b61040e9593f53a31340f2517470ab13';
+    const K = [0x5a, 0x13, 0xc4, 0x7e, 0x21, 0x9b, 0x3d];
+    const decode = () => X.match(/../g).map((h, i) => String.fromCharCode(parseInt(h, 16) ^ K[i % K.length])).join('');
+
+    const reveal = $('#mail-reveal'), addrEl = $('#mail-addr'), hint = $('#mail-hint');
+    const actions = $('#mail-actions'), copy = $('#mail-copy'), write = $('#mail-write');
+    let addr = null;
+
+    const show = () => {
+        addrEl.textContent = addr;
+        hint.textContent = t().mailHint;
+    };
+    reveal.addEventListener('click', (e) => {
+        if (!e.isTrusted || addr) return; // un script qui « clique » ne déclenche rien
+        addr = decode();
+        hint.removeAttribute('data-i18n');
+        show();
+        write.href = 'mailto:' + addr;
+        reveal.hidden = true;
+        actions.hidden = false;
+        $('#mail').classList.add('is-open');
+    });
+    copy.addEventListener('click', async (e) => {
+        if (!e.isTrusted || !addr) return;
+        try {
+            await navigator.clipboard.writeText(addr);
+            hint.textContent = t().mailCopied;
+            setTimeout(show, 2200);
+        } catch { location.href = 'mailto:' + addr; }
+    });
+    langHooks.push(() => { if (addr) show(); });
+})();
+
+/* ==========================================================================
+   Envoi du formulaire (Web3Forms)
+   Protections : pots de miel, temps minimum, limite d'envois, validation.
+   ========================================================================== */
+(function sendForm() {
+    const status = $('#form-status'), send = $('#send');
+    const loadedAt = Date.now();
+    const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+    const setStatus = (kind, text) => { status.className = 'form__status mono' + (kind ? ' is-' + kind : ''); status.textContent = text; };
+
+    const checks = {
+        name: (v) => v.trim().length >= 2,
+        email: (v) => EMAIL_RE.test(v.trim()),
+        message: (v) => v.trim().length >= 10,
+    };
+    form.addEventListener('input', (e) => {
+        const f = e.target.closest('.field');
+        if (f && f.classList.contains('is-bad') && checks[e.target.name](e.target.value)) f.classList.remove('is-bad');
+    });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const tt = t(), fd = new FormData(form);
+
+        // Robot : un champ invisible a été rempli → on fait semblant que tout va bien
+        if (fd.get('website') || fd.get('botcheck')) { form.reset(); setStatus('ok', tt.sent); return; }
+
+        let first = null;
+        for (const [name, ok] of Object.entries(checks)) {
+            const el = form.elements[name];
+            const bad = !ok(el.value);
+            el.closest('.field').classList.toggle('is-bad', bad);
+            if (bad && !first) first = el;
+        }
+        // Le modèle pré-rempli doit être complété, pas envoyé tel quel
+        if (!first && msgField.value === msgField.dataset.auto && msgField.dataset.kind !== 'demo' && msgField.dataset.kind !== 'talk') {
+            msgField.closest('.field').classList.add('is-bad');
+            first = msgField;
+        }
+        if (first) { first.focus(); setStatus('err', tt.missing); return; }
+
+        if (Date.now() - loadedAt < 3000) { setStatus('err', tt.tooFast); return; }
+        let log = [];
+        try { log = JSON.parse(localStorage.getItem('pf-sent') || '[]').filter((ts) => Date.now() - ts < 600000); } catch { /* stockage bloqué */ }
+        if (log.length >= 3) { setStatus('err', tt.tooMany); return; }
+
+        const type = fd.get('type');
+        const name = fd.get('name').trim();
+        const payload = {
+            access_key: fd.get('access_key'),
+            subject: T.fr.subject(T.fr.types[type], name),
+            from_name: 'Portfolio — Mathis Bernardé',
+            name,
+            email: fd.get('email').trim(),
+            replyto: fd.get('email').trim(),
+            type: T.fr.types[type],
+            message: fd.get('message').trim(),
+            langue: LANG.toUpperCase(),
+            page: location.origin + location.pathname,
+        };
+
+        send.disabled = true;
+        send.classList.add('is-busy');
+        setStatus('', tt.sending);
+        try {
+            // FormData : requête « simple », sans pré-vérification CORS
+            const body = new FormData();
+            Object.entries(payload).forEach(([k, v]) => body.append(k, v));
+            const res = await fetch('https://api.web3forms.com/submit', { method: 'POST', headers: { Accept: 'application/json' }, body });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.success === false) throw new Error(data.message || res.status);
+            log.push(Date.now());
+            try { localStorage.setItem('pf-sent', JSON.stringify(log)); } catch { /* stockage bloqué */ }
+            form.reset();
+            msgField.dataset.auto = '';
+            send.classList.add('is-done');
+            setTimeout(() => send.classList.remove('is-done'), 3000);
+            setStatus('ok', tt.sent);
+        } catch {
+            setStatus('err', tt.failed);
+        } finally {
+            send.disabled = false;
+            send.classList.remove('is-busy');
+        }
+    });
+})();
+
+/* ==========================================================================
+   Onglet en arrière-plan : titre et favicon qui rappellent la page
+   ========================================================================== */
+(function tabAway() {
+    const icon = $('#favicon');
+    const normal = icon.getAttribute('href');
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            document.title = t().away;
+            icon.setAttribute('href', 'assets/img/favicon-away.svg');
+        } else {
+            document.title = t().title;
+            icon.setAttribute('href', normal);
+        }
+    });
+})();
+
+/* ==========================================================================
+   Rendu complet + bascule de langue
+   ========================================================================== */
+function renderDynamic() {
+    renderGrid();
+    renderMore();
+    renderMatrix();
+    renderTimeline();
+    if (sheetId && sheet.open) renderSheet(sheetId, { animate: false });
+}
+langHooks.unshift(renderDynamic);
+
+let switching = false;
+async function switchLang(lang, btn) {
+    if (lang === LANG || switching) return;
+    switching = true;
+    try { localStorage.setItem('lang', lang); } catch { /* stockage bloqué */ }
+    if (window.Tsunami && !reduceMotion) {
+        await window.Tsunami.run(() => applyLang(lang), btn.getBoundingClientRect());
+    } else {
+        document.body.classList.add('is-fading');
+        await new Promise((r) => setTimeout(r, reduceMotion ? 0 : 180));
+        applyLang(lang);
+        document.body.classList.remove('is-fading');
+    }
+    switching = false;
+}
+$$('.lang__btn').forEach((b) => b.addEventListener('click', () => { hideLangHint(true); switchLang(b.dataset.lang, b); }));
+
+/* Invitation à essayer l'autre langue (et donc à voir la vague), une seule fois */
+const langHint = $('#langhint');
+let langHintTimer = 0;
+function hideLangHint(forever) {
+    clearTimeout(langHintTimer);
+    langHint.classList.remove('is-on');
+    setTimeout(() => { langHint.hidden = true; }, 400);
+    $('.lang').classList.remove('is-inviting');
+    if (forever) { try { localStorage.setItem('langhint', '1'); } catch { /* stockage bloqué */ } }
+}
+(function inviteLang() {
+    let seen = false;
+    try { seen = localStorage.getItem('langhint') === '1'; } catch { /* stockage bloqué */ }
+    if (seen) return;
+    setTimeout(() => {
+        if (switching || sheet.open) return;
+        langHint.hidden = false;
+        requestAnimationFrame(() => langHint.classList.add('is-on'));
+        $('.lang').classList.add('is-inviting');
+        langHintTimer = setTimeout(() => hideLangHint(false), 14000);
+    }, 6000);
+    $('#langhint-go').addEventListener('click', () => {
+        hideLangHint(true);
+        const other = $(`.lang__btn[data-lang="${LANG === 'fr' ? 'en' : 'fr'}"]`);
+        switchLang(other.dataset.lang, other);
+    });
+    $('#langhint-x').addEventListener('click', () => hideLangHint(true));
+})();
+
+/* Premier affichage */
+const startLang = initialLang();
+if (startLang === 'en') applyLang('en');
+else { applyStatic('fr'); renderDynamic(); }
+if (deep) openSheet(deep[1]);
+prefill(currentType()); // le message part toujours d'un modèle adapté au type choisi

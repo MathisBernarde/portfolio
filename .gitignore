@@ -1,0 +1,17 @@
+# Système
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Éditeurs
+.vscode/
+.idea/
+
+# Secrets et fichiers locaux
+.env
+*.local
+.claude/settings.local.json
+
+# Vidéos brutes avant compression (garder seulement les versions finales)
+assets/videos/*-brut.*
+assets/videos/raw/
