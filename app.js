@@ -114,21 +114,48 @@ const contactTitle = $('.contact__title');
    ========================================================================== */
 if (finePointer && !reduceMotion) {
     const chars = $$('.hero__name .ch');
-    let px = -9999, py = -9999, raf = 0;
+    let px = -9999, py = -9999, raf = 0, centers = null;
     const RADIUS = 280;
-    const paint = () => {
+    // Positions lues une fois (puis à chaque entrée du curseur) : lire puis écrire lettre par lettre
+    // forçait une mise en page complète par lettre et par image.
+    const measure = () => {
+        const sy = scrollY;
+        centers = chars.map((c) => { const r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + sy + r.height / 2]; });
+    };
+    // Lissage en JS, indépendant de la fréquence de l'écran (une transition CSS sur la police
+    // recalculait des valeurs à chaque image). Les valeurs sont arrondies à des paliers fins :
+    // invisibles à l'œil, mais le navigateur réutilise les glyphes déjà dessinés.
+    const STEPS = window.__HSTEPS || 64, TAU = 90; // ms
+    const cur = new Float32Array(chars.length), last = new Int16Array(chars.length).fill(-1);
+    let prev = 0;
+    const paint = (now) => {
         raf = 0;
-        for (const c of chars) {
-            const r = c.getBoundingClientRect();
-            const d = Math.hypot(px - (r.left + r.width / 2), py - (r.top + r.height / 2));
+        if (!centers) measure();
+        const dt = prev ? Math.min(64, now - prev) : 16;
+        prev = now;
+        const a = 1 - Math.exp(-dt / TAU);
+        const sy = scrollY;
+        let moving = false;
+        chars.forEach((c, i) => {
+            const d = Math.hypot(px - centers[i][0], py + sy - centers[i][1]);
             const k = Math.max(0, 1 - d / RADIUS);
-            const e = k * k * (3 - 2 * k);
-            c.style.fontVariationSettings = `'wdth' ${(125 - e * 60).toFixed(1)}, 'wght' ${(900 - e * 650).toFixed(0)}`;
-        }
+            const target = k * k * (3 - 2 * k);
+            cur[i] += (target - cur[i]) * a;
+            if (Math.abs(target - cur[i]) > 0.002) moving = true; else cur[i] = target;
+            const q = Math.round(cur[i] * STEPS);
+            if (q === last[i]) return;
+            last[i] = q;
+            const e = q / STEPS;
+            c.style.fontVariationSettings = q ? `'wdth' ${(125 - e * 60).toFixed(1)}, 'wght' ${Math.round(900 - e * 650)}` : '';
+        });
+        if (moving) queue(); else prev = 0;
     };
     const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
-    $('.hero').addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; queue(); });
-    $('.hero').addEventListener('pointerleave', () => { px = py = -9999; queue(); });
+    const hero = $('.hero');
+    hero.addEventListener('pointerenter', () => { centers = null; });
+    hero.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; queue(); });
+    hero.addEventListener('pointerleave', () => { px = py = -9999; queue(); });
+    addEventListener('resize', () => { centers = null; });
 }
 
 /* ==========================================================================
@@ -170,15 +197,23 @@ $$('[data-count]').forEach((el) => counter.observe(el));
 (function topbar() {
     const bar = $('.topbar');
     const sections = $$('main > section, footer');
-    const update = () => {
-        bar.classList.toggle('is-scrolled', window.scrollY > 10);
-        for (const s of sections) {
-            const r = s.getBoundingClientRect();
-            if (r.top <= 32 && r.bottom > 32) { bar.dataset.theme = s.dataset.theme || 'paper'; break; }
-        }
+    // Bornes des sections mesurées une fois (et quand la page change de hauteur),
+    // le défilement ne fait ensuite que comparer des nombres.
+    let bounds = [], raf = 0;
+    const measure = () => {
+        const sy = scrollY;
+        bounds = sections.map((s) => { const r = s.getBoundingClientRect(); return [r.top + sy, r.bottom + sy, s.dataset.theme || 'paper']; });
     };
-    window.addEventListener('scroll', update, { passive: true });
-    update();
+    const update = () => {
+        raf = 0;
+        const y = scrollY + 32;
+        bar.classList.toggle('is-scrolled', scrollY > 10);
+        const hit = bounds.find((b) => b[0] <= y && b[1] > y);
+        if (hit && bar.dataset.theme !== hit[2]) bar.dataset.theme = hit[2];
+    };
+    window.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
+    new ResizeObserver(() => { measure(); update(); }).observe(document.body);
+    measure(); update();
     $('#year').textContent = new Date().getFullYear();
 })();
 
@@ -279,7 +314,31 @@ function coverHTML(p) {
 }
 
 function applyFilter() {
-    $$('.card', grid).forEach((c) => c.classList.toggle('is-hidden', currentFilter !== 'all' && c.dataset.cat !== currentFilter));
+    const skill = currentFilter.startsWith('skill:') ? SKILLS[+currentFilter.slice(6)] : null;
+    $$('.card', grid).forEach((c) => c.classList.toggle('is-hidden',
+        skill ? !skill[1].includes(c.dataset.id) : currentFilter !== 'all' && c.dataset.cat !== currentFilter));
+    renderSkillChip();
+}
+
+/* Pastille « Compétence : PHP ✕ » quand la grille est filtrée depuis la matrice */
+function renderSkillChip() {
+    let chip = $('#skill-chip');
+    if (!currentFilter.startsWith('skill:')) { if (chip) chip.remove(); return; }
+    const si = +currentFilter.slice(6);
+    const label = LANG === 'en' ? SKILLS_EN[si] : SKILLS[si][0];
+    if (!chip) {
+        chip = document.createElement('button');
+        chip.id = 'skill-chip';
+        chip.className = 'chip chip--skill is-on';
+        chip.addEventListener('click', () => {
+            currentFilter = 'all';
+            $$('.chip[data-filter]').forEach((b) => { const on = b.dataset.filter === 'all'; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+            applyFilter();
+        });
+        $('.filters').appendChild(chip);
+    }
+    chip.setAttribute('aria-label', t().skillClear);
+    chip.innerHTML = `${t().skillFilter} : <strong>${esc(label)}</strong> <span aria-hidden="true">✕</span>`;
 }
 
 function renderGrid() {
@@ -401,6 +460,12 @@ function renderSheet(id, { animate = true } = {}) {
         sheetBody.classList.remove('is-anim');
         void sheetBody.offsetWidth;
         sheetBody.classList.add('is-anim');
+        // Chaque titre se « déchiffre » quand son bloc apparaît, les chiffres clés comptent
+        $$('.sx', sheetBody).forEach((block) => {
+            const delay = parseInt(block.style.getPropertyValue('--d') || 0, 10) * 70 + 160;
+            $$('h4.mono', block).forEach((h) => setTimeout(() => decrypt(h), delay));
+            $$('.sheet__metrics dd', block).forEach((dd) => countUp(dd, delay));
+        });
     }
     return true;
 }
@@ -422,6 +487,7 @@ function openSheet(id) {
 function closeSheet() { sheet.close(); }
 
 sheet.addEventListener('close', () => {
+    sheet.classList.remove('no-slide');
     document.documentElement.classList.remove('is-locked');
     $$('video', sheetBody).forEach((v) => v.pause());
     sheetBody.innerHTML = '';
@@ -450,7 +516,7 @@ function renderMatrix() {
         }<th scope="col"><span class="sr-only">${tt.count}</span></th></tr></thead>`;
     const body = `<tbody>${SKILLS.map(([skillFr, ids], si) => {
         const skill = LANG === 'en' ? SKILLS_EN[si] : skillFr;
-        return `<tr data-skill="${si}"><th scope="row">${esc(skill)}</th>${cols.map((p) =>
+        return `<tr data-skill="${si}"><th scope="row"><button class="skill-btn" data-skill="${si}" title="${esc(tt.skillGo)}">${esc(skill)}<span aria-hidden="true">→</span></button></th>${cols.map((p) =>
             `<td data-col="${p.id}">${ids.includes(p.id) ? `<span class="cell" style="--d:${d++}" title="${esc(skill)} — ${esc(p.name)}"></span><span class="sr-only">${tt.yes}</span>` : ''}</td>`).join('')
             }<td class="count">${ids.length}</td></tr>`;
     }).join('')}</tbody>`;
@@ -595,12 +661,13 @@ function prefillText(kind, pid) {
     const name = pid ? L(project(pid)).name : '';
     if (kind === 'demo') return pf.demo(name);
     if (kind === 'talk') return pf.talk(name);
+    if (kind === 'console') return pf.console;
     return pf.types[kind] || pf.types.opportunity;
 }
 
 function prefill(kind, pid) {
     if (kind === 'hello') kind = currentType();
-    const type = { cv: 'cv', demo: 'project', opportunity: 'opportunity', project: 'project', other: 'other' }[kind];
+    const type = { cv: 'cv', demo: 'project', opportunity: 'opportunity', project: 'project', other: 'other', console: 'opportunity' }[kind];
     if (type) form.querySelector(`input[name="type"][value="${type}"]`).checked = true;
     const text = prefillText(kind, pid);
     // On ne remplace jamais un message que la personne a déjà commencé à écrire
@@ -655,7 +722,21 @@ langHooks.push(() => {
    ========================================================================== */
 document.addEventListener('click', (e) => {
     const open = e.target.closest('[data-open]');
-    if (open) { openSheet(open.dataset.open); return; }
+    if (open) {
+        const cover = open.classList.contains('card__btn') ? $('.cover', open) : null;
+        if (cover) morphOpen(open.dataset.open, cover); else openSheet(open.dataset.open);
+        return;
+    }
+
+    // Matrice : une compétence filtre la grille des projets
+    const sk = e.target.closest('.skill-btn');
+    if (sk) {
+        currentFilter = 'skill:' + sk.dataset.skill;
+        $$('.chip[data-filter]').forEach((b) => { b.classList.remove('is-on'); b.setAttribute('aria-pressed', false); });
+        applyFilter();
+        $('#projets').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+        return;
+    }
 
     const pre = e.target.closest('[data-prefill]');
     if (pre) {
@@ -799,15 +880,183 @@ const deep = location.hash.match(/^#projet-(\w+)$/);
 (function tabAway() {
     const icon = $('#favicon');
     const normal = icon.getAttribute('href');
+    const away = 'assets/img/favicon-away.svg';
+    let blink = 0;
+    // Onglet caché : le logo clignote orange / bleu, repérable parmi les autres onglets
     document.addEventListener('visibilitychange', () => {
+        clearInterval(blink);
         if (document.hidden) {
             document.title = t().away;
-            icon.setAttribute('href', 'assets/img/favicon-away.svg');
+            let on = true;
+            icon.setAttribute('href', away);
+            blink = setInterval(() => { on = !on; icon.setAttribute('href', on ? away : normal); }, 1000);
         } else {
             document.title = t().title;
             icon.setAttribute('href', normal);
         }
     });
+})();
+
+/* ==========================================================================
+   ANIMATIONS
+   ========================================================================== */
+
+/* 1. Effet « déchiffrement » : le texte part de caractères aléatoires */
+const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&+=/<>';
+function decrypt(el) {
+    if (reduceMotion || el.children.length) return;
+    const final = el.textContent, n = final.length;
+    if (!n) return;
+    const keep = (c) => /[\s·.,:;!?'’()\-—]/.test(c);
+    const dur = Math.min(900, 28 * n + 260), t0 = performance.now();
+    let written = final;
+    const step = (now) => {
+        if (el.textContent !== written) return; // le texte a changé entre-temps (langue) : on s'arrête
+        const p = Math.min(1, (now - t0) / dur);
+        const fixed = Math.floor(n * p);
+        let s = final.slice(0, fixed);
+        for (let i = fixed; i < n; i++) s += keep(final[i]) ? final[i] : GLYPHS[(Math.random() * GLYPHS.length) | 0];
+        written = p < 1 ? s : final;
+        if (el.firstChild && el.firstChild.nodeType === 3) el.firstChild.data = written; else el.textContent = written;
+        if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+}
+const decryptIO = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        decryptIO.unobserve(e.target);
+        decrypt(e.target);
+    }
+}, { threshold: 0.6 });
+$$('.eyebrow, .step__t .mono, .hero__kicker').forEach((el) => decryptIO.observe(el));
+
+/* 7. Compteurs : les chiffres clés montent jusqu'à leur valeur */
+function countUp(el, delay = 0) {
+    if (reduceMotion) return;
+    const raw = el.textContent;
+    const m = raw.match(/^([^\d]*?)(\d[\d\s,.\u202f]*\d|\d)(.*)$/);
+    if (!m || /[A-Za-z€$]/.test(m[1]) || /^\//.test(m[3])) return;
+    const num = parseInt(m[2].replace(/[^\d]/g, ''), 10);
+    if (!(num >= 5)) return;
+    const grouped = /[\s,.\u202f]/.test(m[2]);
+    const fmt = new Intl.NumberFormat(t().locale);
+    const t0 = performance.now() + delay, dur = 1200;
+    let written = null;
+    const step = (now) => {
+        if (written !== null && el.textContent !== written) return;
+        const p = Math.max(0, Math.min(1, (now - t0) / dur));
+        const v = Math.round(num * (1 - Math.pow(1 - p, 3)));
+        el.textContent = written = p < 1 ? m[1] + (grouped ? fmt.format(v) : v) + m[3] : raw;
+        if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+}
+const figuresIO = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        figuresIO.unobserve(e.target);
+        $$('dd', e.target).forEach((dd, i) => countUp(dd, i * 120));
+    }
+}, { threshold: 0.6 });
+$$('.figures').forEach((f) => figuresIO.observe(f));
+
+/* 2. Cartes éclairées : un halo suit le curseur, le bord s'illumine */
+if (finePointer && !reduceMotion) {
+    grid.addEventListener('pointermove', (e) => {
+        const b = e.target.closest('.card__btn');
+        if (!b) return;
+        const r = b.getBoundingClientRect();
+        b.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+        b.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+}
+
+/* 3. Transition carte → fiche : la couverture devient l'écran vidéo de la fiche */
+function morphOpen(id, cover) {
+    if (!document.startViewTransition || reduceMotion || sheet.open) { openSheet(id); return; }
+    const from = cover.getBoundingClientRect();
+    let to = null;
+    cover.style.viewTransitionName = 'proj-media';
+    sheet.classList.add('no-slide');
+    const tr = document.startViewTransition(() => {
+        cover.style.viewTransitionName = '';
+        openSheet(id);
+        const screen = $('.vid__screen', sheetBody);
+        if (screen) { screen.style.viewTransitionName = 'proj-media'; to = screen.getBoundingClientRect(); }
+    });
+    tr.ready.then(() => { if (to) slime(from, to); }).catch(() => { /* transition annulée */ });
+    tr.finished.finally(() => {
+        const screen = $('.vid__screen', sheetBody);
+        if (screen) screen.style.viewTransitionName = '';
+        // no-slide reste jusqu'à la fermeture : l'enlever ici relançait l'animation de glissement
+    });
+}
+
+/* Effet « slime » : la couverture prend de la vitesse en s'étirant dans le sens du mouvement,
+   s'écrase en arrivant puis rebondit comme une gelée avant de se stabiliser.
+   Le déplacement lui-même (::view-transition-group) est réglé en CSS : il accélère et arrive vite. */
+const FLIGHT = 520, WOBBLE = 640;
+function slime(from, to) {
+    const dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+    const dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+    const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+    const f = FLIGHT / (FLIGHT + WOBBLE);
+    // étirement le long de la trajectoire : rotate(a) scale(long, large) rotate(-a)
+    const k = (offset, along, across, radius, blur = 0) => ({
+        offset, borderRadius: radius, filter: `blur(${blur}px)`, easing: 'cubic-bezier(.35, 0, .65, 1)',
+        transform: `rotate(${ang}deg) scale(${along}, ${across}) rotate(${-ang}deg)`,
+    });
+    const end = '0px 0px 16px 16px';
+    document.documentElement.animate([
+        k(0, 1, 1, '14px'),
+        k(f * 0.22, 0.93, 1.06, '18px'),                                          // il se ramasse avant de partir
+        k(f * 0.7, 1.3, 0.8, '46% 54% 42% 58% / 52% 44% 56% 48%', 1.2),           // pleine vitesse : étiré, déformé
+        k(f, 0.8, 1.18, '30% 34% 28% 32% / 26% 30% 34% 28%'),                     // impact : écrasé
+        k(f + (1 - f) * 0.2, 1.11, 0.91, '16% 20% 18% 22%'),
+        k(f + (1 - f) * 0.42, 0.95, 1.05, '8px'),
+        k(f + (1 - f) * 0.64, 1.025, 0.978, '4px 4px 16px 16px'),
+        k(f + (1 - f) * 0.84, 0.993, 1.007, end),
+        k(1, 1, 1, end),
+    ], {
+        duration: FLIGHT + WOBBLE,
+        easing: 'linear',
+        pseudoElement: '::view-transition-image-pair(proj-media)',
+    });
+}
+
+/* 6. Barre du haut : section en cours soulignée + progression de lecture */
+(function sectionIndicator() {
+    const links = $$('.topnav a');
+    const ind = $('.topnav__ind');
+    const byId = { phare: 0, hpb: 0, projets: 1, competences: 2, parcours: 3 };
+    const move = (a) => {
+        links.forEach((l) => l.classList.toggle('is-current', l === a));
+        if (!a) { ind.style.opacity = 0; return; }
+        ind.style.opacity = 1;
+        ind.style.transform = `translateX(${a.offsetLeft}px) scaleX(${a.offsetWidth / 100})`; // transform seul : pas de mise en page
+    };
+    let current = null;
+    const io2 = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+            if (e.isIntersecting) current = e.target.id;
+            else if (current === e.target.id) current = null;
+        }
+        move(current != null && current in byId ? links[byId[current]] : null);
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    $$('main > section[id]').forEach((s) => io2.observe(s));
+    langHooks.push(() => { const a = $('.topnav a.is-current'); if (a) move(a); });
+
+    // Progression : CSS pur si le navigateur gère les animations liées au défilement
+    if (!CSS.supports('animation-timeline: scroll()')) {
+        const bar = $('.topbar__progress');
+        const upd = () => {
+            const max = document.documentElement.scrollHeight - innerHeight;
+            bar.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+        };
+        addEventListener('scroll', upd, { passive: true });
+        upd();
+    }
 })();
 
 /* ==========================================================================
@@ -837,36 +1086,59 @@ async function switchLang(lang, btn) {
     }
     switching = false;
 }
-$$('.lang__btn').forEach((b) => b.addEventListener('click', () => { hideLangHint(true); switchLang(b.dataset.lang, b); }));
+$$('.lang__btn').forEach((b) => b.addEventListener('click', () => { hideLangHint('used'); switchLang(b.dataset.lang, b); }));
 
-/* Invitation à essayer l'autre langue (et donc à voir la vague), une seule fois */
+/* Invitation à lire le site dans l'autre langue.
+   Apparaît à chaque visite et reste tant que la personne est en haut de page : elle se range
+   quand on descend et revient quand on remonte. Elle s'arrête quand on change de langue,
+   ou pour tout l'onglet si on la ferme. ?hint la force (pour tester). */
 const langHint = $('#langhint');
-let langHintTimer = 0;
-function hideLangHint(forever) {
-    clearTimeout(langHintTimer);
-    langHint.classList.remove('is-on');
-    setTimeout(() => { langHint.hidden = true; }, 400);
-    $('.lang').classList.remove('is-inviting');
-    if (forever) { try { localStorage.setItem('langhint', '1'); } catch { /* stockage bloqué */ } }
+let hintReady = false, hintDone = false, hintOn = false, hintT = 0, hintRaf = 0;
+function showLangHint(on) {
+    if (on === hintOn) return;
+    hintOn = on;
+    clearTimeout(hintT);
+    cancelAnimationFrame(hintRaf);
+    $('.lang').classList.toggle('is-inviting', on);
+    if (on) {
+        langHint.hidden = false;
+        // la pointe de la bulle vise le bouton de l'autre langue
+        const target = $(`.lang__btn[data-lang="${LANG === 'fr' ? 'en' : 'fr'}"]`).getBoundingClientRect();
+        const box = langHint.getBoundingClientRect();
+        langHint.style.setProperty('--ax', Math.round(box.right - (target.left + target.width / 2) - 6) + 'px');
+        hintRaf = requestAnimationFrame(() => langHint.classList.add('is-on'));
+    } else {
+        langHint.classList.remove('is-on');
+        hintT = setTimeout(() => { langHint.hidden = true; }, 400);
+    }
+}
+const updateLangHint = () => showLangHint(hintReady && !hintDone && !switching && !sheet.open && scrollY < innerHeight * 0.5);
+function hideLangHint(reason) {
+    hintDone = true;
+    showLangHint(false);
+    if (reason === 'closed') { try { sessionStorage.setItem('langhint-closed', '1'); } catch { /* stockage bloqué */ } }
 }
 (function inviteLang() {
-    let seen = false;
-    try { seen = localStorage.getItem('langhint') === '1'; } catch { /* stockage bloqué */ }
-    if (seen) return;
-    setTimeout(() => {
-        if (switching || sheet.open) return;
-        langHint.hidden = false;
-        requestAnimationFrame(() => langHint.classList.add('is-on'));
-        $('.lang').classList.add('is-inviting');
-        langHintTimer = setTimeout(() => hideLangHint(false), 14000);
-    }, 6000);
+    try { hintDone = sessionStorage.getItem('langhint-closed') === '1'; } catch { /* stockage bloqué */ }
+    if (new URLSearchParams(location.search).has('hint')) hintDone = false;
+    if (hintDone) return;
+    setTimeout(() => { hintReady = true; updateLangHint(); }, 4000);
+    let raf = 0;
+    addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; updateLangHint(); }); }, { passive: true });
+    sheet.addEventListener('close', updateLangHint);
     $('#langhint-go').addEventListener('click', () => {
-        hideLangHint(true);
+        hideLangHint('used');
         const other = $(`.lang__btn[data-lang="${LANG === 'fr' ? 'en' : 'fr'}"]`);
         switchLang(other.dataset.lang, other);
     });
-    $('#langhint-x').addEventListener('click', () => hideLangHint(true));
+    $('#langhint-x').addEventListener('click', () => hideLangHint('closed'));
 })();
+
+/* Performance : chaque section hors de l'écran met ses animations en boucle en pause */
+const offIO = new IntersectionObserver((entries) => {
+    for (const e of entries) e.target.classList.toggle('is-offscreen', !e.isIntersecting);
+}, { rootMargin: '120px 0px' });
+$$('main > section, footer').forEach((s) => offIO.observe(s));
 
 /* Premier affichage */
 const startLang = initialLang();
@@ -874,3 +1146,22 @@ if (startLang === 'en') applyLang('en');
 else { applyStatic('fr'); renderDynamic(); }
 if (deep) openSheet(deep[1]);
 prefill(currentType()); // le message part toujours d'un modèle adapté au type choisi
+
+/* ==========================================================================
+   Easter egg n°1 : un message pour celles et ceux qui ouvrent la console (F12)
+   ========================================================================== */
+(function consoleHello() {
+    const c = t().console;
+    const logo = 'font: 900 34px Archivo, system-ui, sans-serif; color: #0f1013; background: #ff5b2e; padding: 4px 0 4px 14px; border-radius: 8px 0 0 8px;';
+    const dot = 'font: 900 34px Archivo, system-ui, sans-serif; color: #2430e6; background: #ff5b2e; padding: 4px 14px 4px 0; border-radius: 0 8px 8px 0;';
+    const big = 'font: 700 15px system-ui, sans-serif; color: inherit; padding-top: 10px;';
+    const text = 'font: 13px system-ui, sans-serif; color: inherit; line-height: 1.5;';
+    const cmd = 'font: 600 13px ui-monospace, Consolas, monospace; color: #fff; background: #2430e6; padding: 2px 8px; border-radius: 4px;';
+    const soft = 'font: italic 12px system-ui, sans-serif; color: #ff5b2e;';
+    const [before, after] = c.cta.split('hire()');
+    console.log(`%cM%c.\n%c${c.hello}\n%c${c.body}\n\n%c${before}%chire()%c${after}\n%c${c.hint}`,
+        logo, dot, big, text, text, cmd, text, soft);
+    const hire = () => { prefill('console'); goToForm(); return t().console.done; };
+    hire.toString = () => 'hire() → ' + t().console.cta; // si quelqu'un tape « hire » sans parenthèses
+    window.hire = hire;
+})();

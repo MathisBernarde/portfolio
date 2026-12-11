@@ -97,6 +97,7 @@ const EN = {
     skills_eyebrow: 'Not a wall of logos',
     skills_title: 'Every skill,<br><span class="muted">with the project that proves it.</span>',
     matrix_caption: 'Skills by project',
+    skills_hint: 'Click a skill to see the projects that prove it.',
     skills_also: 'Also practised at school or on my own: Arduino, MongoDB, Kali Linux.',
 
     path_eyebrow: 'Education, experience, projects',
@@ -120,9 +121,8 @@ const EN = {
     mail_hint: 'Hidden from bots · one click to reveal it',
     ph_name: 'First Last',
     ph_email: 'you@company.com',
-    lang_hint: 'Switch the site to French, and watch the wave',
+    lang_hint: 'This site is also available in French',
     close: 'Close',
-    sheet_scroll: 'Scroll down: need, delivery, tech',
     mail_copy: 'Copy',
     mail_write: 'Open my mail app',
     contact_note: 'The form is still the easiest way: it lands straight in my inbox.',
@@ -168,6 +168,7 @@ const T = {
         videoAsk: 'demander une démo →',
         videoLabel: (n) => `Vidéo de présentation : ${n}`,
 
+        skillFilter: 'Compétence', skillClear: 'Retirer ce filtre', skillGo: 'Voir les projets',
         skill: 'Compétence', count: 'Nombre de projets', openSheet: (n) => `Ouvrir la fiche ${n}`, yes: 'oui',
         privateRepo: ' · privé',
 
@@ -195,6 +196,14 @@ const T = {
             },
             demo: (p) => `Bonjour Mathis,\n\nJ'aimerais voir une démo de « ${p} ».\n\n`,
             talk: (p) => `Bonjour Mathis,\n\nJ'ai découvert « ${p} » sur votre portfolio et j'aimerais en savoir plus.\n\n`,
+            console: 'Bonjour Mathis,\n\nJe suis passé par la console de ton portfolio.\n\n',
+        },
+        console: {
+            hello: 'Tu lis le code ? Alors on parle le même langage.',
+            body: 'Ce site est écrit à la main : HTML, CSS et JavaScript, sans framework ni dépendance.\nLe code est public : https://github.com/MathisBernarde/portfolio',
+            cta: 'Tape hire() pour m\'écrire directement.',
+            hint: 'Et il reste d\'autres secrets sur le site…',
+            done: '→ Formulaire ouvert et pré-rempli. À tout de suite.',
         },
     },
     en: {
@@ -220,6 +229,7 @@ const T = {
         videoAsk: 'request a demo →',
         videoLabel: (n) => `Presentation video: ${n}`,
 
+        skillFilter: 'Skill', skillClear: 'Remove this filter', skillGo: 'See the projects',
         skill: 'Skill', count: 'Number of projects', openSheet: (n) => `Open the ${n} case study`, yes: 'yes',
         privateRepo: ' · private',
 
@@ -247,6 +257,14 @@ const T = {
             },
             demo: (p) => `Hello Mathis,\n\nI would like to see a demo of “${p}”.\n\n`,
             talk: (p) => `Hello Mathis,\n\nI came across “${p}” on your portfolio and would like to know more.\n\n`,
+            console: 'Hello Mathis,\n\nI found my way through your portfolio\'s console.\n\n',
+        },
+        console: {
+            hello: 'Reading the source? Then we speak the same language.',
+            body: 'This site is hand-written: HTML, CSS and JavaScript, no framework, no dependency.\nThe code is public: https://github.com/MathisBernarde/portfolio',
+            cta: 'Type hire() to write to me directly.',
+            hint: 'And there are more secrets hidden on the site…',
+            done: '→ Form opened and pre-filled. Talk soon.',
         },
     },
 };
