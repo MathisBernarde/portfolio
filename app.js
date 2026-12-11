@@ -112,10 +112,11 @@ const contactTitle = $('.contact__title');
 /* ==========================================================================
    Nom du hero : typographie variable qui réagit au curseur
    ========================================================================== */
-if (finePointer && !reduceMotion) {
+if (!reduceMotion) {
     const chars = $$('.hero__name .ch');
     let px = -9999, py = -9999, raf = 0, centers = null;
-    const RADIUS = 280;
+    // Sans souris (mobile, tablette), un « curseur » invisible balaie le nom après l'arrivée et à chaque toucher
+    const RADIUS = finePointer ? 280 : Math.max(110, innerWidth * 0.32);
     // Positions lues une fois (puis à chaque entrée du curseur) : lire puis écrire lettre par lettre
     // forçait une mise en page complète par lettre et par image.
     const measure = () => {
@@ -152,10 +153,31 @@ if (finePointer && !reduceMotion) {
     };
     const queue = () => { if (!raf) raf = requestAnimationFrame(paint); };
     const hero = $('.hero');
-    hero.addEventListener('pointerenter', () => { centers = null; });
-    hero.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; queue(); });
-    hero.addEventListener('pointerleave', () => { px = py = -9999; queue(); });
     addEventListener('resize', () => { centers = null; });
+    if (finePointer) {
+        hero.addEventListener('pointerenter', () => { centers = null; });
+        hero.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; queue(); });
+        hero.addEventListener('pointerleave', () => { px = py = -9999; queue(); });
+    } else {
+        let sweeping = false;
+        const sweep = () => {
+            if (sweeping) return;
+            sweeping = true; centers = null;
+            const name = $('.hero__name').getBoundingClientRect();
+            const yPage = name.top + scrollY + name.height / 2;
+            const from = -RADIUS, to = innerWidth + RADIUS, t0 = performance.now(), dur = 1900;
+            const tick = (now) => {
+                const p = Math.min(1, (now - t0) / dur);
+                const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+                px = from + (to - from) * e; py = yPage - scrollY;
+                queue();
+                if (p < 1) requestAnimationFrame(tick); else { px = py = -9999; queue(); sweeping = false; }
+            };
+            requestAnimationFrame(tick);
+        };
+        $('.hero__name').addEventListener('click', sweep);
+        (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => setTimeout(sweep, 1500));
+    }
 }
 
 /* ==========================================================================
@@ -313,12 +335,23 @@ function coverHTML(p) {
         <span class="cover__sig${long}"${font}>${esc(p.cover.sig)}</span></div>`;
 }
 
+// Mobile : 18 cartes l'une sous l'autre font une page interminable. On en montre 6, le reste sur demande.
+const mobileGrid = window.matchMedia('(max-width: 720px)');
+let gridOpen = false;
 function applyFilter() {
     const skill = currentFilter.startsWith('skill:') ? SKILLS[+currentFilter.slice(6)] : null;
     $$('.card', grid).forEach((c) => c.classList.toggle('is-hidden',
         skill ? !skill[1].includes(c.dataset.id) : currentFilter !== 'all' && c.dataset.cat !== currentFilter));
+    const fold = mobileGrid.matches && !gridOpen && currentFilter === 'all';
+    const shown = $$('.card:not(.is-hidden)', grid);
+    shown.forEach((c, i) => c.classList.toggle('is-folded', fold && i >= 6));
+    const more = $('#grid-more');
+    more.hidden = !fold || shown.length <= 6;
+    more.textContent = t().moreProjects(shown.length - 6);
     renderSkillChip();
 }
+$('#grid-more').addEventListener('click', () => { gridOpen = true; applyFilter(); });
+mobileGrid.addEventListener('change', applyFilter);
 
 /* Pastille « Compétence : PHP ✕ » quand la grille est filtrée depuis la matrice */
 function renderSkillChip() {
@@ -521,6 +554,13 @@ function renderMatrix() {
             }<td class="count">${ids.length}</td></tr>`;
     }).join('')}</tbody>`;
     matrixTable.insertAdjacentHTML('beforeend', head + body);
+    // Sur mobile, la grille de points devient une liste : chaque compétence et ses projets
+    $('#skills-m').innerHTML = SKILLS.map(([skillFr, ids], si) => {
+        const skill = LANG === 'en' ? SKILLS_EN[si] : skillFr;
+        const ps = cols.filter((p) => ids.includes(p.id));
+        return `<li><button class="skill-btn" data-skill="${si}">${esc(skill)}<span aria-hidden="true">→</span></button>
+            <div class="skills-m__p">${ps.map((p) => `<button data-open="${p.id}">${esc(p.short)}</button>`).join('')}</div></li>`;
+    }).join('');
 }
 new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { matrixTable.classList.add('is-in'); o.disconnect(); } }, { threshold: 0.2 }).observe(matrixTable);
 matrixTable.addEventListener('pointerover', (e) => {
@@ -979,6 +1019,7 @@ function morphOpen(id, cover) {
     let to = null;
     cover.style.viewTransitionName = 'proj-media';
     sheet.classList.add('no-slide');
+    document.documentElement.classList.add('is-morph'); // la fiche n'apparaît qu'à l'impact
     const tr = document.startViewTransition(() => {
         cover.style.viewTransitionName = '';
         openSheet(id);
@@ -987,6 +1028,7 @@ function morphOpen(id, cover) {
     });
     tr.ready.then(() => { if (to) slime(from, to); }).catch(() => { /* transition annulée */ });
     tr.finished.finally(() => {
+        document.documentElement.classList.remove('is-morph');
         const screen = $('.vid__screen', sheetBody);
         if (screen) screen.style.viewTransitionName = '';
         // no-slide reste jusqu'à la fermeture : l'enlever ici relançait l'animation de glissement
@@ -1008,6 +1050,16 @@ function slime(from, to) {
         transform: `rotate(${ang}deg) scale(${along}, ${across}) rotate(${-ang}deg)`,
     });
     const end = '0px 0px 16px 16px';
+    // La page de la fiche reste cachée pendant le vol : elle s'ouvre en cercle depuis le point
+    // d'impact, comme si la goutte s'étalait. L'ancienne page reste visible dessous jusque-là.
+    const cx = to.left + to.width / 2, cy = to.top + to.height / 2;
+    const R = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy));
+    const SPLASH = 520;
+    document.documentElement.animate([
+        { offset: 0, clipPath: `circle(0px at ${cx}px ${cy}px)` },
+        { offset: FLIGHT * 0.92 / (FLIGHT + SPLASH), clipPath: `circle(0px at ${cx}px ${cy}px)`, easing: 'cubic-bezier(.25, .7, .2, 1)' },
+        { offset: 1, clipPath: `circle(${Math.ceil(R)}px at ${cx}px ${cy}px)` },
+    ], { duration: FLIGHT + SPLASH, fill: 'both', pseudoElement: '::view-transition-new(root)' });
     document.documentElement.animate([
         k(0, 1, 1, '14px'),
         k(f * 0.22, 0.93, 1.06, '18px'),                                          // il se ramasse avant de partir
@@ -1152,16 +1204,37 @@ prefill(currentType()); // le message part toujours d'un modèle adapté au type
    ========================================================================== */
 (function consoleHello() {
     const c = t().console;
-    const logo = 'font: 900 34px Archivo, system-ui, sans-serif; color: #0f1013; background: #ff5b2e; padding: 4px 0 4px 14px; border-radius: 8px 0 0 8px;';
-    const dot = 'font: 900 34px Archivo, system-ui, sans-serif; color: #2430e6; background: #ff5b2e; padding: 4px 14px 4px 0; border-radius: 0 8px 8px 0;';
+    // Le logo est dessiné en image (le vrai favicon) : la console n'a pas accès à la police du site,
+    // un « M. » en texte y sortait écrasé.
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#FF5B2E"/><path d="M10 47V17h9l8 13 8-13h9v30h-8V31l-7 11h-4l-7-11v16z" fill="#0F1013"/><rect x="48" y="39" width="8" height="8" rx="2" fill="#2430E6"/></svg>';
+    const logo = `font-size: 1px; line-height: 56px; padding: 28px 28px; background: url("data:image/svg+xml;base64,${btoa(svg)}") center / 56px 56px no-repeat;`;
     const big = 'font: 700 15px system-ui, sans-serif; color: inherit; padding-top: 10px;';
     const text = 'font: 13px system-ui, sans-serif; color: inherit; line-height: 1.5;';
     const cmd = 'font: 600 13px ui-monospace, Consolas, monospace; color: #fff; background: #2430e6; padding: 2px 8px; border-radius: 4px;';
     const soft = 'font: italic 12px system-ui, sans-serif; color: #ff5b2e;';
     const [before, after] = c.cta.split('hire()');
-    console.log(`%cM%c.\n%c${c.hello}\n%c${c.body}\n\n%c${before}%chire()%c${after}\n%c${c.hint}`,
-        logo, dot, big, text, text, cmd, text, soft);
+    console.log(`%c %c\n%c${c.hello}\n%c${c.body}\n\n%c${before}%chire()%c${after}\n%c${c.hint}`,
+        logo, '', big, text, text, cmd, text, soft);
     const hire = () => { prefill('console'); goToForm(); return t().console.done; };
     hire.toString = () => 'hire() → ' + t().console.cta; // si quelqu'un tape « hire » sans parenthèses
     window.hire = hire;
+})();
+
+/* ==========================================================================
+   Menu mobile
+   ========================================================================== */
+(function mobileMenu() {
+    const btn = $('#menubtn'), nav = $('#mnav');
+    let t = 0;
+    const set = (open) => {
+        clearTimeout(t);
+        btn.setAttribute('aria-expanded', open);
+        document.documentElement.classList.toggle('is-menu', open);
+        if (open) { nav.hidden = false; requestAnimationFrame(() => nav.classList.add('is-open')); }
+        else { nav.classList.remove('is-open'); t = setTimeout(() => { nav.hidden = true; }, 450); }
+    };
+    btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
+    nav.addEventListener('click', (e) => { if (e.target.closest('a')) set(false); });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' && !nav.hidden) set(false); });
+    addEventListener('resize', () => { if (innerWidth > 820 && !nav.hidden) set(false); });
 })();

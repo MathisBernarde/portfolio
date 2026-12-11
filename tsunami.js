@@ -143,9 +143,9 @@ void main(){
     const visible = (r, W, H) => r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < H && r.right > 0 && r.left < W;
 
     /* Les blocs visibles à l'écran, sans doublon parent / enfant */
-    function pickBlocks(root, W, H, limit) {
+    function pickBlocks(root, W, H, limit, selector = BLOCKS) {
         const out = [];
-        root.querySelectorAll(BLOCKS).forEach((n) => {
+        root.querySelectorAll(selector).forEach((n) => {
             if (root === document && n.closest('.ts-root')) return;
             const r = n.getBoundingClientRect();
             if (!visible(r, W, H) || r.width * r.height > W * H * 0.7) return;
@@ -338,5 +338,5 @@ void main(){
         setTimeout(() => fresh.forEach((f) => f.n.classList.remove('ts-in')), 900);
     }
 
-    window.Tsunami = { run };
+    window.Tsunami = { run, pickBlocks, detach, BLOCKS }; // pickBlocks / detach servent aussi à gravity.js
 })();
