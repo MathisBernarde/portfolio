@@ -22,9 +22,11 @@ projects.js         Données des projets (français) + matrice des compétences
 projects.en.js      Traduction anglaise des projets
 i18n.js             Textes de l'interface en anglais, textes générés, frise Parcours
 tsunami.js          Animation de changement de langue (WebGL, avec repli 2D)
+gravity.js          Easter egg du code Konami : moteur physique écrit à la main
 assets/img/         Photo, favicons
 assets/videos/      Vidéos de présentation des projets
 docs/VIDEOS.md      Guide : quoi filmer, comment, et comment brancher une vidéo
+docs/TRACKING.md    Audit de la mesure d'audience (sans bandeau de cookies)
 ```
 
 ## Lancer en local
