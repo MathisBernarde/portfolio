@@ -18,7 +18,7 @@
 
     /* Blocs qui peuvent être emportés (et révélés ensuite) */
     const BLOCKS = [
-        '.brand', '.topnav a', '.lang', '.topcta',
+        '.brand', '.topnav a', '.lang', '.topcta', '.menubtn',
         '.hero__kicker', '.hero__line', '.hero__lead', '.hero__sub', '.hero__cta .btn', '.crypto',
         '.proof', '.eyebrow', '.h2', '.step', '.flagship__links .btn', '.arch__node', '.packet', '.arch__cap', '.stackline li',
         '.feature__lead', '.flow__node', '.flow__arrow', '.modules li', '.figures > div', '.feature__cta > *',
@@ -227,8 +227,10 @@ void main(){
         const oldBlocks = pickBlocks(old, W, H, 400);
         const ox = origin ? origin.left + origin.width / 2 : W;
         const startFront = Math.max(W, ox) + W * 0.22;
-        const endFront = -W * 0.62;
         const BAND = Math.max(W * 0.5, 420);
+        // Le dos de la vague (front + BAND, plus ses remous) doit avoir quitté l'écran à la fin.
+        // Sur mobile la vague est plus large que l'écran : -W * 0.62 la laissait coupée au bord gauche.
+        const endFront = Math.min(-W * 0.62, -BAND * 0.85 - 150);
         const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 
         const debris = [];

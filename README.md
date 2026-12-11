@@ -27,6 +27,7 @@ assets/img/         Photo, favicons
 assets/videos/      Vidéos de présentation des projets
 docs/VIDEOS.md      Guide : quoi filmer, comment, et comment brancher une vidéo
 docs/TRACKING.md    Audit de la mesure d'audience (sans bandeau de cookies)
+docs/TRACKING-FAISABILITE.md  Faisabilité de la mesure faite main (base, fonctions, plan)
 ```
 
 ## Lancer en local

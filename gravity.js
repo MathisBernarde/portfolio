@@ -1,6 +1,7 @@
 /* ==========================================================================
    GRAVITÉ — easter egg du code Konami (↑ ↑ ↓ ↓ ← → ← → B A)
-   Sur mobile : glisser ↑ ↑ ↓ ↓ ← → ← → puis toucher deux fois l'écran.
+   Clavier seulement : sur téléphone, le geste équivalent était trop pénible
+   (les glissements font défiler la page) et n'apportait rien.
    --------------------------------------------------------------------------
    Chaque bloc visible se détache et tombe. Moteur physique écrit à la main,
    sans dépendance : boîtes orientées, collisions par axes séparateurs (SAT)
@@ -232,7 +233,7 @@
             .replace('.hero__line', '.hero__name .ch')
             .replace('.contact__title > span', '.contact__title .ch')
             .replace('.crypto', '.crypto > *')
-            .replace('.card,', '.card .cover, .card__top, .card__pitch, .card .tags li, .card__more,') + ', .menubtn';
+            .replace('.card,', '.card .cover, .card__top, .card__pitch, .card .tags li, .card__more,');
         // seuls les blocs entièrement visibles tombent ; ceux coupés par le bord restent en décor
         const picked = window.Tsunami.pickBlocks(document, W, H, 400, sel)
             .filter((p) => p.r.top >= 0 && p.r.bottom <= H && p.r.left >= -1 && p.r.right <= W + 1)
@@ -337,28 +338,6 @@
             if (++pos === SEQ.length) { pos = 0; if (world) stop(); else start(); }
         } else pos = k === SEQ[0] ? 1 : 0;
     });
-
-    // Mobile : la même séquence en glissements, puis deux touchers
-    const SWIPES = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'tap', 'tap'];
-    let tpos = 0, t0 = null, tLast = 0;
-    addEventListener('touchstart', (e) => {
-        if (e.touches.length !== 1) { t0 = null; return; }
-        t0 = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: performance.now() };
-    }, { passive: true });
-    addEventListener('touchend', (e) => {
-        if (!t0 || world) return;
-        const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y, now = performance.now();
-        let g = null;
-        if (Math.hypot(dx, dy) < 12 && now - t0.t < 300) g = 'tap';
-        else if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) g = dx > 0 ? 'ArrowRight' : 'ArrowLeft';
-        else if (Math.abs(dy) > 45 && Math.abs(dy) > Math.abs(dx) * 1.5) g = dy < 0 ? 'ArrowUp' : 'ArrowDown';
-        t0 = null;
-        if (!g) return;
-        if (now - tLast > 2500) tpos = 0;
-        tLast = now;
-        if (g === SWIPES[tpos]) { if (++tpos === SWIPES.length) { tpos = 0; start(); } }
-        else tpos = g === SWIPES[0] ? 1 : 0;
-    }, { passive: true });
 
     window.Gravity = { start, stop };
 })();
