@@ -142,6 +142,21 @@ const EN = {
 
     footer_made: 'Hand-coded. No framework, no template.',
     footer_top: 'Back to top ↑',
+    footer_privacy: 'Privacy',
+    pv_title: 'Privacy',
+    pv_lead: 'No cookies, no ads, no third-party analytics. I measure what helps me improve this site myself, on my own server.',
+    pv_what_t: 'What is measured',
+    pv_what: 'Sections and case studies viewed, time spent, clicks (the element clicked and the position in %), scroll depth, contact form steps (never what you type), loading speed, technical errors, referring site, country, device type, browser and language.',
+    pv_how_t: 'How',
+    pv_how: 'Nothing is stored on your device. An anonymous fingerprint is recomputed every day with a random salt deleted the next day: two visits on different days cannot be linked. Your IP address is only used to infer the country and is never stored.',
+    pv_links_t: 'Application links',
+    pv_links: 'If you arrived through a short link sent with a job application (for example <span class="mono">mathis-bernarde.duckdns.org/k7f2</span>), the visit is attached to that application, meaning the company, with no name or contact details.',
+    pv_keep_t: 'Retention',
+    pv_keep: 'Visit details: 13 months. Daily statistics: 25 months. Hosting: my server in Paris (Oracle Cloud). Nothing is sold or shared.',
+    pv_form_t: 'Contact form',
+    pv_form: 'Messages go through Web3Forms, which forwards them to me by email. They are only used to reply to you.',
+    pv_rights_t: 'Your rights',
+    pv_rights: '“Do Not Track” and “Global Privacy Control” are honoured: with them, nothing is sent. For any question, write to me through the form.',
     sheet_close: 'Close the case study',
 };
 
@@ -200,6 +215,14 @@ const T = {
             demo: (p) => `Bonjour Mathis,\n\nJ'aimerais voir une démo de « ${p} ».\n\n`,
             talk: (p) => `Bonjour Mathis,\n\nJ'ai découvert « ${p} » sur votre portfolio et j'aimerais en savoir plus.\n\n`,
             console: 'Bonjour Mathis,\n\nJe suis passé par la console de ton portfolio.\n\n',
+        },
+        privacy: {
+            on: 'Mesure active sur ce navigateur.',
+            off: 'Vous avez choisi de ne pas être mesuré : rien n\'est envoyé.',
+            dnt: 'Votre navigateur demande à ne pas être suivi : rien n\'est envoyé.',
+            local: 'Version locale : rien n\'est envoyé.',
+            stop: 'Ne pas être mesuré',
+            resume: 'Réactiver la mesure',
         },
         console: {
             hello: 'Tu lis le code ? Alors on parle le même langage.',
@@ -262,6 +285,14 @@ const T = {
             demo: (p) => `Hello Mathis,\n\nI would like to see a demo of “${p}”.\n\n`,
             talk: (p) => `Hello Mathis,\n\nI came across “${p}” on your portfolio and would like to know more.\n\n`,
             console: 'Hello Mathis,\n\nI found my way through your portfolio\'s console.\n\n',
+        },
+        privacy: {
+            on: 'Measurement is on in this browser.',
+            off: 'You chose not to be measured: nothing is sent.',
+            dnt: 'Your browser asks not to be tracked: nothing is sent.',
+            local: 'Local copy: nothing is sent.',
+            stop: 'Do not measure me',
+            resume: 'Turn measurement back on',
         },
         console: {
             hello: 'Reading the source? Then we speak the same language.',

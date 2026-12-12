@@ -12,6 +12,13 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+/* Mesure d'audience : chaque moment clé est signalé à stats.js (qui l'ignore si la mesure est coupée) */
+// Avant que stats.js soit prêt (fiche ouverte par un lien direct au chargement…), les événements attendent dans un tampon.
+function track(type, target = null, value = null, meta = null, x = null) {
+    const detail = { type, target, value, meta, x };
+    if (window.__statsReady) document.dispatchEvent(new CustomEvent('track', { detail }));
+    else if ((window.__trackBuf = window.__trackBuf || []).length < 50) window.__trackBuf.push(detail);
+}
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ==========================================================================
@@ -307,6 +314,8 @@ $$('[data-count]').forEach((el) => counter.observe(el));
     }
 
     input.addEventListener('input', encryptNow);
+    const typed = (e) => { if (!e.isTrusted) return; track('crypto', 'start'); input.removeEventListener('input', typed); };
+    input.addEventListener('input', typed); // seulement une vraie frappe (la démo se déclenche aussi toute seule)
     relabel();
     encryptNow();
 
@@ -350,7 +359,7 @@ function applyFilter() {
     more.textContent = t().moreProjects(shown.length - 6);
     renderSkillChip();
 }
-$('#grid-more').addEventListener('click', () => { gridOpen = true; applyFilter(); });
+$('#grid-more').addEventListener('click', () => { gridOpen = true; track('grid_more'); applyFilter(); });
 mobileGrid.addEventListener('change', applyFilter);
 
 /* Pastille « Compétence : PHP ✕ » quand la grille est filtrée depuis la matrice */
@@ -410,6 +419,7 @@ $$('[data-n]').forEach((el) => {
 
 $$('.chip[data-filter]').forEach((btn) => btn.addEventListener('click', () => {
     currentFilter = btn.dataset.filter;
+    track('filter', btn.dataset.filter);
     $$('.chip[data-filter]').forEach((b) => { const on = b === btn; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
     applyFilter();
 }));
@@ -503,9 +513,18 @@ function renderSheet(id, { animate = true } = {}) {
     return true;
 }
 
-function openSheet(id) {
+let sheetOpenedAt = 0, sheetRead = 0;
+function sheetDone() {
+    if (!sheetId) return;
+    track('sheet_close', sheetId, Math.round(performance.now() - sheetOpenedAt), null, Math.round(sheetRead * 100));
+}
+function openSheet(id, src = 'other') {
+    if (sheet.open && sheetId && sheetId !== id) sheetDone(); // fiche suivante / précédente
     if (!renderSheet(id)) return;
+    if (sheetId !== id) { track('sheet_open', id, null, src); sheetOpenedAt = performance.now(); sheetRead = 0; }
     sheetId = id;
+    $$('.vid__ph', sheetBody).forEach((ph) => ph.addEventListener('click', () => track('video', id, null, 'placeholder')));
+    $$('video', sheetBody).forEach((v) => v.addEventListener('play', () => track('video', id, null, 'play'), { once: true }));
     if (!sheet.open) {
         const root = document.documentElement;
         root.style.setProperty('--sbw', (window.innerWidth - root.clientWidth) + 'px');
@@ -513,6 +532,7 @@ function openSheet(id) {
         sheet.showModal();
     }
     sheet.scrollTop = 0;
+    requestAnimationFrame(() => { sheetRead = Math.max(sheetRead, sheet.clientHeight / Math.max(sheet.scrollHeight, 1)); });
     sheet.classList.remove('is-scrolled', 'has-scrolled');
     sheetProgress.style.setProperty('--p', 0);
     history.replaceState(null, '', '#projet-' + id);
@@ -520,6 +540,7 @@ function openSheet(id) {
 function closeSheet() { sheet.close(); }
 
 sheet.addEventListener('close', () => {
+    sheetDone();
     sheet.classList.remove('no-slide');
     document.documentElement.classList.remove('is-locked');
     $$('video', sheetBody).forEach((v) => v.pause());
@@ -530,6 +551,7 @@ sheet.addEventListener('close', () => {
 sheet.addEventListener('scroll', () => {
     const max = sheet.scrollHeight - sheet.clientHeight;
     sheetProgress.style.setProperty('--p', max > 0 ? (sheet.scrollTop / max).toFixed(3) : 0);
+    sheetRead = Math.max(sheetRead, max > 0 ? (sheet.scrollTop + sheet.clientHeight) / sheet.scrollHeight : 1);
     sheet.classList.toggle('is-scrolled', sheet.scrollTop > 160);
     if (sheet.scrollTop > 140) sheet.classList.add('has-scrolled'); // l'indication de défilement a servi
 }, { passive: true });
@@ -661,6 +683,7 @@ path.track.addEventListener('click', (e) => {
     const b = e.target.closest('[data-tl]');
     if (!b) return;
     path.selected = b.dataset.tl;
+    track('timeline', b.dataset.tl);
     $$('.tl', path.track).forEach((n) => n.classList.toggle('is-sel', n === b));
     renderTimelineDetail();
 });
@@ -745,7 +768,7 @@ function goToForm() {
 
 // Chaque type du formulaire a son propre modèle de message
 form.addEventListener('change', (e) => {
-    if (e.target.name === 'type') prefill(e.target.value);
+    if (e.target.name === 'type') { track('form', 'type:' + e.target.value); prefill(e.target.value); }
 });
 
 // Message automatique traduit si la langue change avant que la personne n'écrive
@@ -764,7 +787,9 @@ document.addEventListener('click', (e) => {
     const open = e.target.closest('[data-open]');
     if (open) {
         const cover = open.classList.contains('card__btn') ? $('.cover', open) : null;
-        if (cover) morphOpen(open.dataset.open, cover); else openSheet(open.dataset.open);
+        const src = open.closest('#grid') ? 'card' : open.closest('#competences') ? 'skills' : open.closest('#parcours') ? 'timeline'
+            : open.closest('.sheet__nav') ? 'sheet-nav' : open.closest('#phare, #hpb') ? 'feature' : 'other';
+        if (cover) morphOpen(open.dataset.open, cover); else openSheet(open.dataset.open, src);
         return;
     }
 
@@ -772,6 +797,7 @@ document.addEventListener('click', (e) => {
     const sk = e.target.closest('.skill-btn');
     if (sk) {
         currentFilter = 'skill:' + sk.dataset.skill;
+        track('filter', 'skill:' + sk.dataset.skill);
         $$('.chip[data-filter]').forEach((b) => { b.classList.remove('is-on'); b.setAttribute('aria-pressed', false); });
         applyFilter();
         $('#projets').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
@@ -781,6 +807,7 @@ document.addEventListener('click', (e) => {
     const pre = e.target.closest('[data-prefill]');
     if (pre) {
         e.preventDefault();
+        track('prefill', pre.dataset.prefill, null, pre.dataset.project || null);
         prefill(pre.dataset.prefill, pre.dataset.project);
         goToForm();
     }
@@ -813,16 +840,19 @@ const deep = location.hash.match(/^#projet-(\w+)$/);
         write.href = 'mailto:' + addr;
         reveal.hidden = true;
         actions.hidden = false;
+        track('mail', 'reveal');
         $('#mail').classList.add('is-open');
     });
     copy.addEventListener('click', async (e) => {
         if (!e.isTrusted || !addr) return;
         try {
             await navigator.clipboard.writeText(addr);
+            track('mail', 'copy');
             hint.textContent = t().mailCopied;
             setTimeout(show, 2200);
         } catch { location.href = 'mailto:' + addr; }
     });
+    write.addEventListener('click', () => track('mail', 'open'));
     langHooks.push(() => { if (addr) show(); });
 })();
 
@@ -852,7 +882,7 @@ const deep = location.hash.match(/^#projet-(\w+)$/);
         const tt = t(), fd = new FormData(form);
 
         // Robot : un champ invisible a été rempli → on fait semblant que tout va bien
-        if (fd.get('website') || fd.get('botcheck')) { form.reset(); setStatus('ok', tt.sent); return; }
+        if (fd.get('website') || fd.get('botcheck')) { track('form', 'honeypot'); form.reset(); setStatus('ok', tt.sent); return; }
 
         let first = null;
         for (const [name, ok] of Object.entries(checks)) {
@@ -866,12 +896,16 @@ const deep = location.hash.match(/^#projet-(\w+)$/);
             msgField.closest('.field').classList.add('is-bad');
             first = msgField;
         }
-        if (first) { first.focus(); setStatus('err', tt.missing); return; }
+        if (first) {
+            track('form', 'error', null, $$('.field.is-bad', form).map((f) => (f.querySelector('[name]') || {}).name).join(',')
+                + (msgField.value === msgField.dataset.auto ? ',template' : ''));
+            first.focus(); setStatus('err', tt.missing); return;
+        }
 
-        if (Date.now() - loadedAt < 3000) { setStatus('err', tt.tooFast); return; }
+        if (Date.now() - loadedAt < 3000) { track('form', 'too_fast'); setStatus('err', tt.tooFast); return; }
         let log = [];
         try { log = JSON.parse(localStorage.getItem('pf-sent') || '[]').filter((ts) => Date.now() - ts < 600000); } catch { /* stockage bloqué */ }
-        if (log.length >= 3) { setStatus('err', tt.tooMany); return; }
+        if (log.length >= 3) { track('form', 'too_many'); setStatus('err', tt.tooMany); return; }
 
         const type = fd.get('type');
         const name = fd.get('name').trim();
@@ -905,7 +939,9 @@ const deep = location.hash.match(/^#projet-(\w+)$/);
             send.classList.add('is-done');
             setTimeout(() => send.classList.remove('is-done'), 3000);
             setStatus('ok', tt.sent);
-        } catch {
+            track('form', 'sent', null, type);
+        } catch (err) {
+            track('form', 'fail', null, String(err && err.message || '').slice(0, 60));
             setStatus('err', tt.failed);
         } finally {
             send.disabled = false;
@@ -1014,7 +1050,7 @@ if (finePointer && !reduceMotion) {
 
 /* 3. Transition carte → fiche : la couverture devient l'écran vidéo de la fiche */
 function morphOpen(id, cover) {
-    if (!document.startViewTransition || reduceMotion || sheet.open) { openSheet(id); return; }
+    if (!document.startViewTransition || reduceMotion || sheet.open) { openSheet(id, 'card'); return; }
     const from = cover.getBoundingClientRect();
     let to = null;
     cover.style.viewTransitionName = 'proj-media';
@@ -1022,7 +1058,7 @@ function morphOpen(id, cover) {
     document.documentElement.classList.add('is-morph'); // la fiche n'apparaît qu'à l'impact
     const tr = document.startViewTransition(() => {
         cover.style.viewTransitionName = '';
-        openSheet(id);
+        openSheet(id, 'card');
         const screen = $('.vid__screen', sheetBody);
         if (screen) { screen.style.viewTransitionName = 'proj-media'; to = screen.getBoundingClientRect(); }
     });
@@ -1124,9 +1160,11 @@ function renderDynamic() {
 langHooks.unshift(renderDynamic);
 
 let switching = false;
-async function switchLang(lang, btn) {
+async function switchLang(lang, btn, src = 'button') {
     if (lang === LANG || switching) return;
     switching = true;
+    track('lang', lang, null, src);
+    if (window.Tsunami && !reduceMotion) track('egg', 'tsunami');
     try { localStorage.setItem('lang', lang); } catch { /* stockage bloqué */ }
     if (window.Tsunami && !reduceMotion) {
         await window.Tsunami.run(() => applyLang(lang), btn.getBoundingClientRect());
@@ -1145,7 +1183,7 @@ $$('.lang__btn').forEach((b) => b.addEventListener('click', () => { hideLangHint
    quand on descend et revient quand on remonte. Elle s'arrête quand on change de langue,
    ou pour tout l'onglet si on la ferme. ?hint la force (pour tester). */
 const langHint = $('#langhint');
-let hintReady = false, hintDone = false, hintOn = false, hintT = 0, hintRaf = 0;
+let hintReady = false, hintDone = false, hintOn = false, hintT = 0, hintRaf = 0, hintShownOnce = false;
 function showLangHint(on) {
     if (on === hintOn) return;
     hintOn = on;
@@ -1159,6 +1197,7 @@ function showLangHint(on) {
         const box = langHint.getBoundingClientRect();
         langHint.style.setProperty('--ax', Math.round(box.right - (target.left + target.width / 2) - 6) + 'px');
         hintRaf = requestAnimationFrame(() => langHint.classList.add('is-on'));
+        if (!hintShownOnce) { hintShownOnce = true; track('hint', 'shown'); }
     } else {
         langHint.classList.remove('is-on');
         hintT = setTimeout(() => { langHint.hidden = true; }, 400);
@@ -1180,10 +1219,11 @@ function hideLangHint(reason) {
     sheet.addEventListener('close', updateLangHint);
     $('#langhint-go').addEventListener('click', () => {
         hideLangHint('used');
+        track('hint', 'go');
         const other = $(`.lang__btn[data-lang="${LANG === 'fr' ? 'en' : 'fr'}"]`);
-        switchLang(other.dataset.lang, other);
+        switchLang(other.dataset.lang, other, 'hint');
     });
-    $('#langhint-x').addEventListener('click', () => hideLangHint('closed'));
+    $('#langhint-x').addEventListener('click', () => { track('hint', 'close'); hideLangHint('closed'); });
 })();
 
 /* Performance : chaque section hors de l'écran met ses animations en boucle en pause */
@@ -1196,7 +1236,7 @@ $$('main > section, footer').forEach((s) => offIO.observe(s));
 const startLang = initialLang();
 if (startLang === 'en') applyLang('en');
 else { applyStatic('fr'); renderDynamic(); }
-if (deep) openSheet(deep[1]);
+if (deep) openSheet(deep[1], 'link');
 prefill(currentType()); // le message part toujours d'un modèle adapté au type choisi
 
 /* ==========================================================================
@@ -1215,7 +1255,7 @@ prefill(currentType()); // le message part toujours d'un modèle adapté au type
     const [before, after] = c.cta.split('hire()');
     console.log(`%c %c\n%c${c.hello}\n%c${c.body}\n\n%c${before}%chire()%c${after}\n%c${c.hint}`,
         logo, '', big, text, text, cmd, text, soft);
-    const hire = () => { prefill('console'); goToForm(); return t().console.done; };
+    const hire = () => { track('egg', 'hire'); track('prefill', 'console'); prefill('console'); goToForm(); return t().console.done; };
     hire.toString = () => 'hire() → ' + t().console.cta; // si quelqu'un tape « hire » sans parenthèses
     window.hire = hire;
 })();
@@ -1233,8 +1273,30 @@ prefill(currentType()); // le message part toujours d'un modèle adapté au type
         if (open) { nav.hidden = false; requestAnimationFrame(() => nav.classList.add('is-open')); }
         else { nav.classList.remove('is-open'); t = setTimeout(() => { nav.hidden = true; }, 450); }
     };
-    btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
+    btn.addEventListener('click', () => { const open = btn.getAttribute('aria-expanded') !== 'true'; if (open) track('menu', 'open'); set(open); });
     nav.addEventListener('click', (e) => { if (e.target.closest('a')) set(false); });
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && !nav.hidden) set(false); });
     addEventListener('resize', () => { if (innerWidth > 820 && !nav.hidden) set(false); });
+})();
+
+/* ==========================================================================
+   Confidentialité : ce qui est mesuré, et le choix de ne pas l'être
+   ========================================================================== */
+(function privacy() {
+    const dlg = $('#privacy'), status = $('#privacy-status'), toggle = $('#privacy-toggle');
+    const render = () => {
+        const p = t().privacy, s = window.Stats ? window.Stats.status() : 'local';
+        status.textContent = p[s];
+        status.dataset.state = s;
+        toggle.hidden = s !== 'on' && s !== 'off';
+        toggle.textContent = s === 'on' ? p.stop : p.resume;
+    };
+    $('#privacy-open').addEventListener('click', () => { render(); dlg.showModal(); });
+    $('#privacy-close').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    toggle.addEventListener('click', () => {
+        if (window.Stats.status() === 'on') window.Stats.optOut(); else window.Stats.optIn();
+        render();
+    });
+    langHooks.push(() => { if (dlg.open) render(); });
 })();
