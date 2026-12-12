@@ -1,0 +1,192 @@
+<?php
+/* ==========================================================================
+   Réception des mesures envoyées par stats.js
+   Format : { v: id de visite, s: n° d'envoi, i: infos d'arrivée, st: état, e: [événements] }
+   Tout est validé champ par champ ; un envoi douteux est refusé en bloc et compté par raison.
+   ========================================================================== */
+declare(strict_types=1);
+
+final class Reject extends Exception {}
+
+final class Collect
+{
+    public const MAX_BYTES = 32768;
+    public const MAX_EVENTS_PER_PAYLOAD = 200;
+    public const MAX_EVENTS_PER_VISIT = 3000;
+    public const MAX_PAYLOADS_PER_VISIT = 400;
+    public const MAX_PAYLOADS_PER_IP = 300;          // par fenêtre de 10 minutes
+    public const MAX_DURATION_MS = 6 * 3600 * 1000;
+
+    /** Types d'événements acceptés (tout le reste est refusé) */
+    public const TYPES = [
+        'sec', 'dwell', 'scroll', 'click', 'dead', 'rage', 'out', 'nav', 'menu', 'copy',
+        'sheet_open', 'sheet_close', 'video', 'filter', 'grid_more', 'timeline',
+        'form', 'prefill', 'mail', 'lang', 'hint', 'egg', 'gravity', 'crypto', 'err',
+    ];
+    /** Sections du site, dans l'ordre (bit n° i de sections_mask) */
+    public const SECTIONS = ['.hero', '#preuves', '#phare', '#hpb', '#projets', '#competences', '#parcours', '.about', '#contact', '.footer'];
+
+    public static function handle(string $raw): void
+    {
+        $db = db('collect');
+        $day = today();
+        try {
+            if (strlen($raw) > self::MAX_BYTES) throw new Reject('too_big');
+            $site = $_SERVER['HTTP_SEC_FETCH_SITE'] ?? '';
+            if ($site !== '' && $site !== 'same-origin') throw new Reject('cross_site');
+            $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+            if ($origin !== '' && parse_url($origin, PHP_URL_HOST) !== self::host()) throw new Reject('bad_origin');
+            if (rate_limited($db, 'c:' . ip_key(), self::MAX_PAYLOADS_PER_IP, 600)) throw new Reject('rate_ip');
+
+            $p = json_decode($raw, true, 6);
+            if (!is_array($p)) throw new Reject('bad_json');
+            $vid = self::str($p['v'] ?? null, 16, '/^[A-Za-z0-9]{16}$/') ?? throw new Reject('bad_visit');
+            $events = $p['e'] ?? [];
+            if (!is_array($events) || count($events) > self::MAX_EVENTS_PER_PAYLOAD) throw new Reject('bad_events');
+            $st = is_array($p['st'] ?? null) ? $p['st'] : [];
+            $init = is_array($p['i'] ?? null) ? $p['i'] : [];
+
+            $clean = array_map([self::class, 'event'], array_values($events));
+            self::store($db, $vid, $init, $st, $clean);
+        } catch (Reject $r) {
+            $db->prepare('INSERT INTO collect_rejects (day, reason, n) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE n = n + 1')
+                ->execute([$day, $r->getMessage()]);
+        }
+    }
+
+    public static function host(): string { return env('APP_HOST', 'localhost'); }
+
+    /** Un événement : [t, type, cible, section, x, y, valeur, méta] */
+    public static function event(mixed $e): array
+    {
+        if (!is_array($e) || count($e) < 2 || count($e) > 8) throw new Reject('bad_event');
+        $raw = $e[0] ?? null;
+        if (!(is_int($raw) || is_float($raw)) || $raw < 0 || $raw > self::MAX_DURATION_MS) throw new Reject('bad_time');
+        $t = (int)round($raw);
+        $type = is_string($e[1] ?? null) && in_array($e[1], self::TYPES, true) ? $e[1] : throw new Reject('bad_type');
+        return [
+            't' => $t,
+            'type' => $type,
+            'target' => self::str($e[2] ?? null, 96, '/^[\p{L}\p{N} #.\-_:\[\]="\'\/|@>+,()?&%~*!]*$/u'),
+            'section' => self::str($e[3] ?? null, 24, '/^[#.][\w-]+$/'),
+            'x' => self::int($e[4] ?? null, 0, 100),
+            'y' => self::int($e[5] ?? null, 0, 100),
+            'value' => self::int($e[6] ?? null, -1000000000, 1000000000),
+            'meta' => self::text($e[7] ?? null, 160),
+        ];
+    }
+
+    private static function store(PDO $db, string $vid, array $init, array $st, array $events): void
+    {
+        $now = now();
+        $q = $db->prepare('SELECT day, started_at, visitor, events_n, payloads_n, device FROM visits WHERE id = ?');
+        $q->execute([$vid]);
+        $visit = $q->fetch();
+
+        $tNow = self::int($st['t'] ?? null, 0, self::MAX_DURATION_MS) ?? 0;
+        if ($visit) {
+            // Seul le navigateur qui a ouvert la visite peut la compléter
+            if (!hash_equals($visit['visitor'], visitor_hash($db, $visit['day']))) throw new Reject('visit_owner');
+            if ($visit['payloads_n'] >= self::MAX_PAYLOADS_PER_VISIT) throw new Reject('visit_payloads');
+            if ($visit['events_n'] + count($events) > self::MAX_EVENTS_PER_VISIT) throw new Reject('visit_events');
+            $started = $visit['started_at'];
+            $device = $visit['device'];
+        } else {
+            $started = date('Y-m-d H:i:s', time() - intdiv($tNow, 1000));
+            $device = self::insertVisit($db, $vid, $started, $now, $init);
+        }
+
+        $form = $conv = 0;
+        foreach ($events as $e) {
+            if ($e['type'] === 'form' && $e['target'] === 'start') $form = 1;
+            if ($e['type'] === 'form' && $e['target'] === 'sent') { $form = 1; $conv = 1; }
+        }
+        $db->prepare('UPDATE visits SET last_at = ?, duration_ms = GREATEST(duration_ms, ?), active_ms = GREATEST(active_ms, ?),
+                max_scroll = GREATEST(max_scroll, ?), sections_mask = sections_mask | ?, eggs_mask = eggs_mask | ?,
+                events_n = events_n + ?, payloads_n = payloads_n + 1, form_started = GREATEST(form_started, ?), converted = GREATEST(converted, ?),
+                lcp_ms = COALESCE(?, lcp_ms), inp_ms = COALESCE(?, inp_ms), cls_x1000 = COALESCE(?, cls_x1000),
+                fcp_ms = COALESCE(?, fcp_ms), ttfb_ms = COALESCE(?, ttfb_ms)
+            WHERE id = ?')->execute([
+            $now,
+            min(self::int($st['d'] ?? null, 0, self::MAX_DURATION_MS) ?? 0, self::MAX_DURATION_MS),
+            self::int($st['a'] ?? null, 0, self::MAX_DURATION_MS) ?? 0,
+            self::int($st['sc'] ?? null, 0, 100) ?? 0,
+            self::int($st['se'] ?? null, 0, (1 << count(self::SECTIONS)) - 1) ?? 0,
+            self::int($st['eg'] ?? null, 0, 255) ?? 0,
+            count($events), $form, $conv,
+            self::int($st['lcp'] ?? null, 0, 65535), self::int($st['inp'] ?? null, 0, 65535),
+            self::int($st['cls'] ?? null, 0, 65535), self::int($st['fcp'] ?? null, 0, 65535), self::int($st['ttfb'] ?? null, 0, 65535),
+            $vid,
+        ]);
+
+        if (!$events) return;
+        $base = strtotime($started);
+        $rows = [];
+        $args = [];
+        foreach ($events as $e) {
+            $rows[] = '(?,?,?,?,?,?,?,?,?,?,?,?)';
+            $at = $base + intdiv($e['t'], 1000);
+            array_push($args, $vid, date('Y-m-d', $at), date('Y-m-d H:i:s', $at), $e['t'], $e['type'], $e['target'],
+                $e['section'], $e['x'], $e['y'], $e['value'], $e['meta'], $device);
+        }
+        $db->prepare('INSERT INTO events (visit_id, day, at, t_ms, type, target, section, x, y, value, meta, device) VALUES '
+            . implode(',', $rows))->execute($args);
+    }
+
+    private static function insertVisit(PDO $db, string $vid, string $started, string $now, array $init): string
+    {
+        $day = substr($started, 0, 10);
+        $ua = Ua::parse(user_agent(), self::int($init['tp'] ?? null, 0, 20) ?? 0, self::int($init['sw'] ?? null, 0, 20000) ?? 0);
+        $bot = $ua['bot'];
+        if (!$bot && (int)($init['wd'] ?? 0) === 1) $bot = 'webdriver';
+
+        // Provenance : lien court (?c=), paramètres utm_, ou domaine référent
+        $code = self::str($init['c'] ?? null, 16, '/^[a-z0-9]{2,16}$/');
+        $campaignId = null;
+        if ($code !== null) {
+            $q = $db->prepare('SELECT id FROM campaigns WHERE code = ?');
+            $q->execute([$code]);
+            $campaignId = $q->fetchColumn() ?: null;
+        }
+        $ref = self::str($init['r'] ?? null, 100, '/^[a-z0-9.\-]+$/');
+        $utmC = self::text($init['uc'] ?? null, 40);
+        $kind = $campaignId || $utmC ? 'campaign' : Ua::refKind($ref, self::host());
+
+        $db->prepare('INSERT INTO visits (id, day, started_at, last_at, visitor, referrer, ref_kind, campaign_id, utm_source, utm_medium, utm_campaign,
+                country, lang, site_lang, device, browser, browser_v, os, screen_w, viewport_w, dark, reduced_motion, connection, entry, is_bot, bot_reason)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([
+            $vid, $day, $started, $now, visitor_hash($db, $day), $ref, $kind, $campaignId,
+            self::text($init['us'] ?? null, 40), self::text($init['um'] ?? null, 40), $utmC,
+            Geo::country($db, client_ip()),
+            self::str($init['l'] ?? null, 8, '/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,4})?$/'),
+            self::str($init['sl'] ?? null, 2, '/^(fr|en)$/'),
+            $ua['device'], $ua['browser'], $ua['browser_v'], $ua['os'],
+            self::int($init['sw'] ?? null, 0, 20000), self::int($init['vw'] ?? null, 0, 20000),
+            self::int($init['dk'] ?? null, 0, 1), self::int($init['rm'] ?? null, 0, 1),
+            self::str($init['cn'] ?? null, 8, '/^[a-z0-9-]+$/'),
+            self::str($init['h'] ?? null, 40, '/^#[\w-]+$/'),
+            $bot ? 1 : 0, $bot,
+        ]);
+        return $ua['device'];
+    }
+
+    /* ---------- validation ---------- */
+    private static function int(mixed $v, int $min, int $max): ?int
+    {
+        if (is_float($v) && is_finite($v)) $v = (int)round($v);
+        if (!is_int($v)) return null;
+        return max($min, min($max, $v));
+    }
+    private static function str(mixed $v, int $max, string $re): ?string
+    {
+        if (!is_string($v) || $v === '' || mb_strlen($v) > $max) return null;
+        return preg_match($re, $v) ? $v : null;
+    }
+    /** Texte libre court (messages d'erreur JS…) : caractères de contrôle retirés */
+    private static function text(mixed $v, int $max): ?string
+    {
+        if (!is_string($v) || $v === '') return null;
+        $v = preg_replace('/[\x00-\x1F\x7F]/u', ' ', $v) ?? '';
+        return mb_substr(trim($v), 0, $max) ?: null;
+    }
+}
