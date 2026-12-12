@@ -45,9 +45,17 @@
                 <button class="langhint__x" id="langhint-x" type="button" aria-label="Fermer" data-i18n-attr="aria-label:close">✕</button>
             </div>
             <a href="#contact" class="topcta" data-prefill="hello"><span data-i18n="top_cta">Me contacter</span> <span aria-hidden="true">→</span></a>
+            <button class="menubtn" id="menubtn" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Menu" data-i18n-attr="aria-label:menu"><i></i><i></i></button>
         </div>
         <i class="topbar__progress" aria-hidden="true"></i>
     </header>
+    <nav class="mnav" id="mnav" aria-label="Navigation principale" data-i18n-attr="aria-label:nav_label" hidden>
+        <a href="#phare" style="--i:0"><span class="mono">01</span><span data-i18n="nav_flag">Projets phares</span></a>
+        <a href="#projets" style="--i:1"><span class="mono">02</span><span data-i18n="nav_projects">Projets</span></a>
+        <a href="#competences" style="--i:2"><span class="mono">03</span><span data-i18n="nav_skills">Compétences</span></a>
+        <a href="#parcours" style="--i:3"><span class="mono">04</span><span data-i18n="nav_path">Parcours</span></a>
+        <a href="#contact" style="--i:4" data-prefill="hello"><span class="mono">05</span><span data-i18n="nav_contact">Contact</span></a>
+    </nav>
 
     <main id="top">
 
@@ -280,6 +288,7 @@
             </div>
 
             <ul class="grid" id="grid"><!-- rempli par app.js --></ul>
+            <button class="btn btn--line grid-more" id="grid-more" type="button" hidden></button>
 
             <div class="more">
                 <p class="eyebrow mono" data-i18n="more_title">Aussi sur GitHub</p>
@@ -299,6 +308,7 @@
                     <caption class="sr-only" data-i18n="matrix_caption">Compétences par projet</caption>
                 </table>
             </div>
+            <ul class="skills-m" id="skills-m"><!-- version mobile de la matrice, remplie par app.js --></ul>
             <p class="skills__hint mono" data-i18n="skills_hint">Clique sur une compétence pour voir les projets qui la prouvent.</p>
             <p class="skills__also" data-i18n="skills_also">Aussi pratiqué en cours ou en perso&nbsp;: Arduino, MongoDB, Kali Linux.</p>
         </section>
@@ -436,5 +446,6 @@
     <script src="i18n.js" defer></script>
     <script src="app.js" defer></script>
     <script src="tsunami.js" defer></script>
+    <script src="gravity.js" defer></script>
 </body>
 </html>
