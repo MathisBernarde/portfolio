@@ -1,0 +1,76 @@
+#!/bin/bash
+# ==========================================================================
+# Installation / mise à jour du portfolio sur le serveur Oracle. Rejouable.
+#   cd ~/portfolio && git pull && sudo bash server/deploy/installer.sh
+# Rien n'est supprimé dans la base ; .env n'est créé qu'une fois.
+# ==========================================================================
+set -euo pipefail
+DOMAIN=mathis-bernarde.duckdns.org
+SRC=$(cd "$(dirname "$0")/../.." && pwd)
+DEST=/var/www/folio
+LOG=/var/log/folio-installation.log
+say() { echo "[$(date '+%F %T')] $*" | tee -a "$LOG"; }
+
+[ "$(id -u)" = 0 ] || { echo "À lancer avec sudo"; exit 1; }
+say "Source : $SRC ($(git -C "$SRC" log -1 --format='%h %s'))"
+
+# 1. Fichiers : le site + les points d'entrée PHP dans public/, le reste hors de la racine web
+STAGE=$(mktemp -d)
+cp "$SRC"/index.html "$SRC"/style.css "$STAGE"/
+for f in app.js i18n.js projects.js projects.en.js tsunami.js gravity.js stats.js; do cp "$SRC/$f" "$STAGE/"; done
+rsync -a --exclude 'videos/*-brut.*' --exclude 'videos/raw' "$SRC"/assets "$STAGE"/
+rsync -a "$SRC"/server/public/ "$STAGE"/
+mkdir -p "$DEST"/public "$DEST"/app
+rsync -a --delete "$STAGE"/ "$DEST"/public/
+rsync -a --delete --exclude '.env' --exclude 'public' --exclude 'tests' --exclude 'dev' "$SRC"/server/ "$DEST"/app/
+rm -rf "$STAGE"
+chown -R root:www-data "$DEST"
+chmod -R u=rwX,g=rX,o= "$DEST"
+say "Fichiers copiés : $(find "$DEST"/public -type f | wc -l) publics, $(find "$DEST"/app -type f | wc -l) applicatifs"
+
+# 2. Configuration (une seule fois) : mots de passe tirés au hasard, jamais affichés
+if [ ! -f "$DEST/app/.env" ]; then
+    umask 027
+    cat > "$DEST/app/.env" <<ENV
+APP_ENV=production
+APP_HOST=$DOMAIN
+APP_SECRET=$(openssl rand -hex 32)
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=folio
+DB_COLLECT_USER=folio_collect
+DB_COLLECT_PASS=$(openssl rand -hex 24)
+DB_ADMIN_USER=folio_admin
+DB_ADMIN_PASS=$(openssl rand -hex 24)
+ENV
+    say ".env créé"
+fi
+chown root:www-data "$DEST/app/.env"; chmod 640 "$DEST/app/.env"
+
+# 3. Base de données (rejouable) et table des pays
+php "$DEST/app/bin/setup-db.php" --socket=/run/mysqld/mysqld.sock | tee -a "$LOG"
+if [ "$(mysql -N folio -e 'SELECT COUNT(*) FROM ip4_country')" = "0" ]; then
+    sudo -u www-data php "$DEST/app/bin/import-geo.php" | tee -a "$LOG"
+fi
+
+# 4. Tâches planifiées
+cat > /etc/cron.d/folio <<'CRON'
+# Portfolio : généré par server/deploy/installer.sh
+25 4 * * * www-data /usr/bin/php /var/www/folio/app/bin/nightly.php >> /var/log/folio-nuit.log 2>&1
+35 4 * * * root /bin/bash /var/www/folio/app/deploy/sauvegarde.sh >> /var/log/folio-sauvegarde.log 2>&1
+10 5 3 * * www-data /usr/bin/php /var/www/folio/app/bin/import-geo.php >> /var/log/folio-geo.log 2>&1
+CRON
+chmod 644 /etc/cron.d/folio
+for f in /var/log/folio-nuit.log /var/log/folio-geo.log; do touch "$f"; chown www-data:adm "$f"; done
+
+# 5. Apache + HTTPS
+cp "$DEST/app/apache/folio.conf" /etc/apache2/sites-available/folio.conf
+a2enmod -q rewrite headers expires deflate >/dev/null
+a2ensite -q folio >/dev/null
+apache2ctl configtest
+systemctl reload apache2
+if [ ! -d "/etc/letsencrypt/live/$DOMAIN" ]; then
+    certbot --apache -d "$DOMAIN" --non-interactive --agree-tos --redirect -m wilson.john0661@gmail.com | tee -a "$LOG"
+fi
+systemctl reload apache2
+say "Terminé : https://$DOMAIN"

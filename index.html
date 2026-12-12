@@ -425,8 +425,32 @@
     <footer class="footer mono" data-theme="ink">
         <span>© <span id="year">2026</span> Mathis Bernardé</span>
         <span data-i18n="footer_made">Codé à la main. Sans framework, sans template.</span>
+        <button type="button" class="footer__link" id="privacy-open" data-i18n="footer_privacy">Confidentialité</button>
         <a href="#top" data-i18n="footer_top">Haut de page ↑</a>
     </footer>
+
+    <dialog class="pdlg" id="privacy" aria-labelledby="privacy-title">
+        <div class="pdlg__in">
+            <header class="pdlg__head">
+                <h2 id="privacy-title" data-i18n="pv_title">Confidentialité</h2>
+                <button class="sheet__close" type="button" id="privacy-close" aria-label="Fermer" data-i18n-attr="aria-label:close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </header>
+            <p class="pdlg__lead" data-i18n="pv_lead">Pas de cookie, pas de publicité, aucun outil de mesure tiers. Je mesure moi-même, sur mon serveur, ce qui m'aide à améliorer ce site.</p>
+            <div class="pdlg__state" id="privacy-state">
+                <p class="mono" id="privacy-status">…</p>
+                <button class="btn btn--line" type="button" id="privacy-toggle" hidden></button>
+            </div>
+            <dl class="pdlg__list">
+                <div><dt class="mono" data-i18n="pv_what_t">Ce qui est mesuré</dt><dd data-i18n="pv_what">Sections et fiches consultées, temps passé, clics (l'élément cliqué et la position en %), profondeur de défilement, étapes du formulaire (jamais ce que vous tapez), vitesse de chargement, erreurs techniques, site d'origine, pays, type d'appareil, navigateur et langue.</dd></div>
+                <div><dt class="mono" data-i18n="pv_how_t">Comment</dt><dd data-i18n="pv_how">Rien n'est enregistré sur votre appareil. Une empreinte anonyme est recalculée chaque jour avec un sel aléatoire supprimé le lendemain : impossible de relier deux visites de jours différents. Votre adresse IP sert seulement à déduire le pays, elle n'est jamais enregistrée.</dd></div>
+                <div><dt class="mono" data-i18n="pv_links_t">Liens de candidature</dt><dd data-i18n="pv_links">Si vous êtes arrivé par un lien court reçu avec une candidature (par exemple <span class="mono">mathis-bernarde.duckdns.org/k7f2</span>), la visite est rattachée à cette candidature, c'est-à-dire à l'entreprise, sans nom ni coordonnées.</dd></div>
+                <div><dt class="mono" data-i18n="pv_keep_t">Conservation</dt><dd data-i18n="pv_keep">Détail des visites : 13 mois. Statistiques par jour : 25 mois. Hébergement : mon serveur à Paris (Oracle Cloud). Rien n'est vendu ni partagé.</dd></div>
+                <div><dt class="mono" data-i18n="pv_form_t">Formulaire de contact</dt><dd data-i18n="pv_form">Les messages passent par Web3Forms, qui me les transmet par e-mail. Ils ne servent qu'à vous répondre.</dd></div>
+                <div><dt class="mono" data-i18n="pv_rights_t">Vos droits</dt><dd data-i18n="pv_rights">« Do Not Track » et « Global Privacy Control » sont respectés : avec eux, rien n'est envoyé. Pour toute question, écrivez-moi via le formulaire.</dd></div>
+            </dl>
+            <p class="pdlg__credit mono"><a href="https://db-ip.com" rel="noopener" target="_blank">IP Geolocation by DB-IP</a></p>
+        </div>
+    </dialog>
 
     <!-- ============ FICHE PROJET (dialog) ============ -->
     <dialog class="sheet" id="sheet" aria-labelledby="sheet-title">
@@ -447,5 +471,6 @@
     <script src="app.js" defer></script>
     <script src="tsunami.js" defer></script>
     <script src="gravity.js" defer></script>
+    <script src="stats.js" defer></script>
 </body>
 </html>

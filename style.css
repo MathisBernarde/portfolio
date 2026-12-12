@@ -1014,3 +1014,31 @@ html.is-morph::view-transition-old(root), html.is-morph::view-transition-new(roo
     .skills-m li:nth-child(odd) { border-right: 1px solid var(--line); }
     .skills-m li:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
 }
+
+/* ==========================================================================
+   Confidentialité
+   ========================================================================== */
+.footer__link { color: inherit; font: inherit; text-transform: inherit; letter-spacing: inherit; padding: 0; }
+.footer__link:hover { color: var(--paper); }
+.pdlg {
+    margin: auto; padding: 0; width: min(680px, calc(100% - 24px)); max-height: min(88dvh, 860px);
+    border: 0; border-radius: 22px; background: var(--paper); color: var(--ink); overflow-y: auto; overscroll-behavior: contain;
+    box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .55);
+}
+.pdlg::backdrop { background: rgba(15, 16, 19, .55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.pdlg[open] { animation: pop-in .45s var(--ease); }
+@keyframes pop-in { from { opacity: 0; transform: translateY(16px) scale(.98); } }
+.pdlg__in { display: grid; gap: 22px; padding: clamp(22px, 4vw, 38px); }
+.pdlg__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.pdlg__head h2 { font-family: var(--f-display); font-weight: 850; font-variation-settings: 'wdth' 118; font-size: clamp(1.8rem, 5vw, 2.6rem); letter-spacing: -.03em; line-height: 1; }
+.pdlg__lead { font-size: 1.06rem; line-height: 1.55; }
+.pdlg__state { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--paper-2); }
+.pdlg__state p { text-transform: none; }
+.pdlg__state p::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 10px; border-radius: 50%; background: var(--muted); }
+.pdlg__state p[data-state="on"]::before { background: var(--ok); }
+.pdlg__state p[data-state="off"]::before, .pdlg__state p[data-state="dnt"]::before { background: var(--signal); }
+.pdlg__list { display: grid; gap: 16px; }
+.pdlg__list dt { color: var(--blue); margin-bottom: 6px; }
+.pdlg__list dd { line-height: 1.6; color: rgba(15, 16, 19, .82); }
+.pdlg__credit { color: var(--muted); text-transform: none; }
+.pdlg__credit a { color: inherit; }

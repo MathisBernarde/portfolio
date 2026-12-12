@@ -1,0 +1,76 @@
+<?php
+/* Tests unitaires : php server/tests/run.php  (aucune dépendance) */
+declare(strict_types=1);
+require __DIR__ . '/../src/bootstrap.php';
+require __DIR__ . '/../src/Totp.php';
+require __DIR__ . '/../src/Collect.php';
+
+$pass = $fail = 0;
+function check(string $name, bool $ok, string $info = ''): void
+{
+    global $pass, $fail;
+    if ($ok) { $pass++; } else { $fail++; echo "ÉCHEC : $name $info\n"; }
+}
+
+/* TOTP : vecteurs de la RFC 6238 (SHA-1, clé ASCII « 12345678901234567890 », 8 chiffres) */
+$key = '12345678901234567890';
+foreach ([59 => '94287082', 1111111109 => '07081804', 1111111111 => '14050471', 1234567890 => '89005924', 2000000000 => '69279037', 20000000000 => '65353130'] as $t => $code) {
+    check("RFC 6238 t=$t", Totp::hotp($key, intdiv($t, 30), 8) === $code, Totp::hotp($key, intdiv($t, 30), 8));
+}
+/* HOTP : vecteurs de la RFC 4226 */
+foreach (['755224', '287082', '359152', '969429', '338314', '254676', '287922', '162583', '399871', '520489'] as $i => $code) check("RFC 4226 #$i", Totp::hotp($key, $i) === $code);
+/* Base32 aller-retour + vecteur connu */
+check('base32 "foobar"', Totp::b32encode('foobar') === 'MZXW6YTBOI');
+for ($i = 0; $i < 50; $i++) { $b = random_bytes(random_int(1, 40)); check('base32 aller-retour', Totp::b32decode(Totp::b32encode($b)) === $b); }
+/* Vérification : tolérance ±30 s, refus à ±90 s, anti-rejeu */
+$s = Totp::newSecret(); $t = 1765000000;
+check('code courant accepté', Totp::verify($s, Totp::at($s, $t), null, $t) !== null);
+check('code -30 s accepté', Totp::verify($s, Totp::at($s, $t - 30), null, $t) !== null);
+check('code -90 s refusé', Totp::verify($s, Totp::at($s, $t - 90), null, $t) === null);
+$step = Totp::verify($s, Totp::at($s, $t), null, $t);
+check('rejeu refusé', Totp::verify($s, Totp::at($s, $t), $step, $t) === null);
+check('code non numérique refusé', Totp::verify($s, 'abcdef', null, $t) === null);
+check('URI otpauth', str_starts_with(Totp::uri($s, 'mathis', 'Portfolio stats'), 'otpauth://totp/Portfolio%20stats%3Amathis?secret=' . $s));
+
+/* Agent utilisateur */
+$ua = [
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', 'Chrome', 'Windows', 'desktop', null],
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1', 'Safari', 'iOS', 'mobile', null],
+    ['Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36', 'Chrome', 'Android', 'mobile', null],
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0', 'Edge', 'Windows', 'desktop', null],
+    ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0', 'Firefox', 'macOS', 'desktop', null],
+    ['Mozilla/5.0 (Linux; Android 13; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', 'Chrome', 'Android', 'tablet', null],
+    ['LinkedInBot/1.0 (compatible; Mozilla/5.0; Apache-HttpClient +http://www.linkedin.com)', null, null, 'desktop', 'linkedinbot'],
+    ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36', 'Chrome', 'Windows', 'desktop', 'headless'],
+    ['curl/8.5.0', null, null, 'desktop', 'curl'],
+    ['Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)', null, null, 'desktop', 'bot/'],
+];
+foreach ($ua as [$s, $b, $os, $dev, $bot]) {
+    $r = Ua::parse($s);
+    check("UA $b/$os", $r['browser'] === $b && $r['os'] === $os && $r['device'] === $dev && ($bot === null ? $r['bot'] === null : $r['bot'] !== null), json_encode($r));
+}
+$ipadOld = Ua::parse('Mozilla/5.0 (iPad; CPU OS 12_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/12.1 Mobile/15E148 Safari/604.1');
+check('iPad (agent avec « Mobile »)', $ipadOld['device'] === 'tablet' && $ipadOld['os'] === 'iPadOS', json_encode($ipadOld));
+$ipad = Ua::parse('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15', 5, 1024);
+check('iPad déguisé en Mac', $ipad['device'] === 'tablet' && $ipad['os'] === 'iPadOS', json_encode($ipad));
+check('provenance recherche', Ua::refKind('www.google.com', 'x') === 'search');
+check('provenance réseau', Ua::refKind('www.linkedin.com', 'x') === 'social');
+check('provenance interne', Ua::refKind('x', 'x') === 'internal');
+check('provenance directe', Ua::refKind(null, 'x') === 'direct');
+
+/* Validation des événements */
+$ok = Collect::event([1200, 'click', 'button[data-open="hpb"]', '#projets', 50, 49, null, null]);
+check('événement valide', $ok['type'] === 'click' && $ok['x'] === 50 && $ok['section'] === '#projets');
+foreach ([[1, 'drop table'], ['x', 'click'], [-5, 'click'], [1], 'str', [1, 'click', 1, 2, 3, 4, 5, 6, 7]] as $i => $bad) {
+    $thrown = false;
+    try { Collect::event($bad); } catch (Reject $e) { $thrown = true; }
+    check("événement invalide #$i refusé", $thrown);
+}
+$clamped = Collect::event([5, 'click', null, null, 500, -3, 99999999999, str_repeat('é', 300)]);
+check('bornes appliquées', $clamped['x'] === 100 && $clamped['y'] === 0 && $clamped['value'] === 1000000000 && mb_strlen($clamped['meta']) === 160);
+$weird = Collect::event([5, 'click', "<script>alert(1)</script>", '#x;drop', null, null, null, "a\x00b\x1Fc"]);
+check('cible dangereuse rejetée (null)', $weird['target'] === null && $weird['section'] === null && $weird['meta'] === 'a b c', json_encode($weird));
+check('float accepté et arrondi', Collect::event([12.6, 'scroll', null, null, null, null, 49.7])['value'] === 50);
+
+echo "$pass réussis, $fail échoués\n";
+exit($fail ? 1 : 0);

@@ -271,7 +271,8 @@
         // blocs qui se chevauchent déjà au départ (marges négatives) : on les laisse se séparer
         const ignore = new Set();
         for (let i = 0; i < bodies.length; i++) for (let j = i + 1; j < bodies.length; j++) if (collide(bodies[i], bodies[j])) ignore.add(bodies[i].id + '|' + bodies[j].id);
-        world = { bodies, statics, layer, bar, ignore, grab: null, raf: 0, last: now, map: new Map(bodies.map((b) => [b.el, b])) };
+        world = { bodies, statics, layer, bar, ignore, grab: null, raf: 0, last: now, t0: now, throws: 0, map: new Map(bodies.map((b) => [b.el, b])) };
+        document.dispatchEvent(new CustomEvent('track', { detail: { type: 'egg', target: 'gravity', value: bodies.length } }));
 
         /* boucle */
         const frame = (t) => {
@@ -293,6 +294,7 @@
             const [c, s] = axes(b);
             const dx = e.clientX - b.x, dy = e.clientY - b.y;
             world.grab = { b, lx: c * dx + s * dy, ly: -s * dx + c * dy, tx: e.clientX, ty: e.clientY };
+            world.throws++;
             layer.setPointerCapture(e.pointerId);
             layer.classList.add('is-grabbing');
             // ce qui repose dessus doit pouvoir tomber
@@ -311,7 +313,7 @@
         if (!world || world.leaving) return;
         world.leaving = true;
         cancelAnimationFrame(world.raf);
-        const { bodies, layer, bar } = world;
+        const { bodies, layer, bar, t0, throws } = world;
         bar.classList.remove('is-on');
         const order = bodies.slice().sort((a, b) => a.y0 - b.y0);
         const done = order.map((b, i) => b.el.animate(
@@ -323,7 +325,7 @@
             bar.remove();
             document.documentElement.classList.remove('is-locked', 'is-gravity');
             world = null;
-            document.dispatchEvent(new CustomEvent('secret', { detail: 'gravity' }));
+            document.dispatchEvent(new CustomEvent('track', { detail: { type: 'gravity', target: 'end', value: Math.round(performance.now() - t0), meta: String(throws) } }));
         });
     }
 
