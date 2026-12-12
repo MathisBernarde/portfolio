@@ -216,5 +216,5 @@ details.visit[open] summary::before { transform: rotate(90deg); }
     .fun__row .fun__bar { grid-column: 1 / -1; grid-row: 2; }
     .form .two { grid-template-columns: 1fr; }
 }
-@media (max-width: 560px) { .kpis, .g4 { grid-template-columns: 1fr 1fr; } .kpi__v { font-size: 1.6rem; } .ctl input[type="date"] { width: 118px; } }
+@media (max-width: 560px) { .ctl--dates { display: none; } .bar .seg { overflow-x: auto; max-width: 100%; } .kpis, .g4 { grid-template-columns: 1fr 1fr; } .kpi__v { font-size: 1.6rem; } .ctl input[type="date"] { width: 118px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

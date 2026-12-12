@@ -28,6 +28,9 @@ assets/videos/      Vidéos de présentation des projets
 docs/VIDEOS.md      Guide : quoi filmer, comment, et comment brancher une vidéo
 docs/TRACKING.md    Audit de la mesure d'audience (sans bandeau de cookies)
 docs/TRACKING-FAISABILITE.md  Faisabilité de la mesure faite main (base, fonctions, plan)
+docs/STATS.md       Mode d'emploi des statistiques (liens de candidature, tableau de bord)
+stats.js            Mesure d'audience côté site (sans cookie)
+server/             Collecte, liens courts, tableau de bord /stats, installation serveur
 ```
 
 ## Lancer en local

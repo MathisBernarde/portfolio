@@ -291,7 +291,7 @@
             <h1>${title}</h1>
             ${filters ? `
             <div class="seg" role="group" aria-label="Période">${presets.map(([k, l]) => `<button data-range="${k}" class="${S.f.range === k ? 'is-on' : ''}">${l}</button>`).join('')}</div>
-            <label class="ctl">du <input type="date" id="f-from" value="${from}"> au <input type="date" id="f-to" value="${to}"></label>
+            <label class="ctl ctl--dates">du <input type="date" id="f-from" value="${from}"> au <input type="date" id="f-to" value="${to}"></label>
             <label class="ctl"><select id="f-device" aria-label="Appareil">
                 ${[['all', 'Tous appareils'], ['desktop', 'Ordinateur'], ['mobile', 'Mobile'], ['tablet', 'Tablette']].map(([k, l]) => `<option value="${k}"${S.f.device === k ? ' selected' : ''}>${l}</option>`).join('')}
             </select></label>
@@ -988,6 +988,8 @@
         if (!S.me) return;
         const [, name = 'apercu', arg] = (location.hash.match(/^#\/([\w-]+)(?:\/(\d+))?/) || []);
         $$('.side__nav a').forEach((a) => a.classList.toggle('is-on', a.dataset.r === name));
+        const side = $('#side');
+        if (side) side.classList.remove('is-open');
         try {
             if (name === 'candidatures' && arg) await vCampaign(arg);
             else await (VIEWS[name] || vOverview)();
