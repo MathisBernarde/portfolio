@@ -64,13 +64,18 @@ chmod 644 /etc/cron.d/folio
 for f in /var/log/folio-nuit.log /var/log/folio-geo.log; do touch "$f"; chown www-data:adm "$f"; done
 
 # 5. Apache + HTTPS
-cp "$DEST/app/apache/folio.conf" /etc/apache2/sites-available/folio.conf
+install -m 644 "$DEST/app/apache/folio.conf" /etc/apache2/sites-available/folio.conf
+
 a2enmod -q rewrite headers expires deflate >/dev/null
 a2ensite -q folio >/dev/null
 apache2ctl configtest
 systemctl reload apache2
 if [ ! -d "/etc/letsencrypt/live/$DOMAIN" ]; then
-    certbot --apache -d "$DOMAIN" --non-interactive --agree-tos --redirect -m wilson.john0661@gmail.com | tee -a "$LOG"
+    # Le temps de l'émission, le site HTTP sert les fichiers (Certbot copie ce bloc pour créer le site HTTPS)
+    printf '<VirtualHost *:80>\n    ServerName %s\n    DocumentRoot %s/public\n    Include %s/app/apache/folio-common.conf\n</VirtualHost>\n' "$DOMAIN" "$DEST" "$DEST" > /etc/apache2/sites-available/folio.conf
+    systemctl reload apache2
+    certbot --apache -d "$DOMAIN" --non-interactive --agree-tos -m wilson.john0661@gmail.com | tee -a "$LOG"
+    install -m 644 "$DEST/app/apache/folio.conf" /etc/apache2/sites-available/folio.conf
 fi
 systemctl reload apache2
 say "Terminé : https://$DOMAIN"
