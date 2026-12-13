@@ -32,11 +32,12 @@ $users = [
         'SELECT, INSERT, UPDATE' => ['visits', 'salts', 'rate_limits', 'collect_rejects', 'campaign_hits'],
         'INSERT' => ['events'],
         'SELECT, UPDATE' => ['campaigns'],
-        'SELECT' => ['ip4_country', 'ip6_country'],
+        'SELECT' => ['ip4_country', 'ip6_country', 'ip4_asn', 'ip6_asn', 'asn_names', 'net_overrides'],
     ],
     'admin' => [
         'SELECT, INSERT, UPDATE, DELETE' => ['visits', 'events', 'campaigns', 'campaign_hits', 'salts', 'rate_limits',
-            'collect_rejects', 'daily', 'admins', 'admin_devices', 'login_attempts', 'admin_log', 'ip4_country', 'ip6_country'],
+            'collect_rejects', 'daily', 'admins', 'admin_devices', 'login_attempts', 'admin_log', 'ip4_country', 'ip6_country',
+            'ip4_asn', 'ip6_asn', 'asn_names', 'net_overrides'],
     ],
 ];
 foreach ($users as $role => $grants) {

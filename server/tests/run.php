@@ -76,5 +76,27 @@ $weird = Collect::event([5, 'click', "<script>alert(1)</script>", '#x;drop', nul
 check('cible dangereuse rejetée (null)', $weird['target'] === null && $weird['section'] === null && $weird['meta'] === 'a b c', json_encode($weird));
 check('float accepté et arrondi', Collect::event([12.6, 'scroll', null, null, null, null, 49.7])['value'] === 50);
 
+/* Réseaux : nature d'après le numéro puis le nom */
+foreach ([
+    [16509, 'Amazon.com, Inc.', 'hosting'], [15169, 'Google LLC', 'hosting'], [8075, 'Microsoft Corporation', 'hosting'], [16276, 'OVH SAS', 'hosting'],
+    [24940, 'Hetzner Online GmbH', 'hosting'], [99999901, 'Random Hosting Ltd', 'hosting'], [99999902, 'Acme Cloud Servers', 'hosting'],
+    [13335, 'Cloudflare, Inc.', 'relay'], [36183, 'Akamai Technologies, Inc.', 'relay'], [62044, 'Zscaler Switzerland GmbH', 'relay'],
+    [3215, 'Orange S.A.', 'isp'], [12322, 'Free SAS', 'isp'], [15557, 'Societe Francaise Du Radiotelephone - SFR SA', 'isp'], [5410, 'Bouygues Telecom SA', 'isp'],
+    [26599, 'TELEFÔNICA BRASIL S.A', 'isp'], [16591, 'Google Fiber Inc.', 'isp'], [99999903, 'Vodafone Libertel B.V.', 'isp'],
+    [2200, 'Renater', 'edu'], [99999904, 'Ecole de technologie superieure', 'edu'], [99999905, 'Universite de Paris', 'edu'],
+    [3295, 'Societe Generale S.A.', 'org'], [25289, 'BNP PARIBAS S.A.', 'org'], [714, 'Apple Inc.', 'org'], [35315, 'DASSAULT SYSTEMES SE', 'org'],
+] as [$asn, $name, $kind]) check("réseau $name", Net::classify($asn, $name) === $kind, Net::classify($asn, $name));
+check('nom nettoyé (Inc.)', Net::tidy('Amazon.com, Inc.') === 'Amazon.com', Net::tidy('Amazon.com, Inc.'));
+check('nom nettoyé (S.A.)', Net::tidy('Societe Generale S.A.') === 'Societe Generale', Net::tidy('Societe Generale S.A.'));
+check('nom nettoyé (GmbH)', Net::tidy('Hetzner Online GmbH') === 'Hetzner Online');
+check('nom sans forme juridique inchangé', Net::tidy('Renater') === 'Renater');
+
+/* Écran impossible = navigateur sans écran */
+check('écran 800 × 600', Collect::screenBot(800, 600, 800) === 'ecran-headless');
+check('fenêtre plus large que l\'écran', Collect::screenBot(800, 900, 1920) === 'ecran-incoherent');
+check('écran normal', Collect::screenBot(1920, 1080, 1903) === null);
+check('fenêtre étroite', Collect::screenBot(2560, 1440, 1280) === null);
+check('écran inconnu', Collect::screenBot(null, null, 1280) === null);
+
 echo "$pass réussis, $fail échoués\n";
 exit($fail ? 1 : 0);

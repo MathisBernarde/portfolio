@@ -49,7 +49,7 @@ final class Api
             'GET' => ['me', 'overview', 'live', 'sources', 'campaigns', 'campaign', 'reading', 'projects', 'contact', 'clicks',
                 'heatmap', 'frictions', 'perf', 'returns', 'eggs', 'history', 'health', 'visit', 'export', 'log', 'devices'],
             'POST' => ['login', 'login2', 'logout', 'campaign_save', 'campaign_archive', 'campaign_delete', 'password', 'totp_start', 'totp_enable', 'totp_disable', 'purge',
-                'device_rename', 'device_revoke', 'device_forget', 'device_ack'],
+                'device_rename', 'device_revoke', 'device_forget', 'device_ack', 'net_set', 'visit_flag'],
         ];
         if (!in_array($name, $map[$method] ?? [], true)) json_out(['error' => 'not_found'], 404);
         $fn = 'api_' . $name;
@@ -172,6 +172,7 @@ final class Api
             'range' => [$this->from, $this->to, $days], 'prev_range' => [$pf, $pt],
             'kpi' => $this->kpis($this->from, $this->to), 'prev' => $this->kpis($pf, $pt),
             'series' => $series, 'grid' => $grid, 'sources' => $sources, 'projects' => $projects, 'campaign_visits' => $camp,
+            'orgs' => $this->networks(8, ['org', 'edu']),
             'live' => (int)$this->one('SELECT COUNT(*) FROM visits WHERE last_at > ? AND is_bot = 0', [date('Y-m-d H:i:s', time() - 300)]),
         ];
     }
@@ -182,6 +183,7 @@ final class Api
         $since = date('Y-m-d H:i:s', time() - 300);
         $visits = $this->all("SELECT v.id, v.started_at, v.last_at, v.duration_ms, v.device, v.browser, v.os, v.country, v.referrer, v.ref_kind,
                 v.max_scroll, v.site_lang, v.converted, c.label campaign, c.company, v.visit_n, v.days_since, v.camp_return,
+                v.net_asn, v.net_org, v.net_kind, v.human,
                 (SELECT e.section FROM events e WHERE e.visit_id = v.id AND e.section IS NOT NULL ORDER BY e.id DESC LIMIT 1) section,
                 (SELECT GROUP_CONCAT(DISTINCT e.target ORDER BY e.id) FROM events e WHERE e.visit_id = v.id AND e.type = 'sheet_open') sheets
             FROM visits v LEFT JOIN campaigns c ON c.id = v.campaign_id WHERE v.last_at > ? AND v.is_bot = 0 ORDER BY v.last_at DESC LIMIT 50", [$since]);
@@ -214,7 +216,23 @@ final class Api
             'connections' => $g("COALESCE(v.connection, '?')"),
             'prefs' => $this->row("SELECT ROUND(AVG(v.dark) * 100, 1) dark, ROUND(AVG(v.reduced_motion) * 100, 1) reduced FROM visits v WHERE $w", $p),
             'entries' => $g("COALESCE(v.entry, '(accueil)')"),
+            'networks' => $this->networks(80),
+            'net_kinds' => $g("COALESCE(v.net_kind, '?')"),
+            'humans' => $this->row("SELECT SUM(v.human = 1) yes, SUM(v.human = 0) no, SUM(v.human IS NULL) unknown FROM visits v WHERE $w", $p),
         ];
+    }
+
+    /** Réseaux des visiteurs sur la période (filtres appliqués), du plus fréquent au moins fréquent */
+    private function networks(int $limit, ?array $kinds = null): array
+    {
+        [$w, $p] = $this->vw();
+        $k = '';
+        if ($kinds) { $k = ' AND v.net_kind IN (' . implode(',', array_fill(0, count($kinds), '?')) . ')'; $p = array_merge($p, $kinds); }
+        return $this->all("SELECT v.net_asn asn, MAX(v.net_org) k, MAX(v.net_kind) kind, MAX(n.name) raw, COUNT(*) n, COUNT(DISTINCT v.day, v.visitor) visitors,
+                SUM(v.converted) conv, ROUND(AVG(v.duration_ms)) avg_ms, MAX(v.started_at) last, MAX(o.asn IS NOT NULL) fixed,
+                GROUP_CONCAT(DISTINCT c.label ORDER BY c.label SEPARATOR ' · ') campaigns, GROUP_CONCAT(DISTINCT v.country) countries
+            FROM visits v LEFT JOIN campaigns c ON c.id = v.campaign_id LEFT JOIN asn_names n ON n.asn = v.net_asn LEFT JOIN net_overrides o ON o.asn = v.net_asn
+            WHERE $w AND v.net_asn IS NOT NULL$k GROUP BY v.net_asn ORDER BY n DESC, last DESC LIMIT $limit", $p);
     }
 
     /* ------------------------------------------------------------ Campagnes (liens courts) */
@@ -226,7 +244,9 @@ final class Api
                 COUNT(v.id) visits, COUNT(DISTINCT v.day, v.visitor) visitors, COALESCE(SUM(v.duration_ms), 0) total_ms, MAX(v.started_at) last_visit,
                 COALESCE(MAX(v.max_scroll), 0) max_scroll, COALESCE(SUM(v.converted), 0) converted, COALESCE(SUM(v.form_started), 0) form_started,
                 COALESCE(SUM(v.visit_n >= 2 AND v.same_session = 0), 0) returns, COALESCE(SUM(v.camp_return), 0) back,
-                (SELECT COUNT(DISTINCT e.target) FROM events e JOIN visits v2 ON v2.id = e.visit_id WHERE v2.campaign_id = c.id AND v2.is_bot = 0 AND e.type = 'sheet_open') projects
+                (SELECT COUNT(DISTINCT e.target) FROM events e JOIN visits v2 ON v2.id = e.visit_id WHERE v2.campaign_id = c.id AND v2.is_bot = 0 AND e.type = 'sheet_open') projects,
+                (SELECT MIN(e.at) FROM events e JOIN visits v3 ON v3.id = e.visit_id WHERE v3.campaign_id = c.id AND v3.is_bot = 0 AND e.type = 'form' AND e.target = 'sent') wrote_at,
+                GROUP_CONCAT(DISTINCT IF(v.net_kind IN ('org','edu'), v.net_org, NULL) SEPARATOR ' · ') orgs
             FROM campaigns c LEFT JOIN visits v ON v.campaign_id = c.id AND v.is_bot = 0
             GROUP BY c.id ORDER BY c.archived, COALESCE(MAX(v.started_at), c.created_at) DESC");
         return ['campaigns' => $rows, 'host' => env('APP_HOST')];
@@ -237,9 +257,10 @@ final class Api
         $id = (int)($_GET['id'] ?? 0);
         $c = $this->row('SELECT * FROM campaigns WHERE id = ?', [$id]);
         if (!$c) json_out(['error' => 'not_found'], 404);
-        $hits = $this->all('SELECT at, country, device, browser, via_qr, is_bot FROM campaign_hits WHERE campaign_id = ? ORDER BY at DESC LIMIT 200', [$id]);
+        $hits = $this->all('SELECT at, country, device, browser, via_qr, is_bot, net_org, net_kind FROM campaign_hits WHERE campaign_id = ? ORDER BY at DESC LIMIT 200', [$id]);
         $visits = $this->all("SELECT v.id, v.started_at, v.duration_ms, v.active_ms, v.device, v.browser, v.os, v.country, v.site_lang, v.max_scroll,
-                v.sections_mask, v.converted, v.form_started, v.eggs_mask, v.is_bot, v.visit_n, v.days_since, v.same_session, v.camp_return
+                v.sections_mask, v.converted, v.form_started, v.eggs_mask, v.is_bot, v.bot_reason, v.visit_n, v.days_since, v.same_session, v.camp_return,
+                v.net_org, v.net_kind, v.human
             FROM visits v WHERE v.campaign_id = ? ORDER BY v.started_at DESC LIMIT 100", [$id]);
         $ids = array_column($visits, 'id');
         $timeline = [];
@@ -252,6 +273,7 @@ final class Api
         $projects = $this->all("SELECT e.target id, SUM(e.type = 'sheet_open') opens, SUM(CASE WHEN e.type = 'sheet_close' THEN e.value ELSE 0 END) read_ms
             FROM events e JOIN visits v ON v.id = e.visit_id WHERE v.campaign_id = ? AND v.is_bot = 0 AND e.type IN ('sheet_open','sheet_close')
             GROUP BY e.target ORDER BY read_ms DESC", [$id]);
+        $c['wrote_at'] = $this->one("SELECT MIN(e.at) FROM events e JOIN visits v ON v.id = e.visit_id WHERE v.campaign_id = ? AND v.is_bot = 0 AND e.type = 'form' AND e.target = 'sent'", [$id]) ?: null;
         return ['campaign' => $c, 'hits' => $hits, 'visits' => $visits, 'timeline' => $timeline, 'projects' => $projects, 'host' => env('APP_HOST')];
     }
 
@@ -259,6 +281,8 @@ final class Api
     {
         $id = isset($b['id']) ? (int)$b['id'] : null;
         $label = trim((string)($b['label'] ?? ''));
+        // Libellé facultatif : « Entreprise : poste » par défaut
+        if ($label === '') $label = mb_substr(implode(' : ', array_filter([trim((string)($b['company'] ?? '')), trim((string)($b['position'] ?? ''))])), 0, 80);
         if ($label === '' || mb_strlen($label) > 80) json_out(['error' => 'label'], 422);
         $channel = in_array($b['channel'] ?? '', ['cv', 'candidature', 'linkedin', 'email', 'reseau', 'autre'], true) ? $b['channel'] : 'candidature';
         $fields = [
@@ -634,6 +658,12 @@ final class Api
             'oldest' => $this->one('SELECT MIN(day) FROM visits'),
             'nightly' => $this->row("SELECT at, detail FROM admin_log WHERE action = 'nightly' ORDER BY id DESC LIMIT 1"),
             'geo_rows' => (int)$this->one('SELECT (SELECT COUNT(*) FROM ip4_country) + (SELECT COUNT(*) FROM ip6_country)'),
+            'asn_rows' => (int)$this->one('SELECT (SELECT COUNT(*) FROM ip4_asn) + (SELECT COUNT(*) FROM ip6_asn)'),
+            'asn_names' => (int)$this->one('SELECT COUNT(*) FROM asn_names'),
+            'humans' => $this->row('SELECT SUM(is_bot = 0 AND human = 1) yes, SUM(is_bot = 0 AND human = 0) no, SUM(is_bot = 0 AND human IS NULL) unknown,
+                SUM(is_bot = 1) bots, COUNT(*) total FROM visits WHERE day >= ?', [$since]),
+            'bot_list' => $this->all('SELECT v.id, v.started_at, v.country, v.device, v.browser, v.browser_v, v.os, v.duration_ms, v.max_scroll, v.bot_reason, v.net_org, v.net_kind
+                FROM visits v WHERE v.is_bot = 1 AND v.day >= ? ORDER BY v.started_at DESC LIMIT 60', [$since]),
             'unknown_country' => (int)$this->one('SELECT COUNT(*) FROM visits WHERE country IS NULL AND day >= ? AND is_bot = 0', [$since]),
             'php' => PHP_VERSION, 'db' => $this->one('SELECT VERSION()'),
         ];
@@ -654,7 +684,8 @@ final class Api
             : "SELECT v.id, v.started_at, v.duration_ms, v.active_ms, v.referrer, v.ref_kind, c.label campaign, v.utm_source, v.utm_medium, v.utm_campaign, v.country,
                 v.lang, v.site_lang, v.device, v.browser, v.browser_v, v.os, v.viewport_w, v.max_scroll, v.sections_mask, v.eggs_mask, v.events_n,
                 v.form_started, v.converted, v.lcp_ms, v.inp_ms, v.cls_x1000, v.fcp_ms, v.ttfb_ms, v.lcp_el, v.inp_el, v.load_state, v.build,
-                v.visit_n, v.days_since, v.same_session, v.camp_return, v.is_bot FROM visits v LEFT JOIN campaigns c ON c.id = v.campaign_id WHERE $w ORDER BY v.started_at";
+                v.visit_n, v.days_since, v.same_session, v.camp_return, v.net_org, v.net_kind, v.human, v.is_bot, v.bot_reason
+                FROM visits v LEFT JOIN campaigns c ON c.id = v.campaign_id WHERE $w ORDER BY v.started_at";
         $q = $this->db->prepare($sql);
         $q->execute($p);
         header('Content-Type: text/csv; charset=utf-8');
@@ -763,6 +794,48 @@ final class Api
         if ((int)$d['id'] === $cur) Auth::logout();
         return ['revoked' => 1, 'self' => (int)$d['id'] === $cur];
     }
+    /* ------------------------------------------------------------ Réseaux et robots */
+    /** Corrige la nature (et le nom affiché) d'un réseau ; s'applique aussi aux visites déjà reçues */
+    private function api_net_set(array $b): array
+    {
+        $asn = (int)($b['asn'] ?? 0);
+        if ($asn <= 0) json_out(['error' => 'asn'], 422);
+        $raw = (string)($this->one('SELECT name FROM asn_names WHERE asn = ?', [$asn]) ?: '');
+        if (($b['kind'] ?? '') === 'auto') {
+            $this->db->prepare('DELETE FROM net_overrides WHERE asn = ?')->execute([$asn]);
+            $kind = Net::classify($asn, $raw);
+            $label = null;
+        } else {
+            $kind = (string)($b['kind'] ?? '');
+            if (!in_array($kind, Net::KINDS, true)) json_out(['error' => 'kind'], 422);
+            $label = self::opt($b['label'] ?? null, 80);
+            $this->db->prepare('REPLACE INTO net_overrides (asn, kind, label, updated_at) VALUES (?, ?, ?, ?)')->execute([$asn, $kind, $label, now()]);
+        }
+        $name = $label ?? (Net::tidy($raw) ?: 'AS' . $asn);
+        $this->db->prepare('UPDATE visits SET net_kind = ?, net_org = ? WHERE net_asn = ?')->execute([$kind, $name, $asn]);
+        $this->db->prepare('UPDATE campaign_hits SET net_kind = ?, net_org = ? WHERE net_asn = ?')->execute([$kind, $name, $asn]);
+        // Les visites venues de ce réseau suivent sa nouvelle nature (sauf celles corrigées une par une)
+        if ($kind === 'hosting') {
+            $this->db->prepare("UPDATE visits SET is_bot = 1, bot_reason = 'datacenter' WHERE net_asn = ? AND is_bot = 0 AND COALESCE(human, 0) = 0 AND bot_reason IS NULL")->execute([$asn]);
+        } else {
+            $this->db->prepare("UPDATE visits SET is_bot = 0, bot_reason = NULL WHERE net_asn = ? AND bot_reason = 'datacenter'")->execute([$asn]);
+        }
+        Auth::log('net_set', "AS$asn $name : $kind");
+        return ['ok' => true, 'kind' => $kind, 'name' => $name];
+    }
+    /** Corrige une visite à la main : robot, ou humain (elle ne sera plus jamais reclassée) */
+    private function api_visit_flag(array $b): array
+    {
+        $id = (string)($b['id'] ?? '');
+        if (!preg_match('/^[A-Za-z0-9]{16}$/', $id)) json_out(['error' => 'not_found'], 404);
+        $bot = !empty($b['bot']);
+        $q = $this->db->prepare('UPDATE visits SET is_bot = ?, bot_reason = ? WHERE id = ?');
+        $q->execute([$bot ? 1 : 0, $bot ? 'manuel' : 'humain-manuel', $id]);
+        if (!$q->rowCount() && !$this->one('SELECT 1 FROM visits WHERE id = ?', [$id])) json_out(['error' => 'not_found'], 404);
+        Auth::log('visit_flag', "$id : " . ($bot ? 'robot' : 'humain'));
+        return ['ok' => true];
+    }
+
     /** L'alerte « nouvel appareil » a été vue depuis cet appareil */
     private function api_device_ack(): array
     {

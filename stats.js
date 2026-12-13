@@ -104,11 +104,11 @@
     const init = {
         r: refHost, c: arrival.c, us: arrival.us, um: arrival.um, uc: arrival.uc,
         l: navigator.language, sl: D.documentElement.lang === 'en' ? 'en' : 'fr',
-        sw: screen.width, vw: innerWidth, tp: navigator.maxTouchPoints || 0,
+        sw: screen.width, sh: screen.height, vw: innerWidth, tp: navigator.maxTouchPoints || 0,
         dk: mq('(prefers-color-scheme: dark)'), rm: mq('(prefers-reduced-motion: reduce)'),
         cn: navigator.connection && navigator.connection.effectiveType || null,
         h: /^#[\w-]{1,39}$/.test(L.hash) ? L.hash : null,
-        wd: navigator.webdriver ? 1 : 0,
+        wd: navigator.webdriver ? 1 : 0, ih: 1,
         ls: loadState, nt: navEntry ? String(navEntry.type).slice(0, 12) : null,
         b: /^[0-9a-f]{7,12}$/.test(BUILD) ? BUILD : null,
         vn: ret.n, ds: ret.ds, ss: ret.same ? 1 : 0, rc: ret.rc || null,
@@ -240,7 +240,11 @@
     }
     setInterval(tick, 1000);
     ['scroll', 'pointerdown', 'keydown', 'touchstart', 'pointermove', 'wheel'].forEach((n) =>
-        addEventListener(n, () => { lastInput = now(); }, { passive: true, capture: true }));
+        addEventListener(n, (e) => {
+            lastInput = now();
+            // Première action humaine (le défilement seul ne compte pas : un robot fait défiler la page sans souris ni toucher)
+            if (st.hi == null && n !== 'scroll' && e.isTrusted) st.hi = Math.round(now());
+        }, { passive: true, capture: true }));
 
     /* ------------------------------------------------------------ Clics : chaleur, clics morts, clics rageurs */
     const INTERACTIVE = 'a,button,input,select,textarea,label,summary,[role="button"],[data-open],[data-prefill],[data-tl],[tabindex]:not([tabindex="-1"])';
