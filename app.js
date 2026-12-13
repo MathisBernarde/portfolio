@@ -895,6 +895,14 @@ const deep = location.hash.match(/^#projet-(\w+)$/);
    ========================================================================== */
 (function sendForm() {
     const status = $('#form-status'), send = $('#send');
+    /* Code du lien de candidature retenu par le compteur de visites (stats.js), s'il a moins de 90 jours */
+    const campaignCode = () => {
+        try {
+            const m = JSON.parse(localStorage.getItem('folio-v') || 'null');
+            if (!m || !/^[a-z0-9]{2,16}$/.test(m.c || '') || !/^\d{4}-\d{2}-\d{2}$/.test(m.cd || '')) return null;
+            return Date.now() - Date.parse(m.cd + 'T12:00') <= 90.5 * 86400000 ? m.c : null;
+        } catch { return null; }
+    };
     const loadedAt = Date.now();
     const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -954,6 +962,9 @@ const deep = location.hash.match(/^#projet-(\w+)$/);
             langue: LANG.toUpperCase(),
             page: location.origin + location.pathname,
         };
+        // Arrivé par un lien de candidature (gardé 90 jours par le compteur de visites, absent si la mesure est refusée)
+        const camp = campaignCode();
+        if (camp) payload.lien_candidature = `${location.host}/${camp} (statistiques : ${location.origin}/stats/#/lien/${camp})`;
 
         send.disabled = true;
         send.classList.add('is-busy');
