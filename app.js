@@ -287,8 +287,10 @@ $$('[data-count]').forEach((el) => counter.observe(el));
     const b64len = (bytes) => 4 * Math.ceil(bytes / 3);
     placeholder = () => {
         if (ms != null) return;
-        current = '·'.repeat(b64len(sizes()[1]));
+        // mêmes caractères que le résultat (base64) : même largeur, donc même nombre de lignes
+        current = Array.from({ length: b64len(sizes()[1]) }, () => ALPHA[(Math.random() * 64) | 0]).join('');
         elBlob.textContent = current;
+        elBlob.classList.add('is-wait');
         lastNote = sizes();
         $('#c-note').textContent = t().cryptoNote(...lastNote);
     };
@@ -328,6 +330,7 @@ $$('[data-count]').forEach((el) => counter.observe(el));
         const blob = new Uint8Array(iv.length + ct.length);
         blob.set(iv); blob.set(ct, iv.length);
         elRev.textContent = ++rev;
+        elBlob.classList.remove('is-wait');
         scramble(b64(blob));
         lastNote = [plain.length, blob.length];
         $('#c-note').textContent = t().cryptoNote(...lastNote);
@@ -1008,23 +1011,32 @@ const deep = location.hash.match(/^#projet-(\w+)$/);
    ========================================================================== */
 
 /* 1. Effet « déchiffrement » : le texte part de caractères aléatoires */
-const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&+=/<>';
+// Pas de « / » ni de « - » : ils créent des coupures de ligne que le vrai texte n'a pas
+const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&+=<>';
+const decrypting = new WeakSet();
 function decrypt(el) {
-    if (reduceMotion || el.children.length) return;
+    if (reduceMotion || el.children.length || decrypting.has(el)) return;
+    el.normalize(); // un seul nœud texte : on réécrit tout le texte, jamais un morceau
     const final = el.textContent, n = final.length;
     if (!n) return;
+    decrypting.add(el);
     const keep = (c) => /[\s·.,:;!?'’()\-—]/.test(c);
     const dur = Math.min(900, 28 * n + 260), t0 = performance.now();
+    // Hauteur figée pendant l'effet : un texte brouillé qui passe sur une ligne de plus
+    // décalait tout le haut de page (0,043 de CLS mesuré sur mobile).
+    const lockH = el.getBoundingClientRect().height;
+    el.style.height = lockH + 'px'; el.style.overflow = 'hidden';
     let written = final;
+    const done = () => { decrypting.delete(el); el.style.height = ''; el.style.overflow = ''; };
     const step = (now) => {
-        if (el.textContent !== written) return; // le texte a changé entre-temps (langue) : on s'arrête
+        if (el.textContent !== written) return done(); // le texte a changé entre-temps (langue) : on s'arrête
         const p = Math.min(1, (now - t0) / dur);
         const fixed = Math.floor(n * p);
         let s = final.slice(0, fixed);
         for (let i = fixed; i < n; i++) s += keep(final[i]) ? final[i] : GLYPHS[(Math.random() * GLYPHS.length) | 0];
         written = p < 1 ? s : final;
-        if (el.firstChild && el.firstChild.nodeType === 3) el.firstChild.data = written; else el.textContent = written;
-        if (p < 1) requestAnimationFrame(step);
+        el.textContent = written;
+        if (p < 1) requestAnimationFrame(step); else done();
     };
     requestAnimationFrame(step);
 }
