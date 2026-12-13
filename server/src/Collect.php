@@ -25,6 +25,8 @@ final class Collect
     ];
     /** Sections du site, dans l'ordre (bit n° i de sections_mask) */
     public const SECTIONS = ['.hero', '#preuves', '#phare', '#hpb', '#projets', '#competences', '#parcours', '.about', '#contact', '.footer'];
+    /** Clé d'élément (même format que la cible des événements) */
+    public const KEY_RE = '/^[\p{L}\p{N} #.\-_:\[\]="\'\/|@>+,()?&%~*!]*$/u';
 
     public static function handle(string $raw): void
     {
@@ -67,7 +69,7 @@ final class Collect
         return [
             't' => $t,
             'type' => $type,
-            'target' => self::str($e[2] ?? null, 96, '/^[\p{L}\p{N} #.\-_:\[\]="\'\/|@>+,()?&%~*!]*$/u'),
+            'target' => self::str($e[2] ?? null, 96, self::KEY_RE),
             'section' => self::str($e[3] ?? null, 24, '/^[#.][\w-]+$/'),
             'x' => self::int($e[4] ?? null, 0, 100),
             'y' => self::int($e[5] ?? null, 0, 100),
@@ -79,7 +81,7 @@ final class Collect
     private static function store(PDO $db, string $vid, array $init, array $st, array $events): void
     {
         $now = now();
-        $q = $db->prepare('SELECT day, started_at, visitor, events_n, payloads_n, device FROM visits WHERE id = ?');
+        $q = $db->prepare('SELECT day, started_at, visitor, events_n, payloads_n, device, load_state FROM visits WHERE id = ?');
         $q->execute([$vid]);
         $visit = $q->fetch();
 
@@ -91,10 +93,15 @@ final class Collect
             if ($visit['events_n'] + count($events) > self::MAX_EVENTS_PER_VISIT) throw new Reject('visit_events');
             $started = $visit['started_at'];
             $device = $visit['device'];
+            $loadState = $visit['load_state'];
         } else {
             $started = date('Y-m-d H:i:s', time() - intdiv($tNow, 1000));
-            $device = self::insertVisit($db, $vid, $started, $now, $init);
+            [$device, $loadState] = self::insertVisit($db, $vid, $started, $now, $init);
         }
+        // Page ouverte en arrière-plan ou préchargée : ses temps de chargement mesureraient le moment
+        // où l'onglet a été regardé (12 à 24 s relevés le 12/12 sur des aperçus Facebook), pas le site.
+        $loaded = $loadState === null || $loadState === 'visible';
+        $inpe = self::str($st['inpe'] ?? null, 96, self::KEY_RE);
 
         $form = $conv = 0;
         foreach ($events as $e) {
@@ -105,7 +112,9 @@ final class Collect
                 max_scroll = GREATEST(max_scroll, ?), sections_mask = sections_mask | ?, eggs_mask = eggs_mask | ?,
                 events_n = events_n + ?, payloads_n = payloads_n + 1, form_started = GREATEST(form_started, ?), converted = GREATEST(converted, ?),
                 lcp_ms = COALESCE(?, lcp_ms), inp_ms = COALESCE(?, inp_ms), cls_x1000 = COALESCE(?, cls_x1000),
-                fcp_ms = COALESCE(?, fcp_ms), ttfb_ms = COALESCE(?, ttfb_ms)
+                fcp_ms = COALESCE(?, fcp_ms), ttfb_ms = COALESCE(?, ttfb_ms), lcp_el = COALESCE(?, lcp_el),
+                inp_el = IF(? IS NULL, inp_el, ?), inp_ev = IF(? IS NULL, inp_ev, ?), inp_wait = IF(? IS NULL, inp_wait, ?),
+                inp_code = IF(? IS NULL, inp_code, ?), inp_paint = IF(? IS NULL, inp_paint, ?)
             WHERE id = ?')->execute([
             $now,
             min(self::int($st['d'] ?? null, 0, self::MAX_DURATION_MS) ?? 0, self::MAX_DURATION_MS),
@@ -114,8 +123,14 @@ final class Collect
             self::int($st['se'] ?? null, 0, (1 << count(self::SECTIONS)) - 1) ?? 0,
             self::int($st['eg'] ?? null, 0, 255) ?? 0,
             count($events), $form, $conv,
-            self::int($st['lcp'] ?? null, 0, 65535), self::int($st['inp'] ?? null, 0, 65535),
-            self::int($st['cls'] ?? null, 0, 65535), self::int($st['fcp'] ?? null, 0, 65535), self::int($st['ttfb'] ?? null, 0, 65535),
+            $loaded ? self::int($st['lcp'] ?? null, 0, 65535) : null, self::int($st['inp'] ?? null, 0, 65535),
+            self::int($st['cls'] ?? null, 0, 65535), $loaded ? self::int($st['fcp'] ?? null, 0, 65535) : null,
+            $loaded ? self::int($st['ttfb'] ?? null, 0, 65535) : null,
+            $loaded ? self::str($st['lcpe'] ?? null, 96, self::KEY_RE) : null,
+            // l'attribution de l'INP suit la valeur : remplacée seulement quand une nouvelle pire interaction arrive
+            ...self::pair($inpe), ...self::pair(self::str($st['inpt'] ?? null, 16, '/^[a-z]{2,16}$/')),
+            ...self::pair(self::int($st['inpw'] ?? null, 0, 65535)), ...self::pair(self::int($st['inpc'] ?? null, 0, 65535)),
+            ...self::pair(self::int($st['inpp'] ?? null, 0, 65535)),
             $vid,
         ]);
 
@@ -133,7 +148,11 @@ final class Collect
             . implode(',', $rows))->execute($args);
     }
 
-    private static function insertVisit(PDO $db, string $vid, string $started, string $now, array $init): string
+    /** [valeur, valeur] pour « IF(? IS NULL, colonne, ?) » */
+    private static function pair(mixed $v): array { return [$v, $v]; }
+
+    /** Crée la visite ; renvoie [appareil, état au chargement] */
+    private static function insertVisit(PDO $db, string $vid, string $started, string $now, array $init): array
     {
         $day = substr($started, 0, 10);
         $ua = Ua::parse(user_agent(), self::int($init['tp'] ?? null, 0, 20) ?? 0, self::int($init['sw'] ?? null, 0, 20000) ?? 0);
@@ -142,19 +161,23 @@ final class Collect
 
         // Provenance : lien court (?c=), paramètres utm_, ou domaine référent
         $code = self::str($init['c'] ?? null, 16, '/^[a-z0-9]{2,16}$/');
+        // Revenu sans le lien : le navigateur a gardé le code (90 jours au plus)
+        $back = $code === null ? self::str($init['rc'] ?? null, 16, '/^[a-z0-9]{2,16}$/') : null;
         $campaignId = null;
-        if ($code !== null) {
+        if ($code !== null || $back !== null) {
             $q = $db->prepare('SELECT id FROM campaigns WHERE code = ?');
-            $q->execute([$code]);
+            $q->execute([$code ?? $back]);
             $campaignId = $q->fetchColumn() ?: null;
         }
         $ref = self::str($init['r'] ?? null, 100, '/^[a-z0-9.\-]+$/');
         $utmC = self::text($init['uc'] ?? null, 40);
         $kind = $campaignId || $utmC ? 'campaign' : Ua::refKind($ref, self::host());
 
+        $loadState = self::str($init['ls'] ?? null, 10, '/^(visible|hidden|prerender)$/');
         $db->prepare('INSERT INTO visits (id, day, started_at, last_at, visitor, referrer, ref_kind, campaign_id, utm_source, utm_medium, utm_campaign,
-                country, lang, site_lang, device, browser, browser_v, os, screen_w, viewport_w, dark, reduced_motion, connection, entry, is_bot, bot_reason)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([
+                country, lang, site_lang, device, browser, browser_v, os, screen_w, viewport_w, dark, reduced_motion, connection, entry, is_bot, bot_reason,
+                load_state, nav_type, build, visit_n, days_since, same_session, camp_return)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([
             $vid, $day, $started, $now, visitor_hash($db, $day), $ref, $kind, $campaignId,
             self::text($init['us'] ?? null, 40), self::text($init['um'] ?? null, 40), $utmC,
             Geo::country($db, client_ip()),
@@ -166,8 +189,15 @@ final class Collect
             self::str($init['cn'] ?? null, 8, '/^[a-z0-9-]+$/'),
             self::str($init['h'] ?? null, 40, '/^#[\w-]+$/'),
             $bot ? 1 : 0, $bot,
+            $loadState,
+            self::str($init['nt'] ?? null, 12, '/^[a-z_]{4,12}$/'),
+            self::str($init['b'] ?? null, 12, '/^[0-9a-f]{7,12}$/'),
+            self::int($init['vn'] ?? null, 1, 60000),
+            self::int($init['ds'] ?? null, 0, 400),
+            self::int($init['ss'] ?? null, 0, 1) ?? 0,
+            $back !== null && $campaignId ? 1 : 0,
         ]);
-        return $ua['device'];
+        return [$ua['device'], $loadState];
     }
 
     /* ---------- validation ---------- */

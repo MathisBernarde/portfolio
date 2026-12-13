@@ -7,6 +7,9 @@
    • session : cookie __Host- (HTTPS), HttpOnly, SameSite=Strict, nouvel identifiant
      à la connexion, 30 min d'inactivité, 12 h maximum, liée au navigateur
    • jeton CSRF exigé pour toute écriture
+   • appareils : chaque navigateur connecté reçoit un cookie d'appareil (400 jours,
+     seule son empreinte SHA-256 est stockée) ; on peut le nommer ou le déconnecter
+     à distance depuis Réglages, ses sessions sont alors refusées à la requête suivante
    ========================================================================== */
 declare(strict_types=1);
 
@@ -18,6 +21,9 @@ final class Auth
     public const MAX_FAILS_ALL = 30;
     public const WINDOW = 900;
     public const MIN_PASSWORD = 12;
+    public const DEVICE_DAYS = 400;                  // durée maximale d'un cookie dans Chrome
+
+    private static ?array $current = null;           // administrateur de cette requête (une seule lecture)
 
     public static function start(): void
     {
@@ -44,10 +50,64 @@ final class Auth
             self::logout();
             return null;
         }
+        if (self::$current && (int)self::$current['id'] === (int)$s['admin_id']) return self::$current;
+        // Appareil déconnecté à distance (ou oublié) : la session tombe
+        if (empty($s['device'])) {
+            $s['device'] = self::device((int)$s['admin_id'])[0]; // session ouverte avant le suivi des appareils
+        } else {
+            $u = db()->prepare('UPDATE admin_devices SET last_at = ?, requests = requests + 1 WHERE id = ? AND admin_id = ? AND revoked_at IS NULL');
+            $u->execute([now(), $s['device'], $s['admin_id']]);
+            if (!$u->rowCount() && !self::deviceAlive((int)$s['device'], (int)$s['admin_id'])) { self::logout(); return null; }
+        }
         $s['seen'] = $t;
         $q = db()->prepare('SELECT id, login, totp_enabled, last_login_at, last_seen_at FROM admins WHERE id = ?');
         $q->execute([$s['admin_id']]);
-        return $q->fetch() ?: null;
+        return self::$current = ($q->fetch() ?: null);
+    }
+
+    /* ------------------------------------------------------------ Appareils */
+    public static function deviceCookie(): string { return is_local() ? 'folio_dev' : '__Host-folio-dev'; }
+
+    private static function deviceAlive(int $id, int $admin): bool
+    {
+        $q = db()->prepare('SELECT 1 FROM admin_devices WHERE id = ? AND admin_id = ? AND revoked_at IS NULL');
+        $q->execute([$id, $admin]);
+        return (bool)$q->fetchColumn();
+    }
+
+    /** Appareil de ce navigateur : reconnu par son cookie, sinon créé. Renvoie [id, nouveau, dernière activité avant celle-ci] */
+    public static function device(int $adminId): array
+    {
+        $db = db();
+        $ua = Ua::parse(user_agent());
+        $info = [$ua['device'], $ua['browser'], $ua['browser_v'], $ua['os'], Geo::country($db, client_ip()), now()];
+        $tok = $_COOKIE[self::deviceCookie()] ?? '';
+        if (is_string($tok) && preg_match('/^[A-Za-z0-9_-]{43}$/', $tok)) {
+            $q = $db->prepare('SELECT id, last_at FROM admin_devices WHERE token_hash = ? AND admin_id = ? AND revoked_at IS NULL');
+            $q->execute([hash('sha256', $tok), $adminId]);
+            if ($row = $q->fetch()) {
+                $db->prepare('UPDATE admin_devices SET device = ?, browser = ?, browser_v = ?, os = ?, country = COALESCE(?, country), last_at = ? WHERE id = ?')
+                    ->execute([...$info, $row['id']]);
+                return [(int)$row['id'], false, $row['last_at']];
+            }
+        }
+        $tok = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        $db->prepare('INSERT INTO admin_devices (admin_id, token_hash, device, browser, browser_v, os, country, first_at, last_at) VALUES (?,?,?,?,?,?,?,?,?)')
+            ->execute([$adminId, hash('sha256', $tok), ...$info, $info[5]]);
+        $id = (int)$db->lastInsertId();
+        if (!headers_sent()) {
+            setcookie(self::deviceCookie(), $tok, ['expires' => time() + self::DEVICE_DAYS * 86400, 'path' => '/', 'secure' => !is_local(), 'httponly' => true, 'samesite' => 'Strict']);
+        }
+        self::log('device_new', self::label());
+        return [$id, true, null];
+    }
+
+    /** « Chrome 131 · Windows · FR » : de quoi reconnaître un appareil dans le journal, sans IP */
+    public static function label(): string
+    {
+        $ua = Ua::parse(user_agent());
+        $c = Geo::country(db(), client_ip());
+        return trim(implode(' · ', array_filter([trim(($ua['browser'] ?? 'Navigateur inconnu') . ' ' . ($ua['browser_v'] ?? '')), $ua['os'], $c])));
     }
 
     public static function csrf(): string
@@ -93,7 +153,8 @@ final class Auth
         // Même coût de calcul si le compte n'existe pas (pas d'indice sur les identifiants)
         $hash = $a['pass_hash'] ?? password_hash(bin2hex(random_bytes(8)), self::algo());
         $ok = password_verify($password, $hash) && $a;
-        if (!$ok) { self::attempt(false); self::log('login_fail', $login); return 'bad'; }
+        // Jamais le texte saisi dans le journal : un mot de passe tapé dans le mauvais champ y finirait en clair
+        if (!$ok) { self::attempt(false); self::log('login_fail', self::label() . ($a ? '' : ' · identifiant inconnu')); return 'bad'; }
         if (password_needs_rehash($a['pass_hash'], self::algo())) {
             db()->prepare('UPDATE admins SET pass_hash = ? WHERE id = ?')->execute([password_hash($password, self::algo()), $a['id']]);
         }
@@ -117,7 +178,7 @@ final class Auth
         $q->execute([$id]);
         $a = $q->fetch();
         $step = $a ? Totp::verify((string)$a['totp_secret'], trim($code), $a['totp_last_step'] !== null ? (int)$a['totp_last_step'] : null) : null;
-        if ($step === null) { self::attempt(false); self::log('totp_fail'); return 'bad'; }
+        if ($step === null) { self::attempt(false); self::log('totp_fail', self::label()); return 'bad'; }
         db()->prepare('UPDATE admins SET totp_last_step = ? WHERE id = ?')->execute([$step, $id]);
         self::finish((int)$id);
         return 'ok';
@@ -133,13 +194,17 @@ final class Auth
         $q->execute([$id]);
         $_SESSION['prev_login'] = $q->fetchColumn() ?: null;
         db()->prepare('UPDATE admins SET last_login_at = ? WHERE id = ?')->execute([now(), $id]);
+        [$dev] = self::device($id);
+        $_SESSION['device'] = $dev;
+        db()->prepare('UPDATE admin_devices SET logins = logins + 1 WHERE id = ?')->execute([$dev]);
         self::attempt(true);
-        self::log('login');
+        self::log('login', self::label());
     }
 
     public static function logout(): void
     {
         self::start();
+        self::$current = null;
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {
             $p = session_get_cookie_params();

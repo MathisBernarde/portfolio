@@ -25,7 +25,8 @@ for ($d = $start; $d <= $yesterday; $d = date('Y-m-d', strtotime($d . ' +1 day')
         $cond = 'day = ? AND is_bot = 0' . ($dev === 'all' ? '' : ' AND device = ?');
         $args = $dev === 'all' ? [$d] : [$d, $dev];
         $q = $db->prepare("SELECT COUNT(*) visits, COUNT(DISTINCT visitor) visitors, COALESCE(SUM(converted), 0) converted,
-            COALESCE(SUM(form_started), 0) form_started, COALESCE(SUM(duration_ms), 0) duration_ms, COALESCE(SUM(campaign_id IS NOT NULL), 0) campaign_visits
+            COALESCE(SUM(form_started), 0) form_started, COALESCE(SUM(duration_ms), 0) duration_ms, COALESCE(SUM(campaign_id IS NOT NULL), 0) campaign_visits,
+            COALESCE(SUM(visit_n >= 2 AND same_session = 0), 0) `returning`, COALESCE(SUM(visit_n = 1), 0) first_visits
             FROM visits WHERE $cond");
         $q->execute($args);
         foreach ($q->fetch() as $metric => $value) if ((int)$value || $dev === 'all') $put->execute([$d, $metric, '', $dev, (int)$value]);

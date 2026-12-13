@@ -1,17 +1,26 @@
 /* ==========================================================================
-   STATS — mesure d'audience maison, sans cookie, sans dépendance
+   STATS — mesure d'audience hébergée sur mon serveur, sans cookie, sans dépendance
    --------------------------------------------------------------------------
-   • Rien n'est écrit sur l'appareil (sauf le choix « ne pas être mesuré »).
+   • Sur l'appareil, un seul compteur sans identifiant (stockage local « folio-v ») :
+     nombre de visites, jour de la dernière, et le code du lien de candidature
+     pendant 90 jours. Il sert à savoir si les visiteurs reviennent. Effacé après
+     13 mois, ou dès « ne pas être mesuré ».
    • Aucun texte tapé n'est envoyé : seulement des étapes, des clés d'éléments,
      des positions en % et des durées.
+   • Vitesse : une page préchargée ou ouverte en arrière-plan (lien ouvert dans
+     un nouvel onglet, aperçu Instagram / Facebook) n'envoie pas de temps de
+     chargement, qui mesurerait le moment où l'onglet est regardé.
    • Désactivé si Do Not Track / Global Privacy Control, après ?nostats,
      et en local (file://).
    • Envoi groupé : une requête toutes les 15 s au plus, et une à la sortie.
    ========================================================================== */
-(function () {
+(function stats() {
     'use strict';
 
     const W = window, D = document, L = location;
+    const BUILD = '__BUILD__'; // remplacé par le numéro de version au déploiement (server/deploy/installer.sh)
+    // Page préchargée par le navigateur (et peut-être jamais affichée) : on attend qu'elle soit ouverte
+    if (D.prerendering) { D.addEventListener('prerenderingchange', stats, { once: true }); return; }
     const ENDPOINT = '/collect';
     const params = new URLSearchParams(L.search);
 
@@ -40,7 +49,7 @@
     const local = L.protocol === 'file:';
     W.Stats = {
         status: () => (local ? 'local' : dnt ? 'dnt' : store.get('nostats') === '1' ? 'off' : 'on'),
-        optOut: () => store.set('nostats', '1'),
+        optOut: () => { store.set('nostats', '1'); store.set('folio-v', null); },
         optIn: () => store.set('nostats', null),
     };
 
@@ -54,7 +63,14 @@
     if (W.Stats.status() !== 'on') return;
 
     /* ------------------------------------------------------------ État */
-    const now = () => Math.round(performance.now());
+    const navEntry = (() => { try { return performance.getEntriesByType('navigation')[0] || null; } catch { return null; } })();
+    const activation = navEntry && navEntry.activationStart > 0 ? navEntry.activationStart : 0; // page préchargée : temps depuis l'ouverture
+    const now = () => Math.round(performance.now() - activation);
+    // Onglet caché avant l'affichage (ouvert en arrière-plan) : les temps de chargement n'ont pas de sens
+    let hiddenAt = D.visibilityState === 'hidden' ? 0 : Infinity;
+    try { performance.getEntriesByType('visibility-state').forEach((e) => { if (e.name === 'hidden') hiddenAt = Math.min(hiddenAt, e.startTime); }); } catch { /* ancien navigateur */ }
+    addEventListener('visibilitychange', (e) => { if (D.visibilityState === 'hidden') hiddenAt = Math.min(hiddenAt, e.timeStamp); }, true);
+    const loadState = activation ? 'prerender' : hiddenAt !== Infinity ? 'hidden' : 'visible';
     const rnd = () => {
         const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
         return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => a[b % 62]).join('');
@@ -66,6 +82,23 @@
     const SECTIONS = ['.hero', '#preuves', '#phare', '#hpb', '#projets', '#competences', '#parcours', '.about', '#contact', '.footer'];
     const EGGS = { tsunami: 1, gravity: 2, hire: 4 };
 
+    /* Retours : compteur local sans identifiant. Une visite = une session (30 min sans activité la termine).
+       Rien n'est lu ni écrit si la mesure est refusée (Do Not Track, GPC, « ne pas être mesuré »). */
+    const today = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+    const days = (a, b) => Math.round((Date.parse(b + 'T12:00') - Date.parse(a + 'T12:00')) / 86400000);
+    const ret = (() => {
+        let m = null;
+        try { m = JSON.parse(store.get('folio-v') || 'null'); } catch { m = null; }
+        if (!m || typeof m.n !== 'number' || !/^\d{4}-\d{2}-\d{2}$/.test(m.f || '') || days(m.f, today) > 395 || days(m.f, today) < 0) m = null; // 13 mois au plus
+        const same = !!(m && typeof m.t === 'number' && Date.now() - m.t < 30 * 60000);
+        const out = { n: m ? (same ? m.n : m.n + 1) : 1, ds: m && !same && m.l ? Math.max(0, days(m.l, today)) : null, same };
+        let c = m && m.c && /^[a-z0-9]{2,16}$/.test(m.c) && days(m.cd, today) <= 90 ? m.c : null, cd = c ? m.cd : null;
+        if (arrival.c) { c = arrival.c; cd = today; } else if (c) out.rc = c; // revenu sans le lien : la candidature est retrouvée
+        out.save = () => store.set('folio-v', JSON.stringify({ n: out.n, f: m ? m.f : today, l: today, t: Date.now(), c, cd }));
+        out.save();
+        return out;
+    })();
+
     const refHost = (() => { try { return D.referrer ? new URL(D.referrer).hostname.toLowerCase() : null; } catch { return null; } })();
     const mq = (q) => (W.matchMedia(q).matches ? 1 : 0);
     const init = {
@@ -76,6 +109,9 @@
         cn: navigator.connection && navigator.connection.effectiveType || null,
         h: /^#[\w-]{1,39}$/.test(L.hash) ? L.hash : null,
         wd: navigator.webdriver ? 1 : 0,
+        ls: loadState, nt: navEntry ? String(navEntry.type).slice(0, 12) : null,
+        b: /^[0-9a-f]{7,12}$/.test(BUILD) ? BUILD : null,
+        vn: ret.n, ds: ret.ds, ss: ret.same ? 1 : 0, rc: ret.rc || null,
     };
     Object.keys(init).forEach((k) => { if (init[k] == null) delete init[k]; });
 
@@ -90,8 +126,9 @@
     /* ------------------------------------------------------------ Envoi */
     function payload(events) {
         const p = { v: visit, s: seq++, i: init, st: { ...st, t: now() }, e: events };
-        if (vitals.lcp != null) p.st.lcp = vitals.lcp;
-        if (vitals.inp() != null) p.st.inp = vitals.inp();
+        if (vitals.lcp != null) { p.st.lcp = vitals.lcp; if (vitals.lcpEl) p.st.lcpe = vitals.lcpEl; }
+        const inp = vitals.inp();
+        if (inp) { p.st.inp = inp.d; p.st.inpe = inp.el; p.st.inpt = inp.ev; p.st.inpw = inp.w; p.st.inpc = inp.c; p.st.inpp = inp.p; }
         if (vitals.cls != null) p.st.cls = Math.round(vitals.cls * 1000);
         if (vitals.fcp != null) p.st.fcp = vitals.fcp;
         if (vitals.ttfb != null) p.st.ttfb = vitals.ttfb;
@@ -117,6 +154,7 @@
             send(body);
         } while (queue.length);
         lastSent = Date.now();
+        ret.save(); // dernière activité : une visite reprise dans les 30 min reste la même session
     }
 
     /* ------------------------------------------------------------ Repères de la page */
@@ -311,14 +349,23 @@
     (W.__trackBuf || []).splice(0).forEach((detail) => D.dispatchEvent(new CustomEvent('track', { detail })));
 
     /* ------------------------------------------------------------ Vitesse réelle (Core Web Vitals) et erreurs */
-    const vitals = { lcp: null, cls: null, fcp: null, ttfb: null, inter: new Map(), inp() {
+    /* INP : la pire interaction (approximation du 98ᵉ centile : une sur 50 est ignorée), avec l'élément
+       touché et le découpage du temps : attente (le navigateur était occupé), code (gestionnaires), affichage. */
+    const vitals = { lcp: null, lcpEl: null, cls: null, fcp: null, ttfb: null, inter: new Map(), inp() {
         if (!this.inter.size) return null;
-        const d = [...this.inter.values()].sort((a, b) => b - a);
-        return Math.round(d[Math.min(d.length - 1, Math.floor(d.length / 50))]);
+        const list = [...this.inter.values()].sort((a, b) => b.d - a.d);
+        const it = list[Math.min(list.length - 1, Math.floor(list.length / 50))];
+        return { ...it, d: Math.round(it.d) };
     } };
+    const elKey = (n) => { try { return n && n.isConnected ? keyFor(n, sectionOf(n)) : null; } catch { return null; } };
     const po = (type, cb, extra) => { try { new PerformanceObserver((l) => l.getEntries().forEach(cb)).observe({ type, buffered: true, ...extra }); } catch { /* non géré */ } };
-    po('largest-contentful-paint', (en) => { vitals.lcp = Math.round(en.startTime); });
-    po('paint', (en) => { if (en.name === 'first-contentful-paint') vitals.fcp = Math.round(en.startTime); });
+    const shown = (t) => t < hiddenAt; // mesuré pendant que la page était visible
+    po('largest-contentful-paint', (en) => {
+        if (!shown(en.startTime)) return;
+        vitals.lcp = Math.max(0, Math.round(en.startTime - activation));
+        vitals.lcpEl = elKey(en.element);
+    });
+    po('paint', (en) => { if (en.name === 'first-contentful-paint' && shown(en.startTime)) vitals.fcp = Math.max(0, Math.round(en.startTime - activation)); });
     let clsWin = 0, clsFirst = 0, clsLast = 0;
     po('layout-shift', (en) => {
         if (en.hadRecentInput) return;
@@ -327,8 +374,19 @@
         clsLast = en.startTime;
         vitals.cls = Math.max(vitals.cls || 0, clsWin);
     });
-    po('event', (en) => { if (en.interactionId) vitals.inter.set(en.interactionId, Math.max(vitals.inter.get(en.interactionId) || 0, en.duration)); }, { durationThreshold: 16 });
-    try { const nav = performance.getEntriesByType('navigation')[0]; if (nav) vitals.ttfb = Math.max(0, Math.round(nav.responseStart)); } catch { /* ancien navigateur */ }
+    po('event', (en) => {
+        if (!en.interactionId) return;
+        const prev = vitals.inter.get(en.interactionId);
+        if (prev && prev.d >= en.duration) return;
+        const target = en.target instanceof Element ? en.target.closest(INTERACTIVE) || en.target : null;
+        vitals.inter.set(en.interactionId, {
+            d: en.duration, ev: String(en.name).slice(0, 16), el: elKey(target) || (prev && prev.el) || null,
+            w: Math.max(0, Math.round(en.processingStart - en.startTime)), c: Math.max(0, Math.round(en.processingEnd - en.processingStart)),
+            p: Math.max(0, Math.round(en.startTime + en.duration - en.processingEnd)),
+        });
+    }, { durationThreshold: 16 });
+    // Réponse du serveur : seulement si la page a été chargée sous nos yeux (pas préchargée, pas en arrière-plan)
+    if (navEntry && loadState === 'visible') vitals.ttfb = Math.max(0, Math.round(navEntry.responseStart));
 
     let errors = 0;
     const err = (msg, file, line) => {

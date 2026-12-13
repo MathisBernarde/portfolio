@@ -189,6 +189,47 @@ CREATE TABLE IF NOT EXISTS admin_log (
     KEY k_at (at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Appareils qui se sont connectés au tableau de bord (Réglages → Appareils)
+CREATE TABLE IF NOT EXISTS admin_devices (
+    id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    admin_id    INT UNSIGNED NOT NULL,
+    token_hash  CHAR(64)     NOT NULL,                -- SHA-256 du jeton du cookie (le jeton lui-même n'est jamais stocké)
+    name        VARCHAR(40)  NULL,                    -- nom donné par l'administrateur
+    device      ENUM('mobile','tablet','desktop') NOT NULL DEFAULT 'desktop',
+    browser     VARCHAR(16)  NULL,
+    browser_v   SMALLINT UNSIGNED NULL,
+    os          VARCHAR(16)  NULL,
+    country     CHAR(2)      NULL,                    -- pays de la dernière connexion (jamais l'IP)
+    first_at    DATETIME     NOT NULL,
+    last_at     DATETIME     NOT NULL,
+    logins      INT UNSIGNED NOT NULL DEFAULT 0,
+    requests    INT UNSIGNED NOT NULL DEFAULT 0,
+    revoked_at  DATETIME     NULL,                    -- déconnecté à distance : ses sessions sont refusées
+    ack_at      DATETIME     NULL,                    -- alerte « nouvel appareil » vue depuis cet appareil jusqu'à cette date
+    PRIMARY KEY (id),
+    UNIQUE KEY u_token (token_hash),
+    KEY k_admin (admin_id, last_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Évolutions du 13/12/2026 (rejouables : IF NOT EXISTS)
+-- Vitesse : état au chargement, version du site, élément le plus lent ; retours (compteur local sans identifiant)
+ALTER TABLE visits
+    ADD COLUMN IF NOT EXISTS load_state  VARCHAR(10)  NULL,                 -- visible | hidden (ouverte en arrière-plan) | prerender
+    ADD COLUMN IF NOT EXISTS nav_type    VARCHAR(12)  NULL,                 -- navigate | reload | back_forward
+    ADD COLUMN IF NOT EXISTS build       VARCHAR(12)  NULL,                 -- version du site (commit) au moment de la visite
+    ADD COLUMN IF NOT EXISTS lcp_el      VARCHAR(96)  NULL,                 -- plus grand élément affiché
+    ADD COLUMN IF NOT EXISTS inp_el      VARCHAR(96)  NULL,                 -- élément de l'interaction la plus lente
+    ADD COLUMN IF NOT EXISTS inp_ev      VARCHAR(16)  NULL,                 -- pointerdown, click, keydown…
+    ADD COLUMN IF NOT EXISTS inp_wait    SMALLINT UNSIGNED NULL,            -- attente avant le code (navigateur occupé)
+    ADD COLUMN IF NOT EXISTS inp_code    SMALLINT UNSIGNED NULL,            -- durée des gestionnaires
+    ADD COLUMN IF NOT EXISTS inp_paint   SMALLINT UNSIGNED NULL,            -- de la fin du code à l'affichage
+    ADD COLUMN IF NOT EXISTS visit_n     SMALLINT UNSIGNED NULL,            -- n-ième visite de ce navigateur (1 = première)
+    ADD COLUMN IF NOT EXISTS days_since  SMALLINT UNSIGNED NULL,            -- jours depuis la visite précédente
+    ADD COLUMN IF NOT EXISTS same_session TINYINT(1)  NOT NULL DEFAULT 0,   -- rechargement dans les 30 min : même visite
+    ADD COLUMN IF NOT EXISTS camp_return TINYINT(1)   NOT NULL DEFAULT 0;   -- candidature retrouvée dans le navigateur (revenu sans le lien)
+CREATE INDEX IF NOT EXISTS k_build ON visits (build);
+ALTER TABLE admin_devices ADD COLUMN IF NOT EXISTS ack_at DATETIME NULL;
+
 -- Liens par défaut : le CV et LinkedIn
 INSERT IGNORE INTO campaigns (code, label, channel, created_at) VALUES
     ('cv', 'CV (lien et QR code)', 'cv', '2026-12-12 00:00:00'),

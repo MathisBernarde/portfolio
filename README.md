@@ -72,7 +72,7 @@ Voir [docs/VIDEOS.md](docs/VIDEOS.md). En bref : déposer `assets/videos/<id>.mp
 
 - Navigation au clavier, fiches dans un élément `<dialog>` natif, page figée pendant la lecture d'une fiche.
 - Préférence « réduire les animations » respectée partout, y compris pour la vague (simple fondu).
-- Aucune librairie JavaScript ; seules les polices viennent de Google Fonts.
+- Aucune librairie JavaScript ; les polices (Archivo, Geist, Geist Mono, licence SIL OFL 1.1) sont hébergées dans `assets/fonts/`.
 
 ## Crédits
 

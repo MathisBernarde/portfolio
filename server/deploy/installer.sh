@@ -18,6 +18,9 @@ say "Source : $SRC ($(git -C "$SRC" log -1 --format='%h %s'))"
 STAGE=$(mktemp -d)
 cp "$SRC"/index.html "$SRC"/style.css "$STAGE"/
 for f in app.js i18n.js projects.js projects.en.js tsunami.js gravity.js stats.js; do cp "$SRC/$f" "$STAGE/"; done
+# Numéro de version dans la mesure d'audience : la page Vitesse compare les versions entre elles
+BUILD=$(git -C "$SRC" rev-parse --short=10 HEAD 2>/dev/null || true)
+if [[ "$BUILD" =~ ^[0-9a-f]{7,12}$ ]]; then sed -i "s/'__BUILD__'/'$BUILD'/" "$STAGE"/stats.js; say "Version : $BUILD"; fi
 rsync -a --exclude 'videos/*-brut.*' --exclude 'videos/raw' "$SRC"/assets "$STAGE"/
 rsync -a "$SRC"/server/public/ "$STAGE"/
 mkdir -p "$DEST"/public "$DEST"/app
