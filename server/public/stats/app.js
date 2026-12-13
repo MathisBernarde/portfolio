@@ -45,6 +45,30 @@
     const DEV_IC = { desktop: 'monitor', mobile: 'smartphone', tablet: 'tablet' };
     const devName = (d) => ({ desktop: 'Ordinateur', mobile: 'Mobile', tablet: 'Tablette' }[d] || d || '?');
     const devIc = (d) => `${ic(DEV_IC[d] || 'monitor')} ${esc(devName(d))}`;
+    /* Réseau du visiteur (d'après l'adresse IP, jamais gardée) */
+    const NET = {
+        org: ['Organisation', 'building-2', 'réseau propre à une entreprise ou une administration'],
+        edu: ['École', 'graduation-cap', 'école, université, réseau de la recherche'],
+        isp: ['Opérateur', 'wifi', 'box ou forfait grand public : ne dit rien de la personne'],
+        hosting: ['Hébergeur', 'server', 'serveur loué (AWS, OVH…) : presque toujours un robot'],
+        relay: ['Relais', 'shield', 'relais de confidentialité (iCloud Private Relay) ou proxy d\'entreprise'],
+    };
+    const netChip = (org, kind) => (org ? `<span class="chip${kind === 'org' || kind === 'edu' ? ' chip--blue' : ''}" title="${esc((NET[kind] || ['Réseau'])[0])}">${ic((NET[kind] || [0, 'network'])[1])} ${esc(org)}</span>` : '');
+    const noInput = (v) => v.human != null && +v.human === 0;
+    const humanChip = (v) => (noInput(v) ? `<span class="chip" title="Ni souris, ni clavier, ni toucher pendant toute la visite">${ic('bot')} sans interaction</span>` : '');
+    /* Pourquoi une visite est classée robot */
+    const BOT_REASON = {
+        datacenter: 'Vient d\'un hébergeur, sans aucune action humaine',
+        coupee: 'Coupée net à 2 s, sans fermeture normale de la page',
+        'defilement-auto': 'Descend dans la page sans souris, molette, clavier ni toucher',
+        'ecran-headless': 'Écran de 800 × 600 : navigateur sans écran',
+        'ecran-incoherent': 'Fenêtre plus large que l\'écran',
+        'jamais-affichee': 'Préchargée, jamais affichée',
+        webdriver: 'Navigateur piloté par un programme (webdriver)',
+        manuel: 'Classée robot à la main',
+        'no-ua': 'Aucun agent utilisateur',
+    };
+    const botLabel = (r) => BOT_REASON[r] || (r ? `Se déclare robot : « ${r} »` : '?');
     const nth = (k) => (k == null ? '' : k === 1 ? '1re visite' : `${k}e visite`);
 
     /* ------------------------------------------------------------ Noms lisibles */
@@ -367,6 +391,17 @@
                 <section class="card"><h2>Provenance</h2>${hbars(d.sources, { label: (r) => `${esc(r.name === 'direct' ? 'Accès direct' : r.name)} <span class="muted mono">${KIND[r.kind] || ''}</span>`, sub: (r) => (+r.conv ? `${r.conv} msg` : '') })}</section>
                 <section class="card"><h2>Projets les plus ouverts</h2>${hbars(d.projects, { label: (r) => esc(pname(r.id)), value: (r) => +r.opens, total: k.visits, sub: (r) => `${r.visits} visites` })}</section>
                 <section class="card span2"><h2>Quand viennent les visiteurs</h2><p class="sub">Heure de Paris, jour de la semaine × heure</p>${heat}</section>
+                <section class="card span2"><header><h2>Organisations reconnues</h2><a class="mono" href="#/provenance">Tous les réseaux ${ic('arrow-right')}</a></header>
+                    <p class="sub">Visiteurs venus du réseau d'une entreprise, d'une administration ou d'une école. Ceux qui passent par une box ou un forfait (Orange, Free…) n'apparaissent pas ici.</p>
+                    ${table([
+                        { h: 'Réseau', v: (r) => `${netChip(r.k, r.kind)}${r.countries ? ` <span class="muted mono">${esc(r.countries)}</span>` : ''}` },
+                        { h: 'Visites', r: 1, v: (r) => n(r.n) },
+                        { h: 'Durée moyenne', r: 1, v: (r) => dur(+r.avg_ms) },
+                        { h: 'Dernière', v: (r) => `${dt(r.last)}<br><span class="muted">${ago(r.last)}</span>` },
+                        { h: 'Candidature', v: (r) => (r.campaigns ? `<span class="chip chip--o">${esc(r.campaigns)}</span>` : '') },
+                        { h: 'Message', v: (r) => (+r.conv ? '<span class="chip chip--ok">envoyé</span>' : '') },
+                    ], d.orgs || [], { empty: 'Aucune organisation reconnue sur cette période : les visiteurs sont passés par un opérateur grand public.' })}
+                </section>
                 <section class="card span2"><header><h2>Dernières visites via une candidature</h2><a class="mono" href="#/candidatures">Toutes les candidatures ${ic('arrow-right')}</a></header>
                     ${table([
                         { h: 'Candidature', v: (r) => `<b>${esc(r.label)}</b>${r.company ? `<br><span class="muted">${esc(r.company)}</span>` : ''}` },
@@ -435,10 +470,22 @@
                 ${+v.camp_return ? ` · <span class="chip chip--o">${ic('undo-2')} revenue sans le lien</span>` : ''}
                 · ${dur(v.duration_ms)} (actif ${dur(v.active_ms)}) · ${v.max_scroll} % de la page${v.campaign ? ` · <span class="chip chip--blue">${esc(v.campaign)}</span>` : ''}
                 ${v.referrer ? ` · depuis ${esc(v.referrer)}` : ''}${+v.converted ? ' · <span class="chip chip--ok">message envoyé</span>' : ''}</p>
+            <p class="row">${netChip(v.net_org, v.net_kind)}${v.net_kind && NET[v.net_kind] ? ` <span class="muted">${esc(NET[v.net_kind][0])} : ${esc(NET[v.net_kind][2])}</span>` : ''}</p>
+            <p class="row">${v.human == null ? '<span class="muted">Actions humaines : non mesurées (visite antérieure au 14/12/2026)</span>'
+                : +v.human ? `<span class="chip chip--ok">${ic('user-check')} action humaine à ${clock(+v.input_ms || 0)}</span>` : humanChip(v)}
+                ${+v.is_bot ? `<span class="chip chip--bad">${ic('bot')} robot : ${esc(botLabel(v.bot_reason))}</span>` : v.bot_reason === 'humain-manuel' ? '<span class="chip">classée humaine à la main</span>' : ''}
+                <button class="btn btn--sm btn--line" id="v-flag" data-bot="${+v.is_bot ? 0 : 1}">${+v.is_bot ? `${ic('user-check')} C'est un humain` : `${ic('bot')} Marquer comme robot`}</button></p>
             ${v.lcp_ms || v.inp_ms ? `<p class="mono muted">Vitesse : ${v.lcp_ms ? `affichage ${n(v.lcp_ms)} ms` : v.load_state && v.load_state !== 'visible' ? 'chargée en arrière-plan' : ''}${v.inp_ms ? ` · clic le plus lent ${n(v.inp_ms)} ms${v.inp_el ? ' sur ' + esc(tname(null, v.inp_el)) : ''}` : ''}</p>` : ''}
             <ol class="timeline">${d.events.filter((e) => e.type !== 'dwell' || +e.value > 3000).map((e) => `<li><span class="t">${clock(e.t_ms)}</span>${describe(e)}</li>`).join('') || '<li>Aucun événement.</li>'}</ol>`;
         dlg.style.maxWidth = '760px'; dlg.style.width = 'calc(100% - 24px)'; dlg.style.maxHeight = '86vh'; dlg.style.margin = 'auto';
         document.body.appendChild(dlg);
+        const flagBtn = dlg.querySelector('#v-flag');
+        if (flagBtn) flagBtn.addEventListener('click', async () => {
+            await api('visit_flag', { body: { id: v.id, bot: +flagBtn.dataset.bot } });
+            toast(+flagBtn.dataset.bot ? 'Visite classée robot : retirée des statistiques' : 'Visite classée humaine : comptée dans les statistiques');
+            dlg.close();
+            route();
+        });
         dlg.addEventListener('close', () => dlg.remove());
         dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
         dlg.showModal();
@@ -463,6 +510,7 @@
             <h2 class="section-title">Visiteurs présents</h2>
             <div class="grid g3">${d.visits.map((v) => `<article class="live-card" data-visit="${v.id}">
                 <p><b>${flag(v.country)} ${esc(regionName(v.country))}</b> · ${devIc(v.device)} · ${esc(v.browser || '')}</p>
+                ${v.net_org || noInput(v) ? `<p>${netChip(v.net_org, v.net_kind)} ${humanChip(v)}</p>` : ''}
                 ${+v.visit_n > 1 ? `<p><span class="chip chip--blue">${ic('repeat')} ${nth(+v.visit_n)}${v.days_since != null ? ` · ${+v.days_since} j après` : ''}</span>${+v.camp_return ? ` <span class="chip chip--o">${ic('undo-2')} candidature, sans le lien</span>` : ''}</p>` : ''}
                 <p>Sur : <b>${esc(sname(v.section))}</b> · ${dur(v.duration_ms)} · ${v.max_scroll} %</p>
                 ${v.campaign ? `<p><span class="chip chip--o">${esc(v.campaign)}</span></p>` : `<p class="muted">${esc(KIND[v.ref_kind] || '')}${v.referrer ? ' · ' + esc(v.referrer) : ''}</p>`}
@@ -516,12 +564,39 @@
                     <h2 class="section-title">Largeur de fenêtre</h2>${hbars(d.screens, { label: (r) => esc(r.k), total: T })}</section>
                 <section class="card"><h2>Navigateurs</h2>${hbars(d.browsers, { label: (r) => esc(r.k), total: T })}</section>
                 <section class="card"><h2>Systèmes</h2>${hbars(d.os, { label: (r) => esc(r.k), total: T })}
-                    <h2 class="section-title">Réseau</h2>${hbars(d.connections, { label: (r) => esc(r.k), total: T })}</section>
+                    <h2 class="section-title">Connexion</h2>${hbars(d.connections, { label: (r) => esc(r.k), total: T })}</section>
                 <section class="card"><h2>Arrivée</h2>${hbars(d.entries, { label: (r) => esc(r.k.startsWith('#projet-') ? 'Fiche ' + pname(r.k.slice(8)) : r.k), total: T })}
                     <h2 class="section-title">Préférences</h2>
                     <p>Mode sombre : <b>${d.prefs.dark ?? '—'} %</b> · animations réduites : <b>${d.prefs.reduced ?? '—'} %</b></p>
                     <p class="muted">Avec « animations réduites », le tsunami et la gravité sont désactivés.</p></section>
+                <section class="card"><h2>Nature du réseau</h2>${hbars(d.net_kinds, { label: (r) => (NET[r.k] ? `${ic(NET[r.k][1])} ${NET[r.k][0]}` : 'Inconnue (avant le 14/12/2026)'), total: T })}
+                    <h2 class="section-title">Actions humaines</h2>
+                    <p>Souris, clavier ou toucher utilisés : <b>${n(d.humans && d.humans.yes || 0)}</b> visite(s)<br>Aucune action : <b>${n(d.humans && d.humans.no || 0)}</b><br>
+                    <span class="muted">Non mesuré (avant le 14/12/2026) : ${n(d.humans && d.humans.unknown || 0)}</span></p></section>
+                <section class="card span-all" id="nets"><header><h2>Réseaux des visiteurs</h2>
+                    <div class="row" role="group" aria-label="Nature">${[['all', 'Tous'], ['orgs', 'Organisations et écoles'], ['isp', 'Opérateurs'], ['hosting', 'Hébergeurs'], ['relay', 'Relais']].map(([k, l]) =>
+                        `<button class="btn btn--sm${(S.netFilter || 'all') === k ? '' : ' btn--line'}" data-netf="${k}">${l}</button>`).join('')}</div></header>
+                    <p class="sub">Déduit de l'adresse IP au moment de la visite (l'adresse n'est pas gardée). Une entreprise n'apparaît que si le visiteur est sur son réseau : en télétravail ou en 4G, on voit l'opérateur.
+                        Mauvaise nature ? Corrige-la : elle s'applique aussi aux visites passées, et un réseau classé « Hébergeur » passe ses visites sans action humaine en robots.</p>
+                    ${table([
+                        { h: 'Réseau', v: (r) => `${netChip(r.k, r.kind)}<br><span class="muted mono">AS${esc(r.asn)}${r.raw && r.raw !== r.k ? ' · ' + esc(r.raw) : ''}${+r.fixed ? ' · corrigé' : ''}</span>` },
+                        { h: 'Visites', r: 1, v: (r) => n(r.n) },
+                        { h: 'Pays', v: (r) => esc(r.countries || '') },
+                        { h: 'Durée moyenne', r: 1, v: (r) => dur(+r.avg_ms) },
+                        { h: 'Dernière', v: (r) => `<span class="muted">${ago(r.last)}</span>` },
+                        { h: 'Candidature', v: (r) => (r.campaigns ? `<span class="chip chip--o">${esc(r.campaigns)}</span>` : '') },
+                        { h: 'Nature', v: (r) => `<select class="netsel" data-asn="${esc(r.asn)}" aria-label="Nature du réseau AS${esc(r.asn)}">${Object.entries(NET).map(([k, [l]]) =>
+                            `<option value="${k}"${k === r.kind ? ' selected' : ''}>${l}</option>`).join('')}${+r.fixed ? '<option value="auto">Automatique</option>' : ''}</select>` },
+                    ], (d.networks || []).filter((r) => { const f = S.netFilter || 'all'; return f === 'all' || (f === 'orgs' ? r.kind === 'org' || r.kind === 'edu' : r.kind === f); }),
+                    { empty: 'Aucun réseau connu sur cette période (mesuré depuis le 14/12/2026).', sort: true })}
+                </section>
             </div>`);
+        $$('[data-netf]', view()).forEach((b) => b.addEventListener('click', () => { S.netFilter = b.dataset.netf; vSources(); }));
+        $$('select[data-asn]', view()).forEach((sel) => sel.addEventListener('change', async () => {
+            const r = await api('net_set', { body: { asn: +sel.dataset.asn, kind: sel.value } });
+            toast(`${r.name} : ${(NET[r.kind] || [r.kind])[0]}`);
+            vSources();
+        }));
     }
 
     /* ------------------------------------------------------------ Candidatures */
@@ -573,9 +648,10 @@
             <div class="grid g2">
                 <section class="card"><h2>Nouveau lien</h2>
                     <form class="form" id="camp-form">
-                        <div class="field"><label for="c-label">Libellé *</label><input id="c-label" name="label" required maxlength="80" placeholder="Acme : alternance développeur"></div>
-                        <div class="two"><div class="field"><label for="c-company">Entreprise</label><input id="c-company" name="company" maxlength="80"></div>
-                            <div class="field"><label for="c-position">Poste</label><input id="c-position" name="position" maxlength="80"></div></div>
+                        <div class="two"><div class="field"><label for="c-company">Entreprise *</label><input id="c-company" name="company" maxlength="80" placeholder="Acme" autocomplete="off"></div>
+                            <div class="field"><label for="c-position">Poste</label><input id="c-position" name="position" maxlength="80" placeholder="Alternance développeur" autocomplete="off"></div></div>
+                        <div class="field"><label for="c-label">Libellé</label><input id="c-label" name="label" maxlength="80" placeholder="« Entreprise : poste » si vide">
+                            <small>Ce nom n'est vu que par toi. Mets l'entreprise et le poste, pas le nom du recruteur : la page Confidentialité du site l'annonce ainsi.</small></div>
                         <div class="two"><div class="field"><label for="c-channel">Canal</label><select id="c-channel" name="channel">${Object.entries(CHANNEL).map(([k, l]) => `<option value="${k}"${k === 'candidature' ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
                             <div class="field"><label for="c-sent">Envoyée le</label><input id="c-sent" name="sent_at" type="date" value="${iso(new Date())}"></div></div>
                         <div class="field"><label for="c-code">Code (facultatif)</label><input id="c-code" name="code" maxlength="16" pattern="[a-z0-9]{2,16}" placeholder="4 caractères tirés au hasard">
@@ -608,28 +684,40 @@
                     { h: 'Retours', r: 1, v: (c) => (+c.returns ? `<b>${n(c.returns)}</b>${+c.back ? `<br><span class="muted mono">${n(c.back)} sans le lien</span>` : ''}` : '0') },
                     { h: 'Temps total', r: 1, v: (c) => dur(+c.total_ms) },
                     { h: 'Projets vus', r: 1, v: (c) => n(c.projects) },
-                    { h: 'Message', v: (c) => (+c.converted ? '<span class="chip chip--ok">reçu</span>' : +c.form_started ? '<span class="chip chip--warn">commencé</span>' : '') },
+                    { h: 'Réseaux', v: (c) => (c.orgs ? c.orgs.split(' · ').map((o) => netChip(o, 'org')).join(' ') : '') },
+                    { h: 'Message', v: (c) => (+c.converted ? `<span class="chip chip--ok">${ic('send')} a écrit</span>${c.wrote_at ? `<br><span class="muted mono">${dt(c.wrote_at)}</span>` : ''}` : +c.form_started ? '<span class="chip chip--warn">commencé</span>' : '') },
                 ], rows, { empty: 'Aucun lien pour l\'instant.', rowAttr: (c) => `class="click" data-camp="${c.id}"`, sort: true })}
             </section>`);
         $('#show-arch').addEventListener('change', (e) => { sessionStorage.setItem('stats-archived', e.target.checked ? '1' : '0'); vCampaigns(); });
+        if (S.created) {
+            // Lien tout juste créé : lien, phrases prêtes à coller, QR code
+            const c = S.created, url = `${S.host}/${c.code}`;
+            S.created = null;
+            const lines = [
+                ['Lettre ou e-mail', `Mon portfolio, avec mes projets en détail : ${url}`],
+                ['En anglais', `My portfolio, with my projects in detail: ${url}`],
+                ['Signature', `Portfolio : ${url}`],
+            ];
+            $('#camp-new').innerHTML = `<br><div class="link-box"><code>${esc(url)}</code><button class="btn btn--sm btn--blue" data-copy="https://${esc(url)}">Copier le lien</button></div>
+                <br><p class="mono muted">Phrases prêtes à coller</p>
+                <ul class="phrases">${lines.map(([l, t]) => `<li><span class="muted mono">${esc(l)}</span><span>${esc(t)}</span><button class="btn btn--sm btn--line" data-copy="${esc(t)}">${ic('copy')} Copier</button></li>`).join('')}</ul>
+                <br>${qrBlock(c)}<br><a class="mono" href="#/candidatures/${c.id}">Voir la candidature ${ic('arrow-right')}</a>`;
+            $$('[data-copy]', $('#camp-new')).forEach((b) => b.addEventListener('click', () => copy(b.dataset.copy)));
+            bindQr(c);
+        }
         $$('[data-copy]', view()).forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); copy(b.dataset.copy); }));
         $$('[data-camp]', view()).forEach((tr) => tr.addEventListener('click', () => { location.hash = '#/candidatures/' + tr.dataset.camp; }));
         $('#camp-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const body = Object.fromEntries(new FormData(e.target));
             try {
+                if (!body.label && !body.company) { $('#camp-err').textContent = 'Indique au moins l\'entreprise.'; return; }
                 const r = await api('campaign_save', { body });
-                const c = { id: r.id, code: r.code };
-                $('#camp-new').innerHTML = `<br><div class="link-box"><code>${esc(S.host)}/${esc(r.code)}</code><button class="btn btn--sm btn--blue" data-copy="https://${esc(S.host)}/${esc(r.code)}">Copier</button></div><br>${qrBlock(c)}`;
-                $$('[data-copy]', $('#camp-new')).forEach((b) => b.addEventListener('click', () => copy(b.dataset.copy)));
-                bindQr(c);
-                e.target.reset();
-                $('#camp-err').textContent = '';
-                const list = await api('campaigns', { params: '' });
-                S.campaigns = list.campaigns;
+                S.created = { id: r.id, code: r.code };
+                await vCampaigns();   // la liste montre aussitôt le nouveau lien
                 toast('Lien créé : /' + r.code);
             } catch (err) {
-                $('#camp-err').textContent = { code_taken: 'Ce code est déjà pris.', code_format: 'Code : 2 à 16 lettres minuscules ou chiffres, hors mots réservés.', label: 'Le libellé est obligatoire.' }[err.message] || 'Erreur : ' + err.message;
+                $('#camp-err').textContent = { code_taken: 'Ce code est déjà pris.', code_format: 'Code : 2 à 16 lettres minuscules ou chiffres, hors mots réservés.', label: 'Indique l\'entreprise ou un libellé (80 caractères au plus).' }[err.message] || 'Erreur : ' + err.message;
             }
         });
     }
@@ -660,6 +748,7 @@
             <div class="grid g2">
                 <section class="card"><header><h2>${esc(c.label)}</h2>${status({ ...c, visits: visits.length, last_visit: last && last.started_at })}</header>
                     <p class="muted">${esc([c.company, c.position, CHANNEL[c.channel]].filter(Boolean).join(' · '))}${c.sent_at ? ` · envoyée le ${new Date(c.sent_at + 'T12:00').toLocaleDateString('fr-FR')}` : ''} · créée ${ago(c.created_at)}</p>
+                    ${c.wrote_at ? `<p><span class="chip chip--ok">${ic('send')} t'a écrit le ${dt(c.wrote_at)}</span> <span class="muted">Le message reçu par e-mail indique ce lien.</span></p>` : ''}
                     ${c.notes ? `<p class="note">${esc(c.notes)}</p>` : ''}<br>
                     <div class="link-box"><code>${esc(linkOf(c))}</code><button class="btn btn--sm btn--blue" data-copy="https://${esc(linkOf(c))}">Copier le lien</button></div>
                     <p class="mono muted">À coller dans ta candidature : « Portfolio : ${esc(linkOf(c))} »</p><br>
@@ -687,11 +776,11 @@
             <section class="card">${d.visits.map((v) => {
                 const tl = d.timeline[v.id] || [];
                 return `<details class="visit"${v === d.visits[0] ? ' open' : ''}><summary><b>${dt(v.started_at)}</b><span class="muted">${ago(v.started_at)}</span>
-                    <span>${flag(v.country)} ${devIc(v.device)} · ${esc(v.browser || '')}</span><span>${dur(+v.duration_ms)}</span><span>${v.max_scroll} % de la page</span>
+                    <span>${flag(v.country)} ${devIc(v.device)} · ${esc(v.browser || '')}</span>${netChip(v.net_org, v.net_kind)}<span>${dur(+v.duration_ms)}</span><span>${v.max_scroll} % de la page</span>${humanChip(v)}
                     ${+v.visit_n > 1 && !+v.same_session ? `<span class="chip chip--blue">${ic('repeat')} ${nth(+v.visit_n)}${v.days_since != null ? `, ${+v.days_since} j après` : ''}</span>` : ''}
                     ${+v.camp_return ? `<span class="chip chip--o">${ic('undo-2')} revenue sans le lien</span>` : ''}
                     ${+v.converted ? '<span class="chip chip--ok">message envoyé</span>' : +v.form_started ? '<span class="chip chip--warn">formulaire commencé</span>' : ''}
-                    ${+v.is_bot ? '<span class="chip">robot</span>' : ''}<button class="btn btn--sm btn--line" data-visit="${v.id}">Tout le détail</button></summary>
+                    ${+v.is_bot ? `<span class="chip" title="${esc(botLabel(v.bot_reason))}">${ic('bot')} robot</span>` : ''}<button class="btn btn--sm btn--line" data-visit="${v.id}">Tout le détail</button></summary>
                     <ol class="timeline"><li><span class="t">0:00</span>arrivée</li>${tl.map((e) => `<li><span class="t">${clock(e.t_ms)}</span>${describe(e)}</li>`).join('')}</ol></details>`;
             }).join('') || '<p class="empty">Aucune visite avec JavaScript pour ce lien.</p>'}</section>
             <h2 class="section-title">Passages par le lien</h2>
@@ -699,6 +788,7 @@
                 { h: 'Quand', v: (h) => `${dt(h.at)} <span class="muted">${ago(h.at)}</span>` },
                 { h: 'Via', v: (h) => (+h.is_bot ? `<span class="chip">aperçu ${esc(h.browser)}</span>` : +h.via_qr ? `${ic('qr-code')} QR code` : 'lien') },
                 { h: 'Pays', v: (h) => `${flag(h.country)} ${esc(regionName(h.country))}` },
+                { h: 'Réseau', v: (h) => netChip(h.net_org, h.net_kind) },
                 { h: 'Appareil', v: (h) => `${devIc(h.device)}${+h.is_bot ? '' : ' · ' + esc(h.browser || '')}` },
             ], d.hits, { empty: 'Le lien n\'a pas encore été ouvert.' })}</section>`);
         $$('[data-copy]', view()).forEach((b) => b.addEventListener('click', () => copy(b.dataset.copy)));
@@ -1126,16 +1216,39 @@
             </div>
             <div class="grid g2">
                 <section class="card"><h2>Envois refusés par raison</h2>${hbars(Object.values(d.rejects.reduce((a, r) => { a[r.reason] = a[r.reason] || { k: r.reason, n: 0 }; a[r.reason].n += +r.n; return a; }, {})), { label: (r) => esc(REASONS[r.k] || r.k), orange: true, empty: `${ic('circle-check')} Aucun envoi refusé.` })}</section>
-                <section class="card"><h2>Robots reconnus</h2>${hbars(d.bots, { label: (r) => esc(r.reason), empty: 'Aucun robot.' })}</section>
+                <section class="card"><h2>Robots reconnus</h2>${hbars(d.bots, { label: (r) => esc(botLabel(r.reason)), empty: 'Aucun robot.' })}
+                    <h2 class="section-title">Visites comptées (30 j)</h2>
+                    <p>Avec une action humaine : <b>${n(d.humans && d.humans.yes || 0)}</b><br>Sans aucune action (gardées, mais signalées) : <b>${n(d.humans && d.humans.no || 0)}</b><br>
+                    <span class="muted">Non mesuré (avant le 14/12/2026) : ${n(d.humans && d.humans.unknown || 0)}</span></p></section>
+                <section class="card span-all"><h2>Comment un robot est reconnu</h2>
+                    <ol class="timeline">
+                        <li><b>Il se déclare</b> : son agent contient bot, crawler, Headless, python, curl… (liste dans Ua.php). Les aperçus de LinkedIn, Facebook, Slack, WhatsApp en font partie.</li>
+                        <li><b>Il est piloté</b> : le navigateur annonce navigator.webdriver (Selenium, Puppeteer, Playwright par défaut).</li>
+                        <li><b>Son écran est impossible</b> : 800 × 600 (Chrome sans écran) ou fenêtre plus large que l'écran.</li>
+                        <li><b>Il vient d'un hébergeur</b> (AWS, Google Cloud, Azure, OVH, Hetzner…) et ne touche ni souris, ni clavier, ni écran. S'il le fait (VPN), la visite redevient humaine.</li>
+                        <li><b>Il se comporte en programme</b>, une fois la visite terminée (30 min sans nouvelles) et sans aucune action humaine :
+                            page coupée net après l'envoi de la 2<sup>e</sup> seconde, défilement jusqu'en bas sans molette ni toucher, ou page préchargée jamais affichée.</li>
+                    </ol>
+                    <p class="note">Les robots qui n'exécutent pas JavaScript (la grande majorité : scanners de failles, moteurs) n'envoient rien et ne sont jamais comptés. Une erreur de classement se corrige dans le détail de la visite.</p></section>
+                <section class="card span-all"><h2>Derniers robots écartés (30 j)</h2>${table([
+                    { h: 'Quand', v: (r) => `${dt(r.started_at)}<br><span class="muted">${ago(r.started_at)}</span>` },
+                    { h: 'Raison', v: (r) => esc(botLabel(r.bot_reason)) },
+                    { h: 'Navigateur', v: (r) => `${flag(r.country)} ${devIc(r.device)} · ${esc([r.browser, r.browser_v, r.os].filter(Boolean).join(' '))}` },
+                    { h: 'Réseau', v: (r) => netChip(r.net_org, r.net_kind) },
+                    { h: 'Durée', r: 1, v: (r) => dur(+r.duration_ms) },
+                    { h: 'Page', r: 1, v: (r) => `${r.max_scroll} %` },
+                ], d.bot_list || [], { empty: 'Aucun robot sur 30 jours.', rowAttr: (r) => `class="click" data-visit="${r.id}"` })}</section>
                 <section class="card"><h2>Tables</h2>${table([{ h: 'Table', v: (r) => `<span class="sel">${esc(r.t)}</span>` }, { h: 'Lignes', r: 1, v: (r) => n(r.n) }, { h: 'Mo', r: 1, v: (r) => esc(r.mb) }], d.tables)}</section>
                 <section class="card"><h2>Fonctionnement</h2>
                     <p>Dernière tâche de nuit : <b>${d.nightly && d.nightly.at ? dt(d.nightly.at) : 'jamais'}</b><br><span class="muted">${esc(d.nightly && d.nightly.detail || '')}</span></p><br>
-                    <p>Table des pays : <b>${n(d.geo_rows)}</b> plages d'adresses · visites sans pays (30 j) : <b>${n(d.unknown_country)}</b></p><br>
+                    <p>Table des pays : <b>${n(d.geo_rows)}</b> plages d'adresses · visites sans pays (30 j) : <b>${n(d.unknown_country)}</b></p>
+                    <p>Table des réseaux : <b>${n(d.asn_rows)}</b> plages, <b>${n(d.asn_names)}</b> réseaux (DB-IP, mise à jour le 3 de chaque mois)</p><br>
                     <p class="muted mono">PHP ${esc(d.php)} · ${esc(d.db)}</p><br>
                     <div class="row"><a class="btn btn--sm btn--line" href="/stats/api/export?what=visits&${qs()}">Exporter les visites (CSV)</a>
                         <a class="btn btn--sm btn--line" href="/stats/api/export?what=events&${qs()}">Exporter les événements (CSV)</a></div>
                     <p class="muted mono">Export selon les filtres des autres pages (période, appareil, candidature).</p></section>
             </div>`);
+        bindVisitRows();
     }
 
     /* ------------------------------------------------------------ Réglages */
@@ -1249,12 +1362,18 @@
         contact: vContact, clics: vClicks, frictions: vFrictions, vitesse: vPerf, secrets: vEggs, historique: vHistory, sante: vHealth, reglages: vSettings };
     async function route() {
         if (!S.me) return;
-        const [, name = 'apercu', arg] = (location.hash.match(/^#\/([\w-]+)(?:\/(\d+))?/) || []);
+        const [, name = 'apercu', arg] = (location.hash.match(/^#\/([\w-]+)(?:\/([a-z0-9]+))?/) || []);
+        // #/lien/k7f2 (lien donné dans les messages du formulaire) → la candidature correspondante
+        if (name === 'lien' && arg) {
+            const c = (S.campaigns || []).find((x) => x.code === arg);
+            location.replace(c ? '#/candidatures/' + c.id : '#/candidatures');
+            return;
+        }
         $$('.side__nav a').forEach((a) => a.classList.toggle('is-on', a.dataset.r === name));
         const side = $('#side');
         if (side) side.classList.remove('is-open');
         try {
-            if (name === 'candidatures' && arg) await vCampaign(arg);
+            if (name === 'candidatures' && /^\d+$/.test(arg || '')) await vCampaign(arg);
             else await (VIEWS[name] || vOverview)();
         } catch (e) {
             if (e.message !== 'auth') setView(`<p class="note note--warn">Erreur de chargement : ${esc(e.message)}${e.data && e.data.detail ? '<br>' + esc(e.data.detail) : ''}</p>`);
