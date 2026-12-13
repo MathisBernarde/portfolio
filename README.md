@@ -1,7 +1,7 @@
 # Portfolio — Mathis Bernardé
 
-Portfolio de développeur full-stack, écrit à la main en HTML, CSS et JavaScript, **sans framework, sans template et sans dépendance JavaScript**.
-*Full-stack developer portfolio, hand-written, no framework, no template. Available in French and English.*
+Portfolio de développeur full-stack en HTML, CSS et JavaScript, **sans framework, sans template et sans dépendance JavaScript**.
+*Full-stack developer portfolio, no framework, no template. Available in French and English.*
 
 ## Ce qu'il montre
 
@@ -22,8 +22,9 @@ projects.js         Données des projets (français) + matrice des compétences
 projects.en.js      Traduction anglaise des projets
 i18n.js             Textes de l'interface en anglais, textes générés, frise Parcours
 tsunami.js          Animation de changement de langue (WebGL, avec repli 2D)
-gravity.js          Easter egg du code Konami : moteur physique écrit à la main
+gravity.js          Easter egg du code Konami : moteur physique sur mesure
 assets/img/         Photo, favicons
+assets/fonts/       Polices hébergées (Archivo, Geist, Geist Mono : SIL OFL 1.1)
 assets/videos/      Vidéos de présentation des projets
 docs/VIDEOS.md      Guide : quoi filmer, comment, et comment brancher une vidéo
 docs/TRACKING.md    Audit de la mesure d'audience (sans bandeau de cookies)
@@ -71,7 +72,7 @@ Voir [docs/VIDEOS.md](docs/VIDEOS.md). En bref : déposer `assets/videos/<id>.mp
 
 - Navigation au clavier, fiches dans un élément `<dialog>` natif, page figée pendant la lecture d'une fiche.
 - Préférence « réduire les animations » respectée partout, y compris pour la vague (simple fondu).
-- Aucune librairie JavaScript ; seules les polices viennent de Google Fonts.
+- Aucune librairie JavaScript ; les polices (Archivo, Geist, Geist Mono, licence SIL OFL 1.1) sont hébergées dans `assets/fonts/`.
 
 ## Crédits
 

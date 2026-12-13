@@ -3,7 +3,7 @@
    Clavier seulement : sur téléphone, le geste équivalent était trop pénible
    (les glissements font défiler la page) et n'apportait rien.
    --------------------------------------------------------------------------
-   Chaque bloc visible se détache et tombe. Moteur physique écrit à la main,
+   Chaque bloc visible se détache et tombe. Moteur physique sur mesure,
    sans dépendance : boîtes orientées, collisions par axes séparateurs (SAT)
    avec découpage de face (2 points de contact), impulsions séquentielles avec
    frottement, sous-pas, mise en sommeil des blocs immobiles. On peut attraper

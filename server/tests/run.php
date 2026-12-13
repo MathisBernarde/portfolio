@@ -44,6 +44,10 @@ $ua = [
     ['Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36', 'Chrome', 'Windows', 'desktop', 'headless'],
     ['curl/8.5.0', null, null, 'desktop', 'curl'],
     ['Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)', null, null, 'desktop', 'bot/'],
+    // Navigateurs intégrés : avant, Instagram n'avait pas de nom (« ? » dans Provenance)
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 Instagram 357.0.0.25.101 (iPhone15,3; iOS 18_1; fr_FR; fr; scale=3.00; 1290x2796; 653412843)', 'Instagram', 'iOS', 'mobile', null],
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 [FBAN/FBIOS;FBAV/489.0.0.55.106;FBBV/663911212;FBDV/iPhone15,3;FBMD/iPhone;FBSN/iOS;FBSV/18.1;FBSS/3;FBID/phone;FBLC/fr_FR;FBOP/5]', 'Facebook', 'iOS', 'mobile', null],
+    ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 [LinkedInApp]/9.30.1734', 'LinkedIn', 'iOS', 'mobile', null],
 ];
 foreach ($ua as [$s, $b, $os, $dev, $bot]) {
     $r = Ua::parse($s);

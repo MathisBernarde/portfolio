@@ -47,8 +47,9 @@ final class Api
 
         $map = [
             'GET' => ['me', 'overview', 'live', 'sources', 'campaigns', 'campaign', 'reading', 'projects', 'contact', 'clicks',
-                'heatmap', 'frictions', 'perf', 'eggs', 'history', 'health', 'visit', 'export', 'log'],
-            'POST' => ['login', 'login2', 'logout', 'campaign_save', 'campaign_archive', 'campaign_delete', 'password', 'totp_start', 'totp_enable', 'totp_disable', 'purge'],
+                'heatmap', 'frictions', 'perf', 'returns', 'eggs', 'history', 'health', 'visit', 'export', 'log', 'devices'],
+            'POST' => ['login', 'login2', 'logout', 'campaign_save', 'campaign_archive', 'campaign_delete', 'password', 'totp_start', 'totp_enable', 'totp_disable', 'purge',
+                'device_rename', 'device_revoke', 'device_forget', 'device_ack'],
         ];
         if (!in_array($name, $map[$method] ?? [], true)) json_out(['error' => 'not_found'], 404);
         $fn = 'api_' . $name;
@@ -98,8 +99,15 @@ final class Api
         $prev = $_SESSION['prev_login'] ?? null;
         $new = $prev ? $this->all('SELECT c.label, COUNT(*) n, MAX(v.started_at) last FROM visits v JOIN campaigns c ON c.id = v.campaign_id
                 WHERE v.started_at > ? AND v.is_bot = 0 GROUP BY c.id ORDER BY last DESC', [$prev]) : [];
+        $dev = (int)($_SESSION['device'] ?? 0);
         return [
             'auth' => true, 'login' => $u['login'], 'totp' => (bool)$u['totp_enabled'], 'csrf' => Auth::csrf(),
+            'device' => $this->row('SELECT id, name, device, browser, browser_v, os FROM admin_devices WHERE id = ?', [$dev]),
+            // Appareils apparus depuis la connexion précédente (hors celui-ci) : alerte sur la vue d'ensemble
+            // (l'alerte reste affichée sur cet appareil tant qu'elle n'a pas été marquée comme vue)
+            'new_devices' => $this->all('SELECT d.id, d.name, d.device, d.browser, d.browser_v, d.os, d.country, d.first_at FROM admin_devices d
+                JOIN admin_devices me ON me.id = ? WHERE d.admin_id = ? AND d.id <> me.id AND d.first_at > COALESCE(me.ack_at, me.first_at)
+                ORDER BY d.first_at DESC', [$dev, $u['id']]),
             'prev_login' => $prev,
             'new_visits' => $prev ? (int)$this->one('SELECT COUNT(*) FROM visits WHERE started_at > ? AND is_bot = 0', [$prev]) : null,
             'new_campaigns' => $new,
@@ -126,7 +134,9 @@ final class Api
                 SUM(v.active_ms >= 30000 OR v.form_started = 1 OR EXISTS (SELECT 1 FROM events e WHERE e.visit_id = v.id AND e.type = 'sheet_open')) engaged,
                 SUM(EXISTS (SELECT 1 FROM events e WHERE e.visit_id = v.id AND e.type = 'sheet_open')) with_sheet,
                 SUM(v.campaign_id IS NOT NULL) from_campaign,
-                AVG(v.max_scroll) avg_scroll
+                AVG(v.max_scroll) avg_scroll,
+                SUM(v.visit_n >= 2 AND v.same_session = 0) `returning`, SUM(v.visit_n IS NOT NULL AND v.same_session = 0) counted,
+                SUM(v.camp_return) camp_return
             FROM visits v WHERE $w", $p);
         $durations = array_map('intval', array_column($this->all("SELECT v.duration_ms FROM visits v WHERE $w", $p), 'duration_ms'));
         $n = max(1, (int)$r['visits']);
@@ -138,6 +148,9 @@ final class Api
             'form_started' => (int)$r['form_started'], 'converted' => (int)$r['converted'],
             'conversion' => round($r['converted'] / $n * 100, 2), 'from_campaign' => (int)$r['from_campaign'],
             'avg_scroll' => round((float)$r['avg_scroll'], 1),
+            // Retours : sur les visites où le compteur existe (depuis le 13/12/2026, hors rechargements)
+            'returning' => (int)$r['returning'], 'return_rate' => (int)$r['counted'] ? round($r['returning'] / $r['counted'] * 100, 1) : null,
+            'camp_return' => (int)$r['camp_return'],
         ];
     }
 
@@ -168,7 +181,7 @@ final class Api
     {
         $since = date('Y-m-d H:i:s', time() - 300);
         $visits = $this->all("SELECT v.id, v.started_at, v.last_at, v.duration_ms, v.device, v.browser, v.os, v.country, v.referrer, v.ref_kind,
-                v.max_scroll, v.site_lang, v.converted, c.label campaign, c.company,
+                v.max_scroll, v.site_lang, v.converted, c.label campaign, c.company, v.visit_n, v.days_since, v.camp_return,
                 (SELECT e.section FROM events e WHERE e.visit_id = v.id AND e.section IS NOT NULL ORDER BY e.id DESC LIMIT 1) section,
                 (SELECT GROUP_CONCAT(DISTINCT e.target ORDER BY e.id) FROM events e WHERE e.visit_id = v.id AND e.type = 'sheet_open') sheets
             FROM visits v LEFT JOIN campaigns c ON c.id = v.campaign_id WHERE v.last_at > ? AND v.is_bot = 0 ORDER BY v.last_at DESC LIMIT 50", [$since]);
@@ -212,6 +225,7 @@ final class Api
                 (SELECT COUNT(*) FROM campaign_hits h WHERE h.campaign_id = c.id AND h.is_bot = 0 AND h.via_qr = 1) qr_hits,
                 COUNT(v.id) visits, COUNT(DISTINCT v.day, v.visitor) visitors, COALESCE(SUM(v.duration_ms), 0) total_ms, MAX(v.started_at) last_visit,
                 COALESCE(MAX(v.max_scroll), 0) max_scroll, COALESCE(SUM(v.converted), 0) converted, COALESCE(SUM(v.form_started), 0) form_started,
+                COALESCE(SUM(v.visit_n >= 2 AND v.same_session = 0), 0) returns, COALESCE(SUM(v.camp_return), 0) back,
                 (SELECT COUNT(DISTINCT e.target) FROM events e JOIN visits v2 ON v2.id = e.visit_id WHERE v2.campaign_id = c.id AND v2.is_bot = 0 AND e.type = 'sheet_open') projects
             FROM campaigns c LEFT JOIN visits v ON v.campaign_id = c.id AND v.is_bot = 0
             GROUP BY c.id ORDER BY c.archived, COALESCE(MAX(v.started_at), c.created_at) DESC");
@@ -225,7 +239,7 @@ final class Api
         if (!$c) json_out(['error' => 'not_found'], 404);
         $hits = $this->all('SELECT at, country, device, browser, via_qr, is_bot FROM campaign_hits WHERE campaign_id = ? ORDER BY at DESC LIMIT 200', [$id]);
         $visits = $this->all("SELECT v.id, v.started_at, v.duration_ms, v.active_ms, v.device, v.browser, v.os, v.country, v.site_lang, v.max_scroll,
-                v.sections_mask, v.converted, v.form_started, v.eggs_mask, v.is_bot
+                v.sections_mask, v.converted, v.form_started, v.eggs_mask, v.is_bot, v.visit_n, v.days_since, v.same_session, v.camp_return
             FROM visits v WHERE v.campaign_id = ? ORDER BY v.started_at DESC LIMIT 100", [$id]);
         $ids = array_column($visits, 'id');
         $timeline = [];
@@ -449,7 +463,7 @@ final class Api
         $errors = $this->all("SELECT e.meta message, e.target file, e.value line, COUNT(*) n, COUNT(DISTINCT e.visit_id) visits, MAX(e.at) last,
                 GROUP_CONCAT(DISTINCT CONCAT(v.browser, ' ', v.browser_v) SEPARATOR ', ') browsers
             FROM events e JOIN visits v ON v.id = e.visit_id WHERE $w AND e.type = 'err' GROUP BY message, file, line ORDER BY n DESC LIMIT 30", $p);
-        $slow = (int)$this->one("SELECT COUNT(*) FROM visits v WHERE $w AND v.lcp_ms > 4000", $p);
+        $slow = (int)$this->one("SELECT COUNT(*) FROM visits v WHERE $w AND v.lcp_ms > 4000 AND v.load_state = 'visible'", $p);
         $video = $this->all("SELECT e.target id, COUNT(*) n, COUNT(DISTINCT e.visit_id) visits FROM events e JOIN visits v ON v.id = e.visit_id
             WHERE $w AND e.type = 'video' AND e.meta = 'placeholder' GROUP BY e.target ORDER BY n DESC", $p);
         return ['dead' => $dead, 'rage' => $rage, 'errors' => $errors, 'slow' => $slow, 'video_wanted' => $video,
@@ -460,29 +474,112 @@ final class Api
     private function api_perf(): array
     {
         [$w, $p] = $this->vw();
-        $rows = $this->all("SELECT v.device, v.browser, v.lcp_ms lcp, v.inp_ms inp, v.cls_x1000 cls, v.fcp_ms fcp, v.ttfb_ms ttfb, v.day FROM visits v WHERE $w", $p);
+        // Mesures d'avant le 13/12/2026 : l'état au chargement n'était pas relevé (page ouverte en arrière-plan ?).
+        // Écartées des temps de chargement par défaut, comptées à part.
+        $legacy = ($_GET['legacy'] ?? '') === '1';
+        $rows = $this->all("SELECT v.id, v.day, v.started_at, v.device, v.browser, v.browser_v, v.os, v.country, v.referrer, v.connection, v.load_state, v.build,
+                v.lcp_ms lcp, v.inp_ms inp, v.cls_x1000 cls, v.fcp_ms fcp, v.ttfb_ms ttfb, v.lcp_el, v.inp_el, v.inp_ev, v.inp_wait, v.inp_code, v.inp_paint
+            FROM visits v WHERE $w", $p);
+        $loadOk = fn($r) => $r['load_state'] === 'visible' || ($legacy && $r['load_state'] === null);
+        foreach ($rows as &$r) {
+            if (!$loadOk($r)) $r['lcp'] = $r['fcp'] = $r['ttfb'] = null;
+        }
+        unset($r);
+        $stats = function (array $sub, string $m): array {
+            [$good, $poor] = self::VITALS[$m];
+            $vals = array_map('intval', array_values(array_filter(array_column($sub, $m), fn($x) => $x !== null)));
+            $n = count($vals);
+            return [
+                'n' => $n, 'p50' => self::pct($vals, .5), 'p75' => self::pct($vals, .75), 'p95' => self::pct($vals, .95), 'max' => $n ? max($vals) : null,
+                'good' => $n ? round(count(array_filter($vals, fn($x) => $x <= $good)) / $n * 100, 1) : null,
+                'poor' => $n ? round(count(array_filter($vals, fn($x) => $x > $poor)) / $n * 100, 1) : null,
+            ];
+        };
         $out = [];
         foreach (['all', 'desktop', 'mobile', 'tablet'] as $dev) {
-            $sub = $dev === 'all' ? $rows : array_filter($rows, fn($r) => $r['device'] === $dev);
+            $sub = $dev === 'all' ? $rows : array_values(array_filter($rows, fn($r) => $r['device'] === $dev));
             if (!$sub) continue;
-            foreach (self::VITALS as $m => [$good, $poor]) {
-                $vals = array_map('intval', array_filter(array_column($sub, $m), fn($x) => $x !== null));
-                $n = count($vals);
-                $out[$dev][$m] = [
-                    'n' => $n, 'p50' => self::pct($vals, .5), 'p75' => self::pct($vals, .75), 'p95' => self::pct($vals, .95),
-                    'good' => $n ? round(count(array_filter($vals, fn($x) => $x <= $good)) / $n * 100, 1) : null,
-                    'poor' => $n ? round(count(array_filter($vals, fn($x) => $x > $poor)) / $n * 100, 1) : null,
-                ];
-            }
+            foreach (array_keys(self::VITALS) as $m) $out[$dev][$m] = $stats($sub, $m);
         }
+        $p75 = fn(array $v) => self::pct(array_map('intval', array_values(array_filter($v, fn($x) => $x !== null))), .75);
+        $group = function (string $key, ?callable $keep = null) use ($rows, $p75): array {
+            $g = [];
+            foreach ($rows as $r) {
+                if ($keep && !$keep($r)) continue;
+                $g[$r[$key] ?? '?'][] = $r;
+            }
+            $res = [];
+            foreach ($g as $k => $list) $res[] = ['k' => $k, 'n' => count($list), 'lcp' => $p75(array_column($list, 'lcp')), 'inp' => $p75(array_column($list, 'inp')),
+                'cls' => $p75(array_column($list, 'cls')), 'ttfb' => $p75(array_column($list, 'ttfb')),
+                'first' => min(array_column($list, 'started_at')), 'last' => max(array_column($list, 'started_at'))];
+            usort($res, fn($a, $b) => $b['n'] <=> $a['n']);
+            return $res;
+        };
+        // Par jour : 75e centile du LCP et de l'INP
         $trend = [];
-        foreach ($rows as $r) if ($r['lcp'] !== null) $trend[$r['day']][] = (int)$r['lcp'];
+        foreach ($rows as $r) { $trend[$r['day']]['lcp'][] = $r['lcp']; $trend[$r['day']]['inp'][] = $r['inp']; }
         ksort($trend);
-        $trend = array_map(fn($d, $v) => ['day' => $d, 'p75' => self::pct($v, .75), 'n' => count($v)], array_keys($trend), $trend);
-        $browsers = [];
-        foreach ($rows as $r) if ($r['lcp'] !== null) $browsers[$r['browser'] ?? '?'][] = (int)$r['lcp'];
-        $browsers = array_map(fn($b, $v) => ['browser' => $b, 'p75' => self::pct($v, .75), 'n' => count($v)], array_keys($browsers), $browsers);
-        return ['devices' => $out, 'trend' => $trend, 'browsers' => $browsers, 'thresholds' => self::VITALS];
+        $trend = array_map(fn($d, $v) => ['day' => $d, 'lcp' => $p75($v['lcp']), 'inp' => $p75($v['inp']),
+            'n' => count(array_filter($v['lcp'], fn($x) => $x !== null))], array_keys($trend), $trend);
+        // Interactions lentes, par élément : quoi corriger en premier
+        $inp = [];
+        foreach ($rows as $r) {
+            if ($r['inp'] === null || $r['inp_el'] === null) continue;
+            $k = $r['inp_el'];
+            $inp[$k] ??= ['el' => $k, 'ev' => [], 'v' => [], 'wait' => [], 'code' => [], 'paint' => [], 'mobile' => 0];
+            $inp[$k]['v'][] = (int)$r['inp'];
+            foreach (['wait', 'code', 'paint'] as $ph) if ($r['inp_' . $ph] !== null) $inp[$k][$ph][] = (int)$r['inp_' . $ph];
+            if ($r['inp_ev']) $inp[$k]['ev'][$r['inp_ev']] = true;
+            if ($r['device'] === 'mobile') $inp[$k]['mobile']++;
+        }
+        $inp = array_map(fn($x) => ['el' => $x['el'], 'ev' => implode(', ', array_keys($x['ev'])), 'n' => count($x['v']), 'p75' => self::pct($x['v'], .75),
+            'max' => max($x['v']), 'wait' => self::median($x['wait']), 'code' => self::median($x['code']), 'paint' => self::median($x['paint']), 'mobile' => $x['mobile']], array_values($inp));
+        usort($inp, fn($a, $b) => $b['p75'] <=> $a['p75']);
+        $lcpEl = [];
+        foreach ($rows as $r) if ($r['lcp'] !== null) $lcpEl[$r['lcp_el'] ?? '?'][] = (int)$r['lcp'];
+        $lcpEl = array_map(fn($k, $v) => ['el' => $k, 'n' => count($v), 'p75' => self::pct($v, .75)], array_keys($lcpEl), $lcpEl);
+        usort($lcpEl, fn($a, $b) => $b['n'] <=> $a['n']);
+        // Les mesures les plus lentes, avec leur contexte (navigateur, provenance) : pour expliquer un 75e centile
+        $worst = array_values(array_filter($rows, fn($r) => $r['lcp'] !== null || $r['inp'] !== null || $r['cls'] !== null));
+        usort($worst, fn($a, $b) => max((int)$b['lcp'] / 2500, (int)$b['inp'] / 200, (int)$b['cls'] / 100) <=> max((int)$a['lcp'] / 2500, (int)$a['inp'] / 200, (int)$a['cls'] / 100));
+        $states = [];
+        foreach ($this->all("SELECT COALESCE(v.load_state, 'legacy') k, COUNT(*) n FROM visits v WHERE $w GROUP BY k", $p) as $x) $states[$x['k']] = (int)$x['n'];
+        return [
+            'devices' => $out, 'trend' => $trend, 'thresholds' => self::VITALS, 'legacy' => $legacy, 'states' => $states,
+            'builds' => $group('build'), 'browsers' => $group('browser'), 'connections' => $group('connection'),
+            'inp_elements' => array_slice($inp, 0, 20), 'lcp_elements' => array_slice($lcpEl, 0, 10),
+            'worst' => array_slice(array_map(fn($r) => array_diff_key($r, ['day' => 1]), $worst), 0, 25),
+        ];
+    }
+
+    /* ------------------------------------------------------------ Retours (compteur local sans identifiant, depuis le 13/12/2026) */
+    private function api_returns(): array
+    {
+        [$w, $p] = $this->vw();
+        $base = "FROM visits v WHERE $w AND v.same_session = 0";
+        $tot = $this->row("SELECT COUNT(*) visits, SUM(v.visit_n IS NOT NULL) counted, SUM(v.visit_n = 1) first, SUM(v.visit_n >= 2) `returning`,
+                SUM(v.camp_return) camp_return, SUM(v.visit_n >= 2 AND v.campaign_id IS NOT NULL) camp_returning $base", $p);
+        $reloads = (int)$this->one("SELECT COUNT(*) FROM visits v WHERE $w AND v.same_session = 1", $p);
+        $rank = $this->all("SELECT CASE WHEN v.visit_n = 1 THEN '1re visite' WHEN v.visit_n = 2 THEN '2e visite' WHEN v.visit_n = 3 THEN '3e visite'
+                WHEN v.visit_n <= 5 THEN '4e ou 5e' WHEN v.visit_n <= 10 THEN '6e à 10e' ELSE 'plus de 10' END k, MIN(v.visit_n) o, COUNT(*) n
+            $base AND v.visit_n IS NOT NULL GROUP BY k ORDER BY o", $p);
+        $gap = $this->all("SELECT CASE WHEN v.days_since = 0 THEN 'le même jour' WHEN v.days_since = 1 THEN 'le lendemain' WHEN v.days_since <= 7 THEN '2 à 7 jours'
+                WHEN v.days_since <= 30 THEN '8 à 30 jours' WHEN v.days_since <= 90 THEN '1 à 3 mois' ELSE 'plus de 3 mois' END k, MIN(v.days_since) o, COUNT(*) n
+            $base AND v.visit_n >= 2 AND v.days_since IS NOT NULL GROUP BY k ORDER BY o", $p);
+        $series = $this->all("SELECT v.day, SUM(v.visit_n = 1) first, SUM(v.visit_n >= 2) `returning`, SUM(v.visit_n IS NULL) unknown $base GROUP BY v.day ORDER BY v.day", $p);
+        // Comportement : nouveaux et revenants comparés
+        $cmp = [];
+        foreach (['first' => 'v.visit_n = 1', 'returning' => 'v.visit_n >= 2'] as $k => $cond) {
+            $r = $this->row("SELECT COUNT(*) n, SUM(v.converted) conv, AVG(v.max_scroll) scroll,
+                    SUM(EXISTS (SELECT 1 FROM events e WHERE e.visit_id = v.id AND e.type = 'sheet_open')) sheets $base AND $cond", $p);
+            $d = array_map('intval', array_column($this->all("SELECT v.duration_ms $base AND $cond", $p), 'duration_ms'));
+            $cmp[$k] = ['n' => (int)$r['n'], 'conv' => (int)$r['conv'], 'scroll' => round((float)$r['scroll']), 'sheets' => (int)$r['sheets'], 'median_ms' => self::median($d)];
+        }
+        $kinds = $this->all("SELECT v.ref_kind k, COUNT(*) n, SUM(v.visit_n >= 2) `returning` $base AND v.visit_n IS NOT NULL GROUP BY k ORDER BY n DESC", $p);
+        $camps = $this->all("SELECT c.id, c.label, c.company, COUNT(*) visits, SUM(v.visit_n >= 2) returns, SUM(v.camp_return) back, MAX(v.visit_n) max_n,
+                MAX(CASE WHEN v.visit_n >= 2 THEN v.started_at END) last_return
+            FROM visits v JOIN campaigns c ON c.id = v.campaign_id WHERE $w AND v.same_session = 0 GROUP BY c.id HAVING returns > 0 ORDER BY last_return DESC", $p);
+        return ['total' => $tot, 'reloads' => $reloads, 'rank' => $rank, 'gap' => $gap, 'series' => $series, 'compare' => $cmp, 'kinds' => $kinds, 'campaigns' => $camps];
     }
 
     /* ------------------------------------------------------------ Secrets et petits plaisirs */
@@ -556,7 +653,8 @@ final class Api
             ? "SELECT e.at, e.visit_id, e.t_ms, e.type, e.target, e.section, e.x, e.y, e.value, e.meta, e.device FROM events e JOIN visits v ON v.id = e.visit_id WHERE $w ORDER BY e.id"
             : "SELECT v.id, v.started_at, v.duration_ms, v.active_ms, v.referrer, v.ref_kind, c.label campaign, v.utm_source, v.utm_medium, v.utm_campaign, v.country,
                 v.lang, v.site_lang, v.device, v.browser, v.browser_v, v.os, v.viewport_w, v.max_scroll, v.sections_mask, v.eggs_mask, v.events_n,
-                v.form_started, v.converted, v.lcp_ms, v.inp_ms, v.cls_x1000, v.is_bot FROM visits v LEFT JOIN campaigns c ON c.id = v.campaign_id WHERE $w ORDER BY v.started_at";
+                v.form_started, v.converted, v.lcp_ms, v.inp_ms, v.cls_x1000, v.fcp_ms, v.ttfb_ms, v.lcp_el, v.inp_el, v.load_state, v.build,
+                v.visit_n, v.days_since, v.same_session, v.camp_return, v.is_bot FROM visits v LEFT JOIN campaigns c ON c.id = v.campaign_id WHERE $w ORDER BY v.started_at";
         $q = $this->db->prepare($sql);
         $q->execute($p);
         header('Content-Type: text/csv; charset=utf-8');
@@ -612,6 +710,72 @@ final class Api
         if ($step === null) json_out(['error' => 'code'], 422);
         $this->db->prepare('UPDATE admins SET totp_secret = NULL, totp_enabled = 0, totp_last_step = NULL WHERE id = ?')->execute([$u['id']]);
         Auth::log('totp_off');
+        return ['ok' => true];
+    }
+
+    /* ------------------------------------------------------------ Appareils du tableau de bord */
+    private function api_devices(): array
+    {
+        $u = Auth::user();
+        $cur = (int)($_SESSION['device'] ?? 0);
+        $rows = $this->all('SELECT id, name, device, browser, browser_v, os, country, first_at, last_at, logins, requests, revoked_at
+            FROM admin_devices WHERE admin_id = ? ORDER BY revoked_at IS NOT NULL, last_at DESC', [$u['id']]);
+        foreach ($rows as &$r) $r['current'] = (int)$r['id'] === $cur;
+        unset($r);
+        $fails = $this->all("SELECT at, action, detail FROM admin_log WHERE action IN ('login_fail', 'totp_fail') AND at > ? ORDER BY id DESC LIMIT 20",
+            [date('Y-m-d H:i:s', strtotime('-30 days'))]);
+        return ['devices' => $rows, 'fails' => $fails, 'cookie_days' => Auth::DEVICE_DAYS];
+    }
+    private function ownDevice(array $b): array
+    {
+        $u = Auth::user();
+        $d = $this->row('SELECT * FROM admin_devices WHERE id = ? AND admin_id = ?', [(int)($b['id'] ?? 0), $u['id']]);
+        if (!$d) json_out(['error' => 'not_found'], 404);
+        return $d;
+    }
+    private static function devLabel(array $d): string
+    {
+        return $d['name'] ?: trim(($d['browser'] ?? '?') . ' ' . ($d['browser_v'] ?? '') . ' · ' . ($d['os'] ?? '?'));
+    }
+    private function api_device_rename(array $b): array
+    {
+        $d = $this->ownDevice($b);
+        $name = trim(preg_replace('/[\x00-\x1F\x7F]/u', ' ', (string)($b['name'] ?? '')) ?? '');
+        if (mb_strlen($name) > 40) json_out(['error' => 'long'], 422);
+        $this->db->prepare('UPDATE admin_devices SET name = ? WHERE id = ?')->execute([$name === '' ? null : $name, $d['id']]);
+        Auth::log('device_rename', '#' . $d['id'] . ' ' . ($name === '' ? '(sans nom)' : $name));
+        return ['ok' => true];
+    }
+    /** Déconnecte un appareil (ou tous les autres avec id = "others") : ses sessions sont refusées dès la requête suivante */
+    private function api_device_revoke(array $b): array
+    {
+        $u = Auth::user();
+        $cur = (int)($_SESSION['device'] ?? 0);
+        if (($b['id'] ?? null) === 'others') {
+            $q = $this->db->prepare('UPDATE admin_devices SET revoked_at = ? WHERE admin_id = ? AND id <> ? AND revoked_at IS NULL');
+            $q->execute([now(), $u['id'], $cur]);
+            Auth::log('device_revoke', 'tous les autres : ' . $q->rowCount());
+            return ['revoked' => $q->rowCount(), 'self' => false];
+        }
+        $d = $this->ownDevice($b);
+        $this->db->prepare('UPDATE admin_devices SET revoked_at = COALESCE(revoked_at, ?) WHERE id = ?')->execute([now(), $d['id']]);
+        Auth::log('device_revoke', '#' . $d['id'] . ' ' . self::devLabel($d));
+        if ((int)$d['id'] === $cur) Auth::logout();
+        return ['revoked' => 1, 'self' => (int)$d['id'] === $cur];
+    }
+    /** L'alerte « nouvel appareil » a été vue depuis cet appareil */
+    private function api_device_ack(): array
+    {
+        $this->db->prepare('UPDATE admin_devices SET ack_at = ? WHERE id = ?')->execute([now(), (int)($_SESSION['device'] ?? 0)]);
+        return ['ok' => true];
+    }
+    /** Oublie un appareil déjà déconnecté (il réapparaîtra comme nouveau s'il se reconnecte) */
+    private function api_device_forget(array $b): array
+    {
+        $d = $this->ownDevice($b);
+        if (!$d['revoked_at']) json_out(['error' => 'active'], 409);
+        $this->db->prepare('DELETE FROM admin_devices WHERE id = ?')->execute([$d['id']]);
+        Auth::log('device_forget', '#' . $d['id'] . ' ' . self::devLabel($d));
         return ['ok' => true];
     }
 

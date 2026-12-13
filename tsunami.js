@@ -179,6 +179,25 @@ void main(){
         return c;
     }
 
+    /* Copie d'un conteneur où seuls les enfants visibles sont clonés.
+       Les autres deviennent un bloc vide de même hauteur (écart jusqu'à l'enfant suivant).
+       Si un enfant a une marge verticale (les marges fusionnent), on copie tout : plus lent mais exact. */
+    function copyVisible(container, H) {
+        const kids = Array.from(container.children);
+        const rects = kids.map((k) => k.getBoundingClientRect());
+        const margins = kids.some((k) => { const cs = getComputedStyle(k); return parseFloat(cs.marginTop) || parseFloat(cs.marginBottom) || cs.position === 'absolute' || cs.position === 'fixed'; });
+        if (margins || getComputedStyle(container).display !== 'block') return container.cloneNode(true);
+        const copy = container.cloneNode(false);
+        const end = container.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(container).paddingBottom) || 0);
+        kids.forEach((k, i) => {
+            const r = rects[i];
+            if (r.bottom > -60 && r.top < H + 60) { copy.appendChild(k.cloneNode(true)); return; }
+            const next = i + 1 < kids.length ? rects[i + 1].top : end;
+            copy.appendChild(el('div', 'ts-gap', `display:block;margin:0;padding:0;height:${Math.max(0, next - r.top)}px;`));
+        });
+        return copy;
+    }
+
     /* ---------------------------------------------------------------- Animation */
     async function run(swap, origin) {
         const DUR = DURATION * (window.__TS_SLOW || 1); // __TS_SLOW : ralenti pour les tests
@@ -192,19 +211,26 @@ void main(){
         const root = el('div', 'ts-root', 'position:fixed;inset:0;z-index:2147483000;pointer-events:auto;cursor:progress;');
         document.body.appendChild(root);
 
-        /* 1. Copie figée de la page, dans l'ancienne langue */
+        /* 1. Copie figée de la page, dans l'ancienne langue.
+              Seules les sections visibles sont copiées ; les autres sont remplacées par un vide
+              de même hauteur. Copier toute la page doublait le DOM et la mise en page
+              (~2 000 nœuds de plus, 150 ms sur un téléphone moyen). */
         const old = el('div', 'ts-old', `position:absolute;inset:0;overflow:hidden;background:${getComputedStyle(document.body).backgroundColor};`);
         const page = el('div', 'ts-page', `position:absolute;left:0;top:${-window.scrollY}px;width:${W}px;`);
         const topbar = document.querySelector('.topbar').cloneNode(true);
-        page.append(document.querySelector('main').cloneNode(true), document.querySelector('.footer').cloneNode(true));
+        page.append(copyVisible(document.querySelector('main'), H), copyVisible(document.querySelector('.footer'), H));
         old.append(page, topbar);
         [page, topbar].forEach((n) => n.querySelectorAll('[id],[data-i18n],[data-i18n-attr],[data-split]').forEach((x) => {
             x.removeAttribute('id'); x.removeAttribute('data-i18n'); x.removeAttribute('data-i18n-attr'); x.removeAttribute('data-split');
         }));
         root.appendChild(old);
+        // La copie recouvre l'écran : on laisse le navigateur l'afficher avant la suite,
+        // pour découper le travail en tâches courtes (pas de gel de 200 ms sur mobile).
+        await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
         /* 2. La vraie page change de langue, cachée dessous */
         swap();
+        await new Promise((r) => setTimeout(r, 0));
         const fresh = pickBlocks(document, W, H, 400);
         fresh.forEach(({ n }) => n.classList.add('ts-pending'));
 

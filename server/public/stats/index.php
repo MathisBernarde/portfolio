@@ -11,8 +11,8 @@ require $APP . '/src/Api.php';
 header('X-Robots-Tag: noindex, nofollow');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
-header('X-Frame-Options: DENY');
-header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+// X-Frame-Options vient d'Apache ; frame-ancestors 'none' ci-dessous interdit tout cadre autour du tableau de bord.
+header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/stats', PHP_URL_PATH);
 if (preg_match('~^/stats/api/([a-z0-9_]+)$~', $path, $m)) {
@@ -26,7 +26,7 @@ if (preg_match('~^/stats/api/([a-z0-9_]+)$~', $path, $m)) {
 if ($path !== '/stats' && $path !== '/stats/') { http_response_code(404); exit; }
 
 header('Cache-Control: no-store');
-$v = substr(md5((string)@filemtime(__DIR__ . '/app.js') . @filemtime(__DIR__ . '/app.css')), 0, 8);
+$v = substr(md5((string)@filemtime(__DIR__ . '/app.js') . @filemtime(__DIR__ . '/app.css') . @filemtime(__DIR__ . '/icons.svg') . @filemtime(__DIR__ . '/heatmap.js')), 0, 8);
 ?><!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -35,11 +35,10 @@ $v = substr(md5((string)@filemtime(__DIR__ . '/app.js') . @filemtime(__DIR__ . '
 <meta name="robots" content="noindex, nofollow">
 <title>Statistiques · Portfolio</title>
 <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap">
+<link rel="stylesheet" href="/assets/fonts/fonts.css">
 <link rel="stylesheet" href="/stats/app.css?v=<?= $v ?>">
 </head>
-<body>
+<body data-v="<?= $v ?>">
 <div id="app" class="boot"><p class="mono">Chargement…</p></div>
 <script src="/projects.js?v=<?= $v ?>"></script>
 <script src="/stats/qr.js?v=<?= $v ?>"></script>

@@ -34,11 +34,13 @@ final class Ua
 
         // Navigateur (l'ordre compte : Edge et Opera se déclarent aussi « Chrome »)
         $rules = [
+            // Navigateurs intégrés aux applications (lien ouvert depuis Instagram, Facebook, LinkedIn)
+            'Instagram' => '~Instagram (\d+)~', 'Facebook' => '~FBAV/(\d+)~', 'LinkedIn' => '~LinkedInApp(?:/(\d+))?~',
             'Edge' => '~Edg(?:A|iOS)?/(\d+)~', 'Opera' => '~(?:OPR|Opera)/(\d+)~', 'Samsung' => '~SamsungBrowser/(\d+)~',
             'Firefox' => '~(?:Firefox|FxiOS)/(\d+)~', 'Chrome' => '~(?:Chrome|CriOS)/(\d+)~', 'Safari' => '~Version/(\d+).*Safari~',
         ];
         foreach ($rules as $name => $re) {
-            if (preg_match($re, $ua, $m)) { $out['browser'] = $name; $out['browser_v'] = (int)$m[1]; break; }
+            if (preg_match($re, $ua, $m)) { $out['browser'] = $name; $out['browser_v'] = isset($m[1]) && $m[1] !== '' ? (int)$m[1] : null; break; }
         }
 
         // Appareil : un iPad récent se présente comme un Mac, on le reconnaît au tactile

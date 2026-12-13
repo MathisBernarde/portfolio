@@ -20,7 +20,7 @@ const EN = {
 
     hero_kicker: 'Full-stack developer · Intranets · SaaS · Extensions · Infra',
     hero_lead: 'I build tools that actually get used: intranets <em>running in production</em>, end-to-end encrypted web apps, and the servers they run on.',
-    hero_sub: 'From the first commit to deployment: interface, API, database, tests, security. Everything hand-written, and the code is on GitHub.',
+    hero_sub: 'From the first commit to deployment: interface, API, database, tests, security. The code is on GitHub.',
     hero_cta1: 'See the projects',
     hero_cta2: 'Get in touch',
 
@@ -140,23 +140,23 @@ const EN = {
     form_privacy: 'Your details are only used to reply to you. They are never sold or used for anything else.',
     form_send: 'Send',
 
-    footer_made: 'Hand-coded. No framework, no template.',
+    footer_made: 'No framework, no template.',
     footer_top: 'Back to top ↑',
     footer_privacy: 'Privacy',
     pv_title: 'Privacy',
     pv_lead: 'No cookies, no ads, no third-party analytics. I measure what helps me improve this site myself, on my own server.',
     pv_what_t: 'What is measured',
-    pv_what: 'Sections and case studies viewed, time spent, clicks (the element clicked and the position in %), scroll depth, contact form steps (never what you type), loading speed, technical errors, referring site, country, device type, browser and language.',
+    pv_what: 'Sections and case studies viewed, time spent, clicks (the element clicked and the position in %), scroll depth, contact form steps (never what you type), loading speed, technical errors, referring site, country, device type, browser, language, and whether you come back (visit number, days since the previous one).',
     pv_how_t: 'How',
-    pv_how: 'Nothing is stored on your device. An anonymous fingerprint is recomputed every day with a random salt deleted the next day: two visits on different days cannot be linked. Your IP address is only used to infer the country and is never stored.',
+    pv_how: 'No cookies. Your browser keeps one small counter with no identifier: how many times you have visited and the day of your last visit, to know whether visitors come back. It is erased after 13 months, or as soon as you choose “Do not measure me”. On the server, an anonymous fingerprint is recomputed every day with a random salt deleted the next day. Your IP address is only used to infer the country and is never stored.',
     pv_links_t: 'Application links',
-    pv_links: 'If you arrived through a short link sent with a job application (for example <span class="mono">mathis-bernarde.duckdns.org/k7f2</span>), the visit is attached to that application, meaning the company, with no name or contact details.',
+    pv_links: 'If you arrived through a short link sent with a job application (for example <span class="mono">mathis-bernarde.duckdns.org/k7f2</span>), the visit is attached to that application, meaning the company, with no name or contact details. The link code stays in the counter for 90 days, so that a later visit is attached to it too.',
     pv_keep_t: 'Retention',
     pv_keep: 'Visit details: 13 months. Daily statistics: 25 months. Hosting: my server in Paris (Oracle Cloud). Nothing is sold or shared.',
     pv_form_t: 'Contact form',
     pv_form: 'Messages go through Web3Forms, which forwards them to me by email. They are only used to reply to you.',
     pv_rights_t: 'Your rights',
-    pv_rights: '“Do Not Track” and “Global Privacy Control” are honoured: with them, nothing is sent. For any question, write to me through the form.',
+    pv_rights: '“Do Not Track” and “Global Privacy Control” are honoured: with them, nothing is sent or kept in your browser. For any question, write to me through the form.',
     sheet_close: 'Close the case study',
 };
 
@@ -218,7 +218,7 @@ const T = {
         },
         privacy: {
             on: 'Mesure active sur ce navigateur.',
-            off: 'Vous avez choisi de ne pas être mesuré : rien n\'est envoyé.',
+            off: 'Vous avez choisi de ne pas être mesuré : rien n\'est envoyé, le compteur de visites est effacé.',
             dnt: 'Votre navigateur demande à ne pas être suivi : rien n\'est envoyé.',
             local: 'Version locale : rien n\'est envoyé.',
             stop: 'Ne pas être mesuré',
@@ -226,7 +226,7 @@ const T = {
         },
         console: {
             hello: 'Tu lis le code ? Alors on parle le même langage.',
-            body: 'Ce site est écrit à la main : HTML, CSS et JavaScript, sans framework ni dépendance.\nLe code est public : https://github.com/MathisBernarde/portfolio',
+            body: 'Ce site est fait en HTML, CSS et JavaScript, sans framework ni dépendance.\nLe code est public : https://github.com/MathisBernarde/portfolio',
             cta: 'Tape hire() pour m\'écrire directement.',
             hint: 'Et il reste d\'autres secrets sur le site…',
             done: '→ Formulaire ouvert et pré-rempli. À tout de suite.',
@@ -288,7 +288,7 @@ const T = {
         },
         privacy: {
             on: 'Measurement is on in this browser.',
-            off: 'You chose not to be measured: nothing is sent.',
+            off: 'You chose not to be measured: nothing is sent, and the visit counter is erased.',
             dnt: 'Your browser asks not to be tracked: nothing is sent.',
             local: 'Local copy: nothing is sent.',
             stop: 'Do not measure me',
@@ -296,7 +296,7 @@ const T = {
         },
         console: {
             hello: 'Reading the source? Then we speak the same language.',
-            body: 'This site is hand-written: HTML, CSS and JavaScript, no framework, no dependency.\nThe code is public: https://github.com/MathisBernarde/portfolio',
+            body: 'This site is built with HTML, CSS and JavaScript, no framework, no dependency.\nThe code is public: https://github.com/MathisBernarde/portfolio',
             cta: 'Type hire() to write to me directly.',
             hint: 'And there are more secrets hidden on the site…',
             done: '→ Form opened and pre-filled. Talk soon.',
