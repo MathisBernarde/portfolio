@@ -40,7 +40,7 @@
     W.__heatmapParams = heatmap !== null ? Object.fromEntries(params) : null;
     (function cleanUrl() {
         let changed = false;
-        ['c', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'nostats', 'stats', 'heatmap', 'hm_from', 'hm_to', 'hm_device', 'hm_mode']
+        ['c', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'nostats', 'stats', 'heatmap', 'hm_from', 'hm_to', 'hm_device', 'hm_mode', 'hm_embed', 'hm_radius', 'hm_labels']
             .forEach((k) => { if (params.has(k)) { params.delete(k); changed = true; } });
         if (changed) history.replaceState(history.state, '', L.pathname + (params.toString() ? '?' + params : '') + L.hash);
     })();
