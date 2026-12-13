@@ -15,3 +15,7 @@ desktop.ini
 # Vidéos brutes avant compression (garder seulement les versions finales)
 assets/videos/*-brut.*
 assets/videos/raw/
+
+# Notes de travail (gardées en local, hors du dépôt public)
+*.md
+!README.md

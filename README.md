@@ -24,12 +24,8 @@ i18n.js             Textes de l'interface en anglais, textes générés, frise P
 tsunami.js          Animation de changement de langue (WebGL, avec repli 2D)
 gravity.js          Easter egg du code Konami : moteur physique sur mesure
 assets/img/         Photo, favicons
-assets/fonts/       Polices hébergées (Archivo, Geist, Geist Mono : SIL OFL 1.1)
+assets/fonts/       Polices hébergées (Archivo, Geist, Geist Mono : SIL OFL 1.1, voir OFL.txt)
 assets/videos/      Vidéos de présentation des projets
-docs/VIDEOS.md      Guide : quoi filmer, comment, et comment brancher une vidéo
-docs/TRACKING.md    Audit de la mesure d'audience (sans bandeau de cookies)
-docs/TRACKING-FAISABILITE.md  Faisabilité de la mesure faite main (base, fonctions, plan)
-docs/STATS.md       Mode d'emploi des statistiques (liens de candidature, tableau de bord)
 stats.js            Mesure d'audience côté site (sans cookie)
 server/             Collecte, liens courts, tableau de bord /stats, installation serveur
 ```
@@ -53,7 +49,7 @@ La grille, la fiche, la matrice et les filtres se mettent à jour tout seuls.
 
 ## Ajouter une vidéo
 
-Voir [docs/VIDEOS.md](docs/VIDEOS.md). En bref : déposer `assets/videos/<id>.mp4`, puis ajouter `video: { src: 'assets/videos/<id>.mp4', poster: 'assets/videos/<id>.jpg' }` au projet.
+Déposer `assets/videos/<id>.mp4`, puis ajouter `video: { src: 'assets/videos/<id>.mp4', poster: 'assets/videos/<id>.jpg' }` au projet.
 
 ## Traduction
 
