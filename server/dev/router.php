@@ -11,7 +11,7 @@ $pub = __DIR__ . '/../public';
 $root = realpath(__DIR__ . '/../..');
 
 // Jamais servis (en production, ils ne sont même pas dans le dossier public)
-if (preg_match('~^/(server|docs|\.git|\.env|README|CLAUDE)~i', $path)) { http_response_code(404); exit; }
+if (preg_match('~^/(server|docs|\.git|\.env|README|CLAUDE)~i', $path)) { http_response_code(404); header('Content-Type: text/html; charset=utf-8'); readfile($root . '/404.html'); exit; }
 
 if ($path === '/collect') { require $pub . '/collect.php'; return true; }
 
@@ -36,7 +36,8 @@ if (preg_match('~^/([A-Za-z0-9]{2,16})/?$~', $path, $m) && !file_exists($root . 
 
 if ($path !== '/' && !file_exists($root . $path)) {
     http_response_code(404);
-    if (is_file($pub . '/404.html')) readfile($pub . '/404.html'); else echo 'Introuvable';
+    header('Content-Type: text/html; charset=utf-8');
+    readfile($root . '/404.html');
     return true;
 }
 return false; // fichier statique du site : servi tel quel par le serveur intégré

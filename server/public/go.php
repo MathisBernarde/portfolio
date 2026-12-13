@@ -15,7 +15,7 @@ header('Referrer-Policy: no-referrer');
 function not_found(): never
 {
     http_response_code(404);
-    $page = __DIR__ . '/404.html';
+    $page = is_file(__DIR__ . '/404.html') ? __DIR__ . '/404.html' : __DIR__ . '/../../404.html';   // production, puis dépôt local
     if (is_readable($page)) { header('Content-Type: text/html; charset=utf-8'); readfile($page); exit; }
     header('Content-Type: text/plain; charset=utf-8');
     echo "Lien introuvable.\n";

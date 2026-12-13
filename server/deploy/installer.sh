@@ -16,7 +16,7 @@ say "Source : $SRC ($(git -C "$SRC" log -1 --format='%h %s'))"
 
 # 1. Fichiers : le site + les points d'entrée PHP dans public/, le reste hors de la racine web
 STAGE=$(mktemp -d)
-cp "$SRC"/index.html "$SRC"/style.css "$STAGE"/
+cp "$SRC"/index.html "$SRC"/style.css "$SRC"/404.html "$SRC"/404.js "$STAGE"/
 for f in app.js i18n.js projects.js projects.en.js tsunami.js gravity.js stats.js; do cp "$SRC/$f" "$STAGE/"; done
 # Numéro de version dans la mesure d'audience : la page Vitesse compare les versions entre elles
 BUILD=$(git -C "$SRC" rev-parse --short=10 HEAD 2>/dev/null || true)
