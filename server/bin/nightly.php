@@ -1,7 +1,8 @@
 <?php
 /* ==========================================================================
    Tâche de nuit (cron 04:20) :
-   1. résume les jours terminés dans « daily » (gardé 25 mois) ;
+   1. reclasse en robots les visites terminées sans action humaine, puis
+      résume les jours terminés dans « daily » (gardé 25 mois) ;
    2. purge : brut > 13 mois, résumés > 25 mois, sels de plus d'un jour,
       limites de débit, tentatives de connexion > 30 jours ;
    3. note le bilan dans le journal (visible dans Santé).
@@ -16,6 +17,9 @@ $yesterday = date('Y-m-d', strtotime('-1 day'));
 $last = $db->query('SELECT MAX(day) FROM daily')->fetchColumn();
 $start = $last ? date('Y-m-d', strtotime($last . ' +1 day')) : ($db->query('SELECT MIN(day) FROM visits')->fetchColumn() ?: $yesterday);
 if (isset($argv[1]) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $argv[1])) $start = $argv[1]; // rejouer à partir d'une date
+
+// Robots reconnus à leur comportement une fois la visite terminée (voir Collect::sweep)
+$swept = Collect::sweep($db, 3);
 
 $put = $db->prepare('REPLACE INTO daily (day, metric, dim, device, value) VALUES (?, ?, ?, ?, ?)');
 $days = 0;
@@ -66,7 +70,7 @@ $n = [
     'logins' => $purge('DELETE FROM login_attempts WHERE at < ?', [date('Y-m-d H:i:s', strtotime('-30 days'))]),
     'rejects' => $purge('DELETE FROM collect_rejects WHERE day < ?', [$raw]),
 ];
-$msg = sprintf('%d jour(s) résumé(s) ; supprimé : %d événements, %d visites, %d passages, %d résumés, %d sels ; %.2f s',
-    $days, $n['events'], $n['visits'], $n['hits'], $n['daily'], $n['salts'], microtime(true) - $t0);
+$msg = sprintf('%d jour(s) résumé(s) ; %d robot(s) reconnu(s) ; supprimé : %d événements, %d visites, %d passages, %d résumés, %d sels ; %.2f s',
+    $days, $swept, $n['events'], $n['visits'], $n['hits'], $n['daily'], $n['salts'], microtime(true) - $t0);
 $db->prepare("INSERT INTO admin_log (at, action, detail) VALUES (?, 'nightly', ?)")->execute([now(), $msg]);
 echo $msg, "\n";

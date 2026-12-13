@@ -108,6 +108,14 @@ final class Collect
             if ($e['type'] === 'form' && $e['target'] === 'start') $form = 1;
             if ($e['type'] === 'form' && $e['target'] === 'sent') { $form = 1; $conv = 1; }
         }
+        // Première action humaine (souris, toucher, clavier, molette) : la visite n'est pas un robot,
+        // même venue d'un hébergeur (VPN, poste de travail dans le cloud)
+        $hi = self::int($st['hi'] ?? null, 0, self::MAX_DURATION_MS);
+        if ($hi !== null) {
+            $db->prepare("UPDATE visits SET human = 1, input_ms = COALESCE(input_ms, ?),
+                    is_bot = IF(bot_reason = 'datacenter', 0, is_bot), bot_reason = IF(bot_reason = 'datacenter', NULL, bot_reason)
+                WHERE id = ? AND (human IS NULL OR human = 0)")->execute([$hi, $vid]);
+        }
         $db->prepare('UPDATE visits SET last_at = ?, duration_ms = GREATEST(duration_ms, ?), active_ms = GREATEST(active_ms, ?),
                 max_scroll = GREATEST(max_scroll, ?), sections_mask = sections_mask | ?, eggs_mask = eggs_mask | ?,
                 events_n = events_n + ?, payloads_n = payloads_n + 1, form_started = GREATEST(form_started, ?), converted = GREATEST(converted, ?),
@@ -158,6 +166,16 @@ final class Collect
         $ua = Ua::parse(user_agent(), self::int($init['tp'] ?? null, 0, 20) ?? 0, self::int($init['sw'] ?? null, 0, 20000) ?? 0);
         $bot = $ua['bot'];
         if (!$bot && (int)($init['wd'] ?? 0) === 1) $bot = 'webdriver';
+        $sw = self::int($init['sw'] ?? null, 0, 20000);
+        $sh = self::int($init['sh'] ?? null, 0, 20000);
+        $vw = self::int($init['vw'] ?? null, 0, 20000);
+        if (!$bot && $ua['device'] === 'desktop') $bot = self::screenBot($sw, $sh, $vw);
+        // Réseau : opérateur, entreprise, hébergeur… (l'adresse IP n'est pas gardée)
+        $net = Net::lookup($db, client_ip());
+        // Hébergeur (AWS, OVH…) : robot jusqu'à preuve du contraire (une vraie action humaine le réhabilite, cas d'un VPN)
+        if (!$bot && $net && $net['kind'] === 'hosting') $bot = 'datacenter';
+        // Le suivi récent signale la première action humaine ; avant, on ne savait pas (NULL)
+        $human = (int)($init['ih'] ?? 0) === 1 ? 0 : null;
 
         // Provenance : lien court (?c=), paramètres utm_, ou domaine référent
         $code = self::str($init['c'] ?? null, 16, '/^[a-z0-9]{2,16}$/');
@@ -176,15 +194,15 @@ final class Collect
         $loadState = self::str($init['ls'] ?? null, 10, '/^(visible|hidden|prerender)$/');
         $db->prepare('INSERT INTO visits (id, day, started_at, last_at, visitor, referrer, ref_kind, campaign_id, utm_source, utm_medium, utm_campaign,
                 country, lang, site_lang, device, browser, browser_v, os, screen_w, viewport_w, dark, reduced_motion, connection, entry, is_bot, bot_reason,
-                load_state, nav_type, build, visit_n, days_since, same_session, camp_return)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([
+                load_state, nav_type, build, visit_n, days_since, same_session, camp_return, net_asn, net_org, net_kind, screen_h, human)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([
             $vid, $day, $started, $now, visitor_hash($db, $day), $ref, $kind, $campaignId,
             self::text($init['us'] ?? null, 40), self::text($init['um'] ?? null, 40), $utmC,
             Geo::country($db, client_ip()),
             self::str($init['l'] ?? null, 8, '/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,4})?$/'),
             self::str($init['sl'] ?? null, 2, '/^(fr|en)$/'),
             $ua['device'], $ua['browser'], $ua['browser_v'], $ua['os'],
-            self::int($init['sw'] ?? null, 0, 20000), self::int($init['vw'] ?? null, 0, 20000),
+            $sw, $vw,
             self::int($init['dk'] ?? null, 0, 1), self::int($init['rm'] ?? null, 0, 1),
             self::str($init['cn'] ?? null, 8, '/^[a-z0-9-]+$/'),
             self::str($init['h'] ?? null, 40, '/^#[\w-]+$/'),
@@ -196,8 +214,45 @@ final class Collect
             self::int($init['ds'] ?? null, 0, 400),
             self::int($init['ss'] ?? null, 0, 1) ?? 0,
             $back !== null && $campaignId ? 1 : 0,
+            $net['asn'] ?? null, $net['org'] ?? null, $net['kind'] ?? null, $sh, $human,
         ]);
+        self::sweep($db);
         return [$ua['device'], $loadState];
+    }
+
+    /** Écran impossible pour un vrai ordinateur : signature d'un navigateur sans écran */
+    public static function screenBot(?int $sw, ?int $sh, ?int $vw): ?string
+    {
+        if ($sw === 800 && $sh === 600) return 'ecran-headless';           // taille par défaut de Chrome sans écran
+        if ($sw && $vw && $vw > $sw * 1.1 + 20) return 'ecran-incoherent';  // fenêtre plus large que l'écran (le zoom change les deux)
+        return null;
+    }
+
+    /**
+     * Visites terminées (rien reçu depuis 30 min) et sans aucune action humaine : classées robot d'après leur comportement.
+     * Seules les visites du suivi récent sont concernées (human = 0 ; NULL = on ne sait pas).
+     * Une visite corrigée à la main (« c'est un humain ») n'est plus jamais reclassée.
+     */
+    public static function sweep(PDO $db, int $days = 2): int
+    {
+        $since = date('Y-m-d', strtotime("-$days days"));
+        $done = date('Y-m-d H:i:s', time() - 1800);
+        $rules = [
+            // préchargée (aperçu Instagram, onglet en arrière-plan) et jamais regardée
+            'jamais-affichee' => "load_state IN ('hidden','prerender') AND duration_ms = 0",
+            // un seul envoi (celui de la 2e seconde) puis plus rien, pas même la fermeture : processus tué par un robot
+            'coupee' => "device = 'desktop' AND payloads_n = 1",
+            // descend dans la page sans molette, toucher, clavier ni souris (hors lien vers une ancre, rechargement, retour)
+            'defilement-auto' => "max_scroll >= 50 AND entry IS NULL AND COALESCE(nav_type, 'navigate') = 'navigate'",
+        ];
+        $n = 0;
+        foreach ($rules as $reason => $cond) {
+            $q = $db->prepare("UPDATE visits SET is_bot = 1, bot_reason = ? WHERE day >= ? AND last_at < ? AND is_bot = 0 AND human = 0
+                AND bot_reason IS NULL AND $cond");
+            $q->execute([$reason, $since, $done]);
+            $n += $q->rowCount();
+        }
+        return $n;
     }
 
     /* ---------- validation ---------- */

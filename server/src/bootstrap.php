@@ -102,3 +102,4 @@ function rate_limited(PDO $db, string $key, int $max, int $window): bool
 
 require_once __DIR__ . '/Ua.php';
 require_once __DIR__ . '/Geo.php';
+require_once __DIR__ . '/Net.php';

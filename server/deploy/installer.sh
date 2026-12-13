@@ -50,10 +50,13 @@ ENV
 fi
 chown root:www-data "$DEST/app/.env"; chmod 640 "$DEST/app/.env"
 
-# 3. Base de données (rejouable) et table des pays
+# 3. Base de données (rejouable), tables des pays et des réseaux
 php "$DEST/app/bin/setup-db.php" --socket=/run/mysqld/mysqld.sock | tee -a "$LOG"
 if [ "$(mysql -N folio -e 'SELECT COUNT(*) FROM ip4_country')" = "0" ]; then
-    sudo -u www-data php "$DEST/app/bin/import-geo.php" | tee -a "$LOG"
+    sudo -u www-data php "$DEST/app/bin/import-geo.php" --only=country | tee -a "$LOG"
+fi
+if [ "$(mysql -N folio -e 'SELECT COUNT(*) FROM ip4_asn')" = "0" ]; then
+    sudo -u www-data php "$DEST/app/bin/import-geo.php" --only=asn | tee -a "$LOG"
 fi
 
 # 4. Tâches planifiées

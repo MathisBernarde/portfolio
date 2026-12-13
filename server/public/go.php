@@ -32,10 +32,14 @@ try {
     if (!$id) not_found();
 
     $ua = Ua::parse(user_agent());
-    $bot = $ua['bot'] !== null;
+    $net = Net::lookup($db, client_ip());   // réseau (opérateur, entreprise, hébergeur) ; l'adresse n'est pas gardée
+    // Un passage depuis un hébergeur (AWS, Google Cloud…) est un robot : antivirus de messagerie, aperçu de lien
+    $bot = $ua['bot'] !== null || ($net && $net['kind'] === 'hosting');
+    $label = $ua['bot'] ?? ($bot ? 'hébergeur' : $ua['browser']);
     $now = now();
-    $db->prepare('INSERT INTO campaign_hits (campaign_id, at, day, visitor, country, device, browser, via_qr, is_bot) VALUES (?,?,?,?,?,?,?,?,?)')
-        ->execute([$id, $now, today(), visitor_hash($db, today()), Geo::country($db, client_ip()), $ua['device'], $bot ? $ua['bot'] : $ua['browser'], $qr ? 1 : 0, $bot ? 1 : 0]);
+    $db->prepare('INSERT INTO campaign_hits (campaign_id, at, day, visitor, country, device, browser, via_qr, is_bot, net_asn, net_org, net_kind) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+        ->execute([$id, $now, today(), visitor_hash($db, today()), Geo::country($db, client_ip()), $ua['device'], mb_substr((string)$label, 0, 16), $qr ? 1 : 0, $bot ? 1 : 0,
+            $net['asn'] ?? null, $net['org'] ?? null, $net['kind'] ?? null]);
     if (!$bot) {
         $db->prepare('UPDATE campaigns SET hits = hits + 1, first_hit_at = COALESCE(first_hit_at, ?), last_hit_at = ? WHERE id = ?')
             ->execute([$now, $now, $id]);

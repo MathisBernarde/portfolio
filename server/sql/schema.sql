@@ -230,6 +230,46 @@ ALTER TABLE visits
 CREATE INDEX IF NOT EXISTS k_build ON visits (build);
 ALTER TABLE admin_devices ADD COLUMN IF NOT EXISTS ack_at DATETIME NULL;
 
+-- Évolutions du 14/12/2026 : réseau du visiteur et détection des robots
+-- Réseau d'une adresse IP (DB-IP ASN Lite, CC BY 4.0) : opérateur, entreprise, école, hébergeur
+CREATE TABLE IF NOT EXISTS ip4_asn (
+    ip_start INT UNSIGNED NOT NULL,
+    ip_end   INT UNSIGNED NOT NULL,
+    asn      INT UNSIGNED NOT NULL,
+    PRIMARY KEY (ip_end)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS ip6_asn (
+    ip_start VARBINARY(16) NOT NULL,
+    ip_end   VARBINARY(16) NOT NULL,
+    asn      INT UNSIGNED  NOT NULL,
+    PRIMARY KEY (ip_end)
+) ENGINE=InnoDB;
+CREATE TABLE IF NOT EXISTS asn_names (
+    asn  INT UNSIGNED NOT NULL,
+    name VARCHAR(120) NOT NULL,
+    PRIMARY KEY (asn)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Corrections faites dans le tableau de bord (« Orange » est un opérateur, « Acme » une entreprise…)
+CREATE TABLE IF NOT EXISTS net_overrides (
+    asn        INT UNSIGNED NOT NULL,
+    kind       VARCHAR(8)   NOT NULL,
+    label      VARCHAR(80)  NULL,
+    updated_at DATETIME     NOT NULL,
+    PRIMARY KEY (asn)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+ALTER TABLE visits
+    ADD COLUMN IF NOT EXISTS net_asn   INT UNSIGNED NULL,                   -- numéro du réseau (l'adresse IP n'est jamais gardée)
+    ADD COLUMN IF NOT EXISTS net_org   VARCHAR(80)  NULL,                   -- nom du réseau : « Orange », « Capgemini »…
+    ADD COLUMN IF NOT EXISTS net_kind  VARCHAR(8)   NULL,                   -- isp | org | edu | hosting | relay
+    ADD COLUMN IF NOT EXISTS screen_h  SMALLINT UNSIGNED NULL,
+    ADD COLUMN IF NOT EXISTS human     TINYINT(1)   NULL,                   -- souris, clavier ou toucher utilisé (NULL : ancienne version du suivi)
+    ADD COLUMN IF NOT EXISTS input_ms  INT UNSIGNED NULL;                   -- instant de la première action humaine
+CREATE INDEX IF NOT EXISTS k_net ON visits (net_asn);
+ALTER TABLE campaign_hits
+    ADD COLUMN IF NOT EXISTS net_asn   INT UNSIGNED NULL,
+    ADD COLUMN IF NOT EXISTS net_org   VARCHAR(80)  NULL,
+    ADD COLUMN IF NOT EXISTS net_kind  VARCHAR(8)   NULL;
+
 -- Liens par défaut : le CV et LinkedIn
 INSERT IGNORE INTO campaigns (code, label, channel, created_at) VALUES
     ('cv', 'CV (lien et QR code)', 'cv', '2026-12-12 00:00:00'),
