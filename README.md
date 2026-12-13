@@ -28,6 +28,9 @@ assets/fonts/       Polices hébergées (Archivo, Geist, Geist Mono : SIL OFL 1.
 assets/videos/      Vidéos de présentation des projets
 stats.js            Mesure d'audience côté site (sans cookie)
 server/             Collecte, liens courts, tableau de bord /stats, installation serveur
+tools/              Génération des pages pour les moteurs de recherche et des images de partage
+en/, projets/       Pages générées : accueil anglais, une page HTML par projet (FR et EN)
+robots.txt, sitemap.xml
 ```
 
 ## Lancer en local
@@ -45,7 +48,23 @@ python -m http.server 8000
 2. Ajouter sa traduction dans `PROJECTS_EN` (`projects.en.js`), avec la même `id`.
 3. Le relier aux compétences dans `SKILLS` (`projects.js`) et, si besoin, à la frise dans `TIMELINE` (`i18n.js`).
 
-La grille, la fiche, la matrice et les filtres se mettent à jour tout seuls.
+La grille, la fiche, la matrice et les filtres se mettent à jour tout seuls. Il reste à régénérer les pages pour les moteurs de recherche (voir ci-dessous).
+
+## Référencement
+
+Le site reste une page unique, mais les moteurs de recherche (et les assistants IA, qui n'exécutent souvent pas le JavaScript) reçoivent aussi du HTML complet :
+
+- `/en/` : la page d'accueil en anglais, écrite en HTML ;
+- `/projets/<id>/` et `/en/projects/<id>/` : une page par projet et par langue, avec la fiche complète ;
+- dans chaque page : adresse canonique, `hreflang`, aperçu de partage (Open Graph) et données structurées schema.org (`Person`, `ProfilePage`, `BreadcrumbList`) ;
+- `sitemap.xml`, `robots.txt`, et IndexNow pour Bing à chaque mise en ligne (`server/bin/indexnow.php`).
+
+Après toute modification de `index.html`, `i18n.js`, `projects.js` ou `projects.en.js` :
+
+```bash
+node tools/build-seo.mjs                          # pages, plan du site (php server/tests/run.php signale un oubli)
+node tools/og-images.mjs <dossier avec Playwright>  # images de partage, seulement si un projet change de nom ou de visuel
+```
 
 ## Ajouter une vidéo
 
@@ -55,7 +74,7 @@ Déposer `assets/videos/<id>.mp4`, puis ajouter `video: { src: 'assets/videos/<i
 
 - Les textes de la page sont écrits en français dans `index.html` et marqués `data-i18n="clé"`.
 - Leur version anglaise est dans l'objet `EN` de `i18n.js`.
-- La langue de départ suit, dans l'ordre : `?lang=en` dans l'adresse, le dernier choix du visiteur, puis la langue du navigateur.
+- La langue de départ suit, dans l'ordre : la page `/en/` (toujours en anglais), `?lang=en` dans l'adresse, le dernier choix du visiteur, puis la langue du navigateur.
 
 ## Contact et protection de l'adresse email
 
