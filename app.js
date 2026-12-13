@@ -69,6 +69,9 @@ function applyStatic(lang) {
     document.documentElement.lang = lang;
     document.title = T[lang].title;
     $('meta[name="description"]').setAttribute('content', T[lang].desc);
+    setLangButtons(lang);
+}
+function setLangButtons(lang) {
     $$('.lang__btn').forEach((b) => {
         const on = b.dataset.lang === lang;
         b.classList.toggle('is-on', on);
@@ -76,6 +79,9 @@ function applyStatic(lang) {
     });
     $('.lang').dataset.active = lang;
 }
+/* Rend la main au navigateur jusqu'à l'image suivante : le clic s'affiche (pastille déplacée)
+   avant le travail lourd, ce qui garde l'interaction sous 50 ms même sur un téléphone lent. */
+const nextPaint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 const langHooks = []; // fonctions à rappeler après un changement de langue
 
@@ -252,13 +258,14 @@ $$('[data-count]').forEach((el) => counter.observe(el));
 (async function cryptoDemo() {
     const input = $('#crypto-input'), out = $('#crypto-out'), status = $('#crypto-status');
     const subtle = window.crypto && window.crypto.subtle;
-    let ms = null, lastNote = null;
+    let ms = null, lastNote = null, placeholder = null;
     const relabel = () => {
         status.textContent = !subtle ? t().cryptoNo : ms == null ? t().cryptoDeriving : t().cryptoReady(ms);
         if (lastNote) $('#c-note').textContent = t().cryptoNote(...lastNote);
         if (input.value === T.fr.cryptoDefault || input.value === T.en.cryptoDefault) {
             input.value = t().cryptoDefault;
             input.dispatchEvent(new Event('input'));
+            if (placeholder) placeholder(); // clé pas encore prête : l'empreinte suit la longueur du texte
         }
     };
     langHooks.push(relabel);
@@ -270,6 +277,23 @@ $$('[data-count]').forEach((el) => counter.observe(el));
     const hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, '0')).join('');
     const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
+    // Le bloc est affiché tout de suite avec sa taille finale (empreinte de la bonne longueur) :
+    // le remplir après la dérivation de la clé le faisait grandir et décalait le haut de page (CLS).
+    const id = 'task_' + hex(crypto.getRandomValues(new Uint8Array(3)));
+    let rev = 41, seq = 0, current = '', anim = 0;
+    out.innerHTML = `<span class="k">{\n  "id": </span>"${id}"<span class="k">,\n  "type": </span>"task"<span class="k">,\n  "rev": </span><span id="c-rev">${rev + 1}</span><span class="k">,\n  "blob": </span>"<span id="c-blob"></span>"<span class="k">\n}</span>\n<span class="s" id="c-note"></span>`;
+    const elRev = $('#c-rev'), elBlob = $('#c-blob');
+    const sizes = () => { const n = enc.encode(input.value).length; return [n, 28 + n]; };
+    const b64len = (bytes) => 4 * Math.ceil(bytes / 3);
+    placeholder = () => {
+        if (ms != null) return;
+        current = '·'.repeat(b64len(sizes()[1]));
+        elBlob.textContent = current;
+        lastNote = sizes();
+        $('#c-note').textContent = t().cryptoNote(...lastNote);
+    };
+    placeholder();
+
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const t0 = performance.now();
     const base = await subtle.importKey('raw', enc.encode('mot-de-passe-de-demonstration'), 'PBKDF2', false, ['deriveBits']);
@@ -278,10 +302,6 @@ $$('[data-count]').forEach((el) => counter.observe(el));
     ms = Math.round(performance.now() - t0);
     status.classList.add('is-ok');
 
-    const id = 'task_' + hex(crypto.getRandomValues(new Uint8Array(3)));
-    let rev = 41, seq = 0, current = '', anim = 0;
-    out.innerHTML = `<span class="k">{\n  "id": </span>"${id}"<span class="k">,\n  "type": </span>"task"<span class="k">,\n  "rev": </span><span id="c-rev"></span><span class="k">,\n  "blob": </span>"<span id="c-blob"></span>"<span class="k">\n}</span>\n<span class="s" id="c-note"></span>`;
-    const elRev = $('#c-rev'), elBlob = $('#c-blob');
 
     function scramble(target) {
         cancelAnimationFrame(anim);
@@ -544,9 +564,10 @@ sheet.addEventListener('close', () => {
     sheet.classList.remove('no-slide');
     document.documentElement.classList.remove('is-locked');
     $$('video', sheetBody).forEach((v) => v.pause());
-    sheetBody.innerHTML = '';
     sheetId = null;
     history.replaceState(null, '', location.pathname + location.search);
+    // Vider la fiche (des centaines de nœuds) après l'affichage : la fermeture reste instantanée
+    nextPaint().then(() => { if (!sheet.open) sheetBody.innerHTML = ''; });
 });
 sheet.addEventListener('scroll', () => {
     const max = sheet.scrollHeight - sheet.clientHeight;
@@ -595,14 +616,18 @@ matrixTable.addEventListener('pointerleave', () => $$('.col-hl', matrixTable).fo
 /* ==========================================================================
    Parcours : frise chronologique
    ========================================================================== */
-const path = { scroller: $('#path-scroller'), track: $('#path-track'), detail: $('#path-detail'), selected: 'mki' };
+const path = { scroller: $('#path-scroller'), track: $('#path-track'), detail: $('#path-detail'), selected: 'mki', w: 0, drawnW: 0 };
 /* Les années récentes, plus denses en projets, ont plus de place */
 const YEAR_W = { 2021: 0.6, 2022: 0.6, 2023: 0.7, 2024: 1, 2025: 1.8, 2026: 2.7, 2027: 1 };
 const YEARS = Object.keys(YEAR_W).map(Number);
 const YEAR_SUM = YEARS.reduce((a, y) => a + YEAR_W[y], 0);
 
+/* Largeur de la frise : lue par un ResizeObserver (après la mise en page du navigateur).
+   La lire ici (clientWidth) forçait une mise en page complète de la page à chaque rendu :
+   ~75 ms au chargement et à chaque changement de langue sur un téléphone moyen. */
 function renderTimeline() {
-    const W = Math.max(path.scroller.clientWidth, 1500);
+    const W = Math.max(path.w, 1500);
+    path.drawnW = W;
     const pad = 24, unit = (W - pad * 2) / YEAR_SUM;
     const x = (y) => {
         let acc = pad;
@@ -655,8 +680,7 @@ function renderTimeline() {
     path.track.innerHTML = `<div class="path__axis">${years}</div>${lanes}
         <span class="path__today" style="left:${x(TODAY)}px"><em class="mono">${tt.today}</em></span>${items}`;
     renderTimelineDetail();
-    // On ouvre la frise sur « aujourd'hui »
-    if (!path.scrolled) { path.scroller.scrollLeft = x(TODAY) - path.scroller.clientWidth * 0.7; path.scrolled = true; }
+    path.todayX = x(TODAY);
 }
 
 function renderTimelineDetail() {
@@ -706,8 +730,14 @@ path.track.addEventListener('click', (e) => {
     s.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
 })();
 
-let resizeT = 0;
-window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(renderTimeline, 150); });
+new ResizeObserver((entries) => {
+    const w = Math.round(entries[0].contentRect.width);
+    if (!w) return;
+    path.w = w;
+    if (Math.max(w, 1500) !== path.drawnW) renderTimeline();
+    // On ouvre la frise sur « aujourd'hui » (une seule fois, la mise en page est déjà faite ici)
+    if (!path.scrolled) { path.scroller.scrollLeft = path.todayX - w * 0.7; path.scrolled = true; }
+}).observe(path.scroller);
 
 /* ==========================================================================
    Formulaire : pré-remplissage depuis n'importe quel bouton
@@ -1163,9 +1193,11 @@ let switching = false;
 async function switchLang(lang, btn, src = 'button') {
     if (lang === LANG || switching) return;
     switching = true;
+    setLangButtons(lang);
     track('lang', lang, null, src);
     if (window.Tsunami && !reduceMotion) track('egg', 'tsunami');
     try { localStorage.setItem('lang', lang); } catch { /* stockage bloqué */ }
+    await nextPaint();
     if (window.Tsunami && !reduceMotion) {
         await window.Tsunami.run(() => applyLang(lang), btn.getBoundingClientRect());
     } else {
@@ -1216,7 +1248,7 @@ function hideLangHint(reason) {
     setTimeout(() => { hintReady = true; updateLangHint(); }, 4000);
     let raf = 0;
     addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; updateLangHint(); }); }, { passive: true });
-    sheet.addEventListener('close', updateLangHint);
+    sheet.addEventListener('close', () => nextPaint().then(updateLangHint)); // lit des positions : après l'affichage
     $('#langhint-go').addEventListener('click', () => {
         hideLangHint('used');
         track('hint', 'go');
