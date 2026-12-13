@@ -682,7 +682,7 @@ const PROJECTS = [
         tagline: 'Un site de restaurant en PHP orienté objet, construit sans framework pour maîtriser chaque couche d\'une application web.',
         role: 'Conception et développement',
         metrics: [
-            { n: '0', l: 'framework : routeur et MVC écrits à la main' },
+            { n: '0', l: 'framework : routeur et MVC conçus sur mesure' },
             { n: '1 CSV', l: 'pour mettre à jour toute la carte' },
         ],
         need: 'Comprendre ce qu\'apporte un framework en le réécrivant soi-même, sur un cas concret : la vitrine et la gestion d\'un restaurant.',
@@ -710,7 +710,7 @@ const PROJECTS = [
         status: { kind: 'live', label: 'En ligne' },
         cover: { sig: '0 FRAMEWORK', bg: '#2430e6', fg: '#eeeee9' },
         pitch: 'HTML, CSS et JavaScript, sans framework ni template. La démo de chiffrement du haut de page est réelle.',
-        tagline: 'Un portfolio qui démontre au lieu d\'affirmer, écrit à la main, sans framework ni template.',
+        tagline: 'Un portfolio qui démontre au lieu d\'affirmer, sans framework ni template.',
         role: 'Direction artistique, conception et développement',
         metrics: [
             { n: '0', l: 'framework, template ou librairie JS' },

@@ -595,7 +595,7 @@ const PROJECTS_EN = {
         tagline: 'An object-oriented PHP restaurant website, built without a framework to master every layer of a web application.',
         role: 'Design and development',
         metrics: [
-            { n: '0', l: 'framework: router and MVC written by hand' },
+            { n: '0', l: 'framework: custom-built router and MVC' },
             { n: '1 CSV', l: 'to update the whole menu' },
         ],
         need: 'Understand what a framework brings by rewriting it yourself, on a concrete case: a restaurant\'s storefront and management.',
@@ -619,7 +619,7 @@ const PROJECTS_EN = {
         name: 'This portfolio',
         status: { label: 'Live' },
         pitch: 'HTML, CSS and JavaScript, no framework, no template. The encryption demo at the top of the page is real.',
-        tagline: 'A portfolio that demonstrates instead of claiming, hand-written, with no framework and no template.',
+        tagline: 'A portfolio that demonstrates instead of claiming, with no framework and no template.',
         role: 'Art direction, design and development',
         metrics: [
             { n: '0', l: 'framework, template or JS library' },

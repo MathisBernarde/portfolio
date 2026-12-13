@@ -20,7 +20,7 @@ const EN = {
 
     hero_kicker: 'Full-stack developer · Intranets · SaaS · Extensions · Infra',
     hero_lead: 'I build tools that actually get used: intranets <em>running in production</em>, end-to-end encrypted web apps, and the servers they run on.',
-    hero_sub: 'From the first commit to deployment: interface, API, database, tests, security. Everything hand-written, and the code is on GitHub.',
+    hero_sub: 'From the first commit to deployment: interface, API, database, tests, security. The code is on GitHub.',
     hero_cta1: 'See the projects',
     hero_cta2: 'Get in touch',
 
@@ -140,7 +140,7 @@ const EN = {
     form_privacy: 'Your details are only used to reply to you. They are never sold or used for anything else.',
     form_send: 'Send',
 
-    footer_made: 'Hand-coded. No framework, no template.',
+    footer_made: 'No framework, no template.',
     footer_top: 'Back to top ↑',
     footer_privacy: 'Privacy',
     pv_title: 'Privacy',
@@ -226,7 +226,7 @@ const T = {
         },
         console: {
             hello: 'Tu lis le code ? Alors on parle le même langage.',
-            body: 'Ce site est écrit à la main : HTML, CSS et JavaScript, sans framework ni dépendance.\nLe code est public : https://github.com/MathisBernarde/portfolio',
+            body: 'Ce site est fait en HTML, CSS et JavaScript, sans framework ni dépendance.\nLe code est public : https://github.com/MathisBernarde/portfolio',
             cta: 'Tape hire() pour m\'écrire directement.',
             hint: 'Et il reste d\'autres secrets sur le site…',
             done: '→ Formulaire ouvert et pré-rempli. À tout de suite.',
@@ -296,7 +296,7 @@ const T = {
         },
         console: {
             hello: 'Reading the source? Then we speak the same language.',
-            body: 'This site is hand-written: HTML, CSS and JavaScript, no framework, no dependency.\nThe code is public: https://github.com/MathisBernarde/portfolio',
+            body: 'This site is built with HTML, CSS and JavaScript, no framework, no dependency.\nThe code is public: https://github.com/MathisBernarde/portfolio',
             cta: 'Type hire() to write to me directly.',
             hint: 'And there are more secrets hidden on the site…',
             done: '→ Form opened and pre-filled. Talk soon.',
