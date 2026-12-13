@@ -1,0 +1,8 @@
+# Portfolio de Mathis Bernardé : tout est ouvert aux moteurs de recherche et aux assistants IA.
+# /stats (tableau de bord privé) reste explorable : il répond « noindex » dans ses en-têtes,
+# ce qu'un moteur ne pourrait pas lire s'il lui était interdit.
+User-agent: *
+Disallow: /collect
+Disallow: /stats/api/
+
+Sitemap: https://mathis-bernarde.duckdns.org/sitemap.xml

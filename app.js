@@ -25,7 +25,11 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
    LANGUE
    ========================================================================== */
 let LANG = 'fr';
+// /en/ : page d'accueil anglaise écrite en HTML (générée par tools/build-seo.mjs)
+const PAGE_EN = document.documentElement.dataset.page === 'en';
 const t = () => T[LANG];
+// Page HTML d'une fiche (pour les moteurs de recherche et l'ouverture dans un nouvel onglet)
+const pageOf = (id) => (LANG === 'en' ? `/en/projects/${id}/` : `/projets/${id}/`);
 const cats = () => (LANG === 'en' ? CATS_EN : CATS);
 
 /* Projet dans la langue courante */
@@ -92,6 +96,7 @@ function applyLang(lang) {
 }
 
 function initialLang() {
+    if (PAGE_EN) return 'en';
     const q = new URLSearchParams(location.search).get('lang');
     if (q === 'fr' || q === 'en') return q;
     try { const s = localStorage.getItem('lang'); if (s === 'fr' || s === 'en') return s; } catch { /* stockage bloqué */ }
@@ -411,7 +416,7 @@ function renderGrid() {
         const p = L(raw);
         return `
         <li class="card${p.wide ? ' is-wide' : ''}" data-cat="${p.cat}" data-id="${p.id}">
-            <button class="card__btn" data-open="${p.id}" aria-haspopup="dialog">
+            <a class="card__btn" href="${pageOf(p.id)}" data-open="${p.id}" aria-haspopup="dialog">
                 ${coverHTML(p)}
                 <div class="card__body">
                     <div class="card__top"><h3 class="card__name">${esc(p.name)}</h3>${statusHTML(p.status)}</div>
@@ -419,7 +424,7 @@ function renderGrid() {
                     <ul class="tags">${p.stack.slice(0, 4).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
                     <span class="card__more">${t().seeSheet}</span>
                 </div>
-            </button>
+            </a>
         </li>`;
     }).join('');
     grid.style.gridAutoFlow = 'dense';
@@ -819,6 +824,11 @@ langHooks.push(() => {
 document.addEventListener('click', (e) => {
     const open = e.target.closest('[data-open]');
     if (open) {
+        // Carte = lien vers la page de la fiche : Ctrl/Cmd/Maj + clic l'ouvre dans un onglet, un clic simple ouvre le panneau
+        if (open.tagName === 'A') {
+            if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return;
+            e.preventDefault();
+        }
         const cover = open.classList.contains('card__btn') ? $('.cover', open) : null;
         const src = open.closest('#grid') ? 'card' : open.closest('#competences') ? 'skills' : open.closest('#parcours') ? 'timeline'
             : open.closest('.sheet__nav') ? 'sheet-nav' : open.closest('#phare, #hpb') ? 'feature' : 'other';
@@ -1218,6 +1228,12 @@ async function switchLang(lang, btn, src = 'button') {
     switching = true;
     setLangButtons(lang);
     track('lang', lang, null, src);
+    // La page anglaise n'a pas le texte français : on rejoint la page française
+    if (PAGE_EN && lang === 'fr') {
+        try { localStorage.setItem('lang', 'fr'); } catch { /* stockage bloqué */ }
+        location.href = '/' + location.hash;
+        return;
+    }
     if (window.Tsunami && !reduceMotion) track('egg', 'tsunami');
     try { localStorage.setItem('lang', lang); } catch { /* stockage bloqué */ }
     await nextPaint();
@@ -1293,6 +1309,14 @@ if (startLang === 'en') applyLang('en');
 else { applyStatic('fr'); renderDynamic(); }
 if (deep) openSheet(deep[1], 'link');
 prefill(currentType()); // le message part toujours d'un modèle adapté au type choisi
+// #parler-todo : bouton « Parler de ce projet » d'une page de fiche → formulaire pré-rempli
+const talk = location.hash.match(/^#parler-(\w+)$/);
+if (talk && project(talk[1])) {
+    track('prefill', 'talk', null, talk[1]);
+    prefill('talk', talk[1]);
+    history.replaceState(null, '', location.pathname + location.search + '#contact');
+    goToForm();
+}
 
 /* ==========================================================================
    Easter egg n°1 : un message pour celles et ceux qui ouvrent la console (F12)

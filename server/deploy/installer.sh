@@ -17,7 +17,13 @@ say "Source : $SRC ($(git -C "$SRC" log -1 --format='%h %s'))"
 # 1. Fichiers : le site + les points d'entrée PHP dans public/, le reste hors de la racine web
 STAGE=$(mktemp -d)
 cp "$SRC"/index.html "$SRC"/style.css "$SRC"/404.html "$SRC"/404.js "$STAGE"/
-for f in app.js i18n.js projects.js projects.en.js tsunami.js gravity.js stats.js; do cp "$SRC/$f" "$STAGE/"; done
+for f in app.js i18n.js projects.js projects.en.js tsunami.js gravity.js stats.js robots.txt sitemap.xml; do cp "$SRC/$f" "$STAGE/"; done
+# Référencement : pages générées par tools/build-seo.mjs, clé IndexNow (<clé>.txt), fichiers de validation
+# de la Search Console (google*.html) et de Bing (BingSiteAuth.xml) s'ils sont présents
+rsync -a "$SRC"/en "$SRC"/projets "$STAGE"/
+shopt -s nullglob
+for f in "$SRC"/[0-9a-f]*.txt "$SRC"/google*.html "$SRC"/BingSiteAuth.xml; do cp "$f" "$STAGE/"; done
+shopt -u nullglob
 # Numéro de version dans la mesure d'audience : la page Vitesse compare les versions entre elles
 BUILD=$(git -C "$SRC" rev-parse --short=10 HEAD 2>/dev/null || true)
 if [[ "$BUILD" =~ ^[0-9a-f]{7,12}$ ]]; then sed -i "s/'__BUILD__'/'$BUILD'/" "$STAGE"/stats.js; say "Version : $BUILD"; fi
@@ -84,4 +90,7 @@ if [ ! -d "/etc/letsencrypt/live/$DOMAIN" ]; then
     install -m 644 "$DEST/app/apache/folio.conf" /etc/apache2/sites-available/folio.conf
 fi
 systemctl reload apache2
+
+# 6. Moteurs de recherche : pages nouvelles ou modifiées signalées à Bing & co (jamais bloquant)
+php "$DEST/app/bin/indexnow.php" | tee -a "$LOG" || true
 say "Terminé : https://$DOMAIN"
