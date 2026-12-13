@@ -98,5 +98,41 @@ check('écran normal', Collect::screenBot(1920, 1080, 1903) === null);
 check('fenêtre étroite', Collect::screenBot(2560, 1440, 1280) === null);
 check('écran inconnu', Collect::screenBot(null, null, 1280) === null);
 
+/* Référencement : pages générées à jour (node tools/build-seo.mjs), cohérence du plan du site */
+$root = dirname(__DIR__, 2);
+$rd = fn (string $f): string => str_replace("\r\n", "\n", (string) @file_get_contents("$root/$f"));
+$src = [];
+foreach (['index.html', 'i18n.js', 'projects.js', 'projects.en.js', 'tools/build-seo.mjs'] as $f) {
+    $s = $rd($f);
+    $src[] = $f === 'index.html' ? preg_replace('/<!-- seo:debut -->[\s\S]*?<!-- seo:fin -->/', '', $s, 1) : $s;
+}
+$sitemap = $rd('sitemap.xml');
+preg_match('/<!-- sources: ([0-9a-f]{64}) -->/', $sitemap, $mm);
+check('pages de référencement à jour : lancer node tools/build-seo.mjs', ($mm[1] ?? '') === hash('sha256', implode("\0", $src)));
+check('robots.txt déclare le plan du site', str_contains($rd('robots.txt'), 'Sitemap: https://mathis-bernarde.duckdns.org/sitemap.xml'));
+check('robots.txt n\'interdit pas /stats (son noindex doit rester lisible)', !preg_match('~^Disallow:\s*/stats/?\s*$~m', $rd('robots.txt')));
+$keys = array_filter(glob("$root/*.txt") ?: [], fn ($f) => preg_match('/^[0-9a-f]{32}$/', basename($f, '.txt')) && trim((string) file_get_contents($f)) === basename($f, '.txt'));
+check('clé IndexNow présente', count($keys) === 1);
+preg_match_all('~<loc>https://mathis-bernarde\.duckdns\.org(/[^<]*)</loc>~', $sitemap, $locs);
+check('plan du site : 2 accueils + 2 pages par projet', count($locs[1]) >= 4 && count($locs[1]) % 2 === 0, (string) count($locs[1]));
+$alts = [];
+foreach ($locs[1] as $path) {
+    $html = $rd(ltrim($path, '/') . 'index.html');
+    if ($html === '') { check("page servie pour $path", false); continue; }
+    preg_match('~<link rel="canonical" href="https://mathis-bernarde\.duckdns\.org([^"]*)">~', $html, $c);
+    check("canonique de $path", ($c[1] ?? '') === $path, $c[1] ?? 'absente');
+    preg_match_all('~<link rel="alternate" hreflang="(fr|en)" href="https://mathis-bernarde\.duckdns\.org([^"]*)">~', $html, $h, PREG_SET_ORDER);
+    $alts[$path] = array_column($h, 2, 1);
+    check("une seule balise h1 sur $path", substr_count($html, '<h1') === 1);
+    preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $html, $j);
+    check("données structurées lisibles sur $path", isset($j[1]) && is_array(json_decode($j[1], true)));
+}
+foreach ($alts as $path => $a) {
+    // hreflang réciproques : la page de l'autre langue renvoie vers celle-ci
+    $ok = isset($a['fr'], $a['en']) && in_array($path, $a, true);
+    foreach ($a as $other) $ok = $ok && (($alts[$other] ?? null) === $a);
+    check("hreflang réciproques pour $path", $ok);
+}
+
 echo "$pass réussis, $fail échoués\n";
 exit($fail ? 1 : 0);
