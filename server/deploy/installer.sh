@@ -22,7 +22,7 @@ for f in app.js i18n.js projects.js projects.en.js tsunami.js gravity.js stats.j
 # de la Search Console (google*.html) et de Bing (BingSiteAuth.xml) s'ils sont présents
 rsync -a "$SRC"/en "$SRC"/projets "$STAGE"/
 shopt -s nullglob
-for f in "$SRC"/[0-9a-f]*.txt "$SRC"/google*.html "$SRC"/BingSiteAuth.xml; do cp "$f" "$STAGE/"; done
+for f in "$SRC"/[0-9a-f]*.txt "$SRC"/google*.html "$SRC"/BingSiteAuth.xml; do if [ -f "$f" ]; then cp "$f" "$STAGE/"; fi; done
 shopt -u nullglob
 # Numéro de version dans la mesure d'audience : la page Vitesse compare les versions entre elles
 BUILD=$(git -C "$SRC" rev-parse --short=10 HEAD 2>/dev/null || true)
