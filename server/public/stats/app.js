@@ -37,7 +37,15 @@
     const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const regionName = (() => { try { const r = new Intl.DisplayNames(['fr'], { type: 'region' }); return (c) => (c && c !== '??' ? r.of(c) : 'Inconnu'); } catch { return (c) => c; } })();
     const langName = (() => { try { const r = new Intl.DisplayNames(['fr'], { type: 'language' }); return (c) => (c && c !== '??' ? r.of(c) : 'Inconnue'); } catch { return (c) => c; } })();
-    const flag = (cc) => (cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '🌐');
+    /* Icônes Lucide (sprite /stats/icons.svg, même version que la page) */
+    const V = document.body.dataset.v || '';
+    const ic = (name, cls = '') => `<svg class="i${cls ? ' ' + cls : ''}" aria-hidden="true"><use href="/stats/icons.svg?v=${V}#i-${name}"/></svg>`;
+    /* Pays : code ISO dans une pastille (plus d'emoji drapeau) */
+    const flag = (cc) => (cc && /^[A-Z]{2}$/.test(cc) ? `<span class="cc" title="${esc(regionName(cc))}">${cc}</span>` : `<span class="cc cc--none" title="Pays inconnu">${ic('globe')}</span>`);
+    const DEV_IC = { desktop: 'monitor', mobile: 'smartphone', tablet: 'tablet' };
+    const devName = (d) => ({ desktop: 'Ordinateur', mobile: 'Mobile', tablet: 'Tablette' }[d] || d || '?');
+    const devIc = (d) => `${ic(DEV_IC[d] || 'monitor')} ${esc(devName(d))}`;
+    const nth = (k) => (k == null ? '' : k === 1 ? '1re visite' : `${k}e visite`);
 
     /* ------------------------------------------------------------ Noms lisibles */
     const PROJ = Object.fromEntries((window.PROJECTS || (typeof PROJECTS !== 'undefined' ? PROJECTS : [])).map((p) => [p.id, p]));
@@ -146,10 +154,10 @@
         const good = invert ? d < 0 : d > 0;
         const cls = Math.abs(d) < 0.5 ? 'flat' : good ? 'up' : 'down';
         const sign = d > 0 ? '+' : '';
-        return `<span class="${cls}">${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${sign}${String(Math.round(d * 10) / 10).replace('.', ',')} ${unit === 'pt' ? 'pt' : '%'}</span> <span class="flat">vs période précédente</span>`;
+        return `<span class="${cls}">${d > 0 ? ic('trending-up') : d < 0 ? ic('trending-down') : ic('minus')} ${sign}${String(Math.round(d * 10) / 10).replace('.', ',')} ${unit === 'pt' ? 'pt' : '%'}</span> <span class="flat">vs période précédente</span>`;
     }
-    function kpi(label, value, d, hint = '') {
-        return `<div class="kpi"><p class="kpi__l mono">${label}</p><p class="kpi__v num">${value}</p><p class="kpi__d">${d}</p>${hint ? `<p class="kpi__hint">${hint}</p>` : ''}</div>`;
+    function kpi(label, value, d, hint = '', icon = '') {
+        return `<div class="kpi"><p class="kpi__l mono">${icon ? ic(icon) + ' ' : ''}${label}</p><p class="kpi__v num">${value}</p><p class="kpi__d">${d}</p>${hint ? `<p class="kpi__hint">${hint}</p>` : ''}</div>`;
     }
     /* Barres verticales (une série, ou deux empilées) avec infobulle */
     function bars(rows, { keys = ['n'], labels = ['Valeur'], x = (r) => r.day, fmtX = day, h = 180, line = null } = {}) {
@@ -258,22 +266,25 @@
 
     /* ------------------------------------------------------------ Coquille */
     const ROUTES = [
-        ['apercu', 'Vue d\'ensemble'], ['direct', 'En direct'], ['provenance', 'Provenance'], ['candidatures', 'Candidatures'],
-        ['_', 'Comportement'], ['lecture', 'Lecture de la page'], ['projets', 'Projets'], ['contact', 'Contact'], ['clics', 'Clics et carte de chaleur'],
-        ['frictions', 'Frictions'], ['vitesse', 'Vitesse réelle'], ['secrets', 'Secrets'],
-        ['_', 'Données'], ['historique', 'Historique'], ['sante', 'Santé de la collecte'], ['reglages', 'Réglages'],
+        ['apercu', 'Vue d\'ensemble', 'layout-dashboard'], ['direct', 'En direct', 'radio'], ['provenance', 'Provenance', 'compass'], ['candidatures', 'Candidatures', 'briefcase'],
+        ['retours', 'Retours', 'repeat'],
+        ['_', 'Comportement'], ['chaleur', 'Carte de chaleur', 'flame'], ['lecture', 'Lecture de la page', 'book-open'], ['projets', 'Projets', 'folder-open'],
+        ['contact', 'Contact', 'mail'], ['clics', 'Clics', 'mouse-pointer-click'], ['frictions', 'Frictions', 'triangle-alert'], ['vitesse', 'Vitesse réelle', 'gauge'],
+        ['secrets', 'Secrets', 'sparkles'],
+        ['_', 'Données'], ['historique', 'Historique', 'history'], ['sante', 'Santé de la collecte', 'heart-pulse'], ['reglages', 'Réglages', 'settings'],
     ];
     function shell() {
         app.className = 'shell';
         app.innerHTML = `
             <aside class="side" id="side">
                 <a class="side__brand" href="#/apercu"><img src="/assets/img/favicon.svg" alt="">Statistiques</a>
-                <nav class="side__nav">${ROUTES.map(([k, l]) => (k === '_' ? `<p class="side__group mono">${l}</p>`
-                    : `<a href="#/${k}" data-r="${k}">${l}${k === 'direct' ? '<span class="badge" id="live-badge" hidden>0</span>' : ''}</a>`)).join('')}</nav>
+                <nav class="side__nav">${ROUTES.map(([k, l, i]) => (k === '_' ? `<p class="side__group mono">${l}</p>`
+                    : `<a href="#/${k}" data-r="${k}"><span>${ic(i)}${l}</span>${k === 'direct' ? '<span class="badge" id="live-badge" hidden>0</span>' : ''}</a>`)).join('')}</nav>
                 <div class="side__foot">
-                    <a class="mono" href="/" target="_blank" rel="noopener">↗ Voir le site</a>
-                    <span class="mono">${esc(S.me.login)}${S.me.totp ? ' · 2FA ✓' : ''}</span>
-                    <button class="mono" id="logout">Se déconnecter</button>
+                    <a class="mono" href="/" target="_blank" rel="noopener">${ic('external-link')} Voir le site</a>
+                    <span class="mono">${esc(S.me.login)}${S.me.totp ? ` · ${ic('shield-check')} 2FA` : ''}</span>
+                    ${S.me.device ? `<a class="mono" href="#/reglages">${ic(DEV_IC[S.me.device.device] || 'monitor')} ${esc(S.me.device.name || 'Cet appareil (sans nom)')}</a>` : ''}
+                    <button class="mono" id="logout">${ic('log-out')} Se déconnecter</button>
                 </div>
             </aside>
             <div class="main">
@@ -287,7 +298,7 @@
         const [from, to] = range();
         const presets = [['today', 'Aujourd\'hui'], ['7', '7 j'], ['30', '30 j'], ['90', '90 j'], ['365', '12 mois'], ['all', 'Tout']];
         $('#bar').innerHTML = `
-            <button class="side__toggle" id="side-toggle" aria-label="Menu">☰</button>
+            <button class="side__toggle" id="side-toggle" aria-label="Menu">${ic('menu')}</button>
             <h1>${title}</h1>
             ${filters ? `
             <div class="seg" role="group" aria-label="Période">${presets.map(([k, l]) => `<button data-range="${k}" class="${S.f.range === k ? 'is-on' : ''}">${l}</button>`).join('')}</div>
@@ -319,6 +330,11 @@
         const d = await api('overview');
         const k = d.kpi, p = d.prev;
         const me = S.me;
+        const devAlert = (me.new_devices || []).length
+            ? `<div class="banner banner--warn">${ic('shield-check')}<div><b>Nouvel appareil connecté au tableau de bord depuis ta dernière visite :</b>
+                ${me.new_devices.map((d) => `${esc(d.name || `${d.browser || '?'} ${d.browser_v || ''} · ${d.os || '?'}`)} (${devName(d.device)}${d.country ? ', ' + esc(d.country) : ''}, ${dt(d.first_at)})`).join(' ; ')}.
+                Si ce n'est pas toi : <a href="#/reglages">Réglages, Appareils</a>, puis déconnecte-le et change ton mot de passe.</div>
+                <button class="btn btn--sm btn--line" id="dev-ack">${ic('circle-check')} C'est moi</button></div>` : '';
         const news = me.prev_login && (me.new_visits || me.new_campaigns.length)
             ? `<div class="banner"><b>Depuis ta dernière connexion (${dt(me.prev_login)}) :</b> ${n(me.new_visits)} visite${me.new_visits > 1 ? 's' : ''}
                 ${me.new_campaigns.map((c) => `<span class="chip">${esc(c.label)} × ${c.n} · ${ago(c.last)}</span>`).join('')}</div>` : '';
@@ -330,10 +346,12 @@
                 const v = cell[`${wi}-${h}`] || 0;
                 return `<span data-tip="${w} ${h} h : ${v} visite${v > 1 ? 's' : ''}" data-bg="${v ? `rgba(36,48,230,${0.12 + 0.88 * (v / maxGrid)})` : ''}"></span>`;
             }).join('')}`).join('')}</div>`;
-        setView(`${news}
+        setView(`${devAlert}${news}
             <div class="kpis">
                 ${kpi('Visites', n(k.visits), delta(k.visits, p.visits), `${n(k.from_campaign)} via un lien de candidature`)}
-                ${kpi('Visiteurs', n(k.visitors), delta(k.visitors, p.visitors), 'Comptés par jour (aucun suivi d\'un jour à l\'autre)')}
+                ${kpi('Visiteurs', n(k.visitors), delta(k.visitors, p.visitors), 'Comptés par jour, sans identifiant')}
+                ${kpi('Reviennent', k.return_rate == null ? '—' : `${String(k.return_rate).replace('.', ',')} %`, delta(k.return_rate, p.return_rate, { unit: 'pt' }),
+                    `${n(k.returning)} visite${k.returning > 1 ? 's' : ''} de retour${k.camp_return ? ` · ${n(k.camp_return)} candidature${k.camp_return > 1 ? 's' : ''} revenue${k.camp_return > 1 ? 's' : ''} sans le lien` : ''} · <a href="#/retours">détail</a>`)}
                 ${kpi('Durée médiane', dur(k.median_ms), delta(k.median_ms, p.median_ms), `25 % restent plus de ${dur(k.p75_ms)}`)}
                 ${kpi('Visites engagées', `${String(k.engaged).replace('.', ',')} %`, delta(k.engaged, p.engaged, { unit: 'pt' }), '30 s de lecture active, une fiche ouverte ou le formulaire commencé')}
                 ${kpi('Ouvrent une fiche', `${String(k.sheet_rate).replace('.', ',')} %`, delta(k.sheet_rate, p.sheet_rate, { unit: 'pt' }))}
@@ -342,25 +360,27 @@
                 ${kpi('Rebond', `${String(k.bounce).replace('.', ',')} %`, delta(k.bounce, p.bounce, { unit: 'pt', invert: true }), 'Moins de 10 s, aucun clic, moins de la moitié de la page')}
             </div>
             <div class="grid g2">
-                <section class="card span2"><header><h2>Visites par jour</h2><span class="mono muted">${day(d.range[0])} → ${day(d.range[1])} · ${d.range[2]} jours</span></header>
+                <section class="card span2"><header><h2>Visites par jour</h2><span class="mono muted">${day(d.range[0])} au ${day(d.range[1])} · ${d.range[2]} jours</span></header>
                     ${bars(d.series.map((r) => ({ ...r, other: r.visits - r.campaign })), { keys: ['other', 'campaign'], labels: ['Visites', 'Dont candidatures'], line: 'visitors' })}
                     <p class="legend"><span><i data-bg="#2430e6"></i>Visites</span><span><i data-bg="#ff5b2e"></i>Via une candidature</span><span><i data-bg="#0f1013"></i>Visiteurs</span></p>
                 </section>
                 <section class="card"><h2>Provenance</h2>${hbars(d.sources, { label: (r) => `${esc(r.name === 'direct' ? 'Accès direct' : r.name)} <span class="muted mono">${KIND[r.kind] || ''}</span>`, sub: (r) => (+r.conv ? `${r.conv} msg` : '') })}</section>
                 <section class="card"><h2>Projets les plus ouverts</h2>${hbars(d.projects, { label: (r) => esc(pname(r.id)), value: (r) => +r.opens, total: k.visits, sub: (r) => `${r.visits} visites` })}</section>
                 <section class="card span2"><h2>Quand viennent les visiteurs</h2><p class="sub">Heure de Paris, jour de la semaine × heure</p>${heat}</section>
-                <section class="card span2"><header><h2>Dernières visites via une candidature</h2><a class="mono" href="#/candidatures">Toutes les candidatures →</a></header>
+                <section class="card span2"><header><h2>Dernières visites via une candidature</h2><a class="mono" href="#/candidatures">Toutes les candidatures ${ic('arrow-right')}</a></header>
                     ${table([
                         { h: 'Candidature', v: (r) => `<b>${esc(r.label)}</b>${r.company ? `<br><span class="muted">${esc(r.company)}</span>` : ''}` },
                         { h: 'Quand', v: (r) => `${dt(r.started_at)}<br><span class="muted">${ago(r.started_at)}</span>` },
                         { h: 'Durée', r: 1, v: (r) => dur(r.duration_ms) },
                         { h: 'Fiches', r: 1, v: (r) => n(r.sheets) },
-                        { h: 'Appareil', v: (r) => `${flag(r.country)} ${esc(r.device)}` },
+                        { h: 'Appareil', v: (r) => `${flag(r.country)} ${devIc(r.device)}` },
                         { h: 'Message', v: (r) => (+r.converted ? '<span class="chip chip--ok">envoyé</span>' : '') },
                     ], d.campaign_visits, { empty: 'Aucune visite via un lien de candidature sur cette période.', rowAttr: (r) => `class="click" data-visit="${r.id}"` })}
                 </section>
             </div>`);
         bindVisitRows();
+        const ack = $('#dev-ack');
+        if (ack) ack.addEventListener('click', async () => { await api('device_ack', { body: {} }); S.me.new_devices = []; vOverview(); });
     }
 
     /* ------------------------------------------------------------ Détail d'une visite (fenêtre) */
@@ -386,7 +406,7 @@
             case 'prefill': return `bouton « ${esc(PREFILL[e.target] || e.target)} »${e.meta ? ' (' + esc(pname(e.meta)) + ')' : ''}`;
             case 'mail': return `email : ${esc({ reveal: 'affiché', copy: 'copié', open: 'ouvert dans la messagerie' }[e.target] || e.target)}`;
             case 'lang': return `passe le site en ${e.target === 'en' ? 'anglais' : 'français'}${e.meta === 'hint' ? ' (via la bulle)' : ''}`;
-            case 'egg': return `🥚 secret trouvé : ${esc({ tsunami: 'le tsunami', gravity: 'la gravité', hire: 'hire() dans la console' }[e.target] || e.target)}`;
+            case 'egg': return `${ic('egg')} secret trouvé : ${esc({ tsunami: 'le tsunami', gravity: 'la gravité', hire: 'hire() dans la console' }[e.target] || e.target)}`;
             case 'filter': return `filtre : ${esc(filterName(e.target || ''))}`;
             case 'out': return `lien sortant : ${esc(e.target)}`;
             case 'timeline': return `frise : ${esc(e.target)}`;
@@ -409,10 +429,13 @@
         const v = d.visit;
         const dlg = document.createElement('dialog');
         dlg.className = 'card';
-        dlg.innerHTML = `<header><h2>Visite du ${dt(v.started_at)}</h2><button class="btn btn--sm btn--line" data-close>Fermer</button></header>
-            <p class="row">${flag(v.country)} ${esc(regionName(v.country))} · ${esc(v.device)} · ${esc(v.browser || '')} ${esc(v.browser_v || '')} · ${esc(v.os || '')}
+        dlg.innerHTML = `<header><h2>Visite du ${dt(v.started_at)}</h2><button class="btn btn--sm btn--line" data-close>${ic('x')} Fermer</button></header>
+            <p class="row">${flag(v.country)} ${esc(regionName(v.country))} · ${devIc(v.device)} · ${esc(v.browser || '')} ${esc(v.browser_v || '')} · ${esc(v.os || '')}
+                ${v.visit_n ? ` · <span class="chip${+v.visit_n > 1 ? ' chip--blue' : ''}">${ic('repeat')} ${nth(+v.visit_n)}${v.days_since != null && +v.visit_n > 1 ? `, ${+v.days_since} j après la précédente` : ''}</span>` : ''}
+                ${+v.camp_return ? ` · <span class="chip chip--o">${ic('undo-2')} revenue sans le lien</span>` : ''}
                 · ${dur(v.duration_ms)} (actif ${dur(v.active_ms)}) · ${v.max_scroll} % de la page${v.campaign ? ` · <span class="chip chip--blue">${esc(v.campaign)}</span>` : ''}
                 ${v.referrer ? ` · depuis ${esc(v.referrer)}` : ''}${+v.converted ? ' · <span class="chip chip--ok">message envoyé</span>' : ''}</p>
+            ${v.lcp_ms || v.inp_ms ? `<p class="mono muted">Vitesse : ${v.lcp_ms ? `affichage ${n(v.lcp_ms)} ms` : v.load_state && v.load_state !== 'visible' ? 'chargée en arrière-plan' : ''}${v.inp_ms ? ` · clic le plus lent ${n(v.inp_ms)} ms${v.inp_el ? ' sur ' + esc(tname(null, v.inp_el)) : ''}` : ''}</p>` : ''}
             <ol class="timeline">${d.events.filter((e) => e.type !== 'dwell' || +e.value > 3000).map((e) => `<li><span class="t">${clock(e.t_ms)}</span>${describe(e)}</li>`).join('') || '<li>Aucun événement.</li>'}</ol>`;
         dlg.style.maxWidth = '760px'; dlg.style.width = 'calc(100% - 24px)'; dlg.style.maxHeight = '86vh'; dlg.style.margin = 'auto';
         document.body.appendChild(dlg);
@@ -433,13 +456,14 @@
                 <section class="card card--ink"><p class="mono">En ce moment (5 dernières minutes)</p><p class="big num">${d.visits.length}</p></section>
                 <section class="card"><p class="mono muted">Aujourd'hui</p><p class="big num">${n(d.today.visits)}</p><p class="muted">${n(d.today.visitors)} visiteurs · ${n(d.today.converted || 0)} message(s)</p></section>
                 <section class="card"><p class="mono muted">Alerte candidature</p>
-                    <p>${notif === 'granted' ? '<span class="chip chip--ok">activée</span> Une notification apparaît quand un lien de candidature est ouvert, tant qu\'un onglet du tableau de bord reste ouvert.'
-                        : notif === 'unsupported' ? 'Ce navigateur ne gère pas les notifications.' : '<button class="btn btn--sm" id="notif">Me prévenir quand une candidature ouvre le portfolio</button>'}</p>
+                    <p>${notif === 'granted' ? `<span class="chip chip--ok">${ic('bell')} activée</span>` + ' Une notification apparaît quand un lien de candidature est ouvert, tant qu\'un onglet du tableau de bord reste ouvert.'
+                        : notif === 'unsupported' ? 'Ce navigateur ne gère pas les notifications.' : `<button class="btn btn--sm" id="notif">${ic('bell')} Me prévenir quand une candidature ouvre le portfolio</button>`}</p>
                     ${d.last_campaign && d.last_campaign.label ? `<p class="muted mono">Dernière : ${esc(d.last_campaign.label)} · ${ago(d.last_campaign.started_at)}</p>` : ''}</section>
             </div>
             <h2 class="section-title">Visiteurs présents</h2>
             <div class="grid g3">${d.visits.map((v) => `<article class="live-card" data-visit="${v.id}">
-                <p><b>${flag(v.country)} ${esc(regionName(v.country))}</b> · ${esc(v.device)} · ${esc(v.browser || '')}</p>
+                <p><b>${flag(v.country)} ${esc(regionName(v.country))}</b> · ${devIc(v.device)} · ${esc(v.browser || '')}</p>
+                ${+v.visit_n > 1 ? `<p><span class="chip chip--blue">${ic('repeat')} ${nth(+v.visit_n)}${v.days_since != null ? ` · ${+v.days_since} j après` : ''}</span>${+v.camp_return ? ` <span class="chip chip--o">${ic('undo-2')} candidature, sans le lien</span>` : ''}</p>` : ''}
                 <p>Sur : <b>${esc(sname(v.section))}</b> · ${dur(v.duration_ms)} · ${v.max_scroll} %</p>
                 ${v.campaign ? `<p><span class="chip chip--o">${esc(v.campaign)}</span></p>` : `<p class="muted">${esc(KIND[v.ref_kind] || '')}${v.referrer ? ' · ' + esc(v.referrer) : ''}</p>`}
                 ${v.sheets ? `<p class="muted">Fiches : ${v.sheets.split(',').map((s) => esc(pname(s))).join(', ')}</p>` : ''}
@@ -485,10 +509,10 @@
                 <section class="card"><h2>Type de provenance</h2>${hbars(d.kinds, { label: (r) => esc(KIND[r.k] || r.k), total: T, sub: (r) => `${dur(r.avg_ms)}` })}</section>
                 <section class="card"><h2>Sites d'origine</h2>${hbars(d.referrers, { label: (r) => esc(r.k), total: T })}</section>
                 <section class="card"><h2>Campagnes utm_</h2>${hbars(d.utm.filter((r) => r.k), { label: (r) => esc(r.k), total: T, empty: 'Aucun lien utm_ utilisé.' })}</section>
-                <section class="card"><h2>Pays</h2>${hbars(d.countries, { label: (r) => `${flag(r.k)} ${esc(regionName(r.k))}`, total: T, limit: 15 })}</section>
+                <section class="card"><h2>Pays</h2>${hbars(d.countries, { label: (r) => `${flag(r.k === '??' ? null : r.k)} ${esc(regionName(r.k))}`, total: T, limit: 15 })}</section>
                 <section class="card"><h2>Langue du navigateur</h2>${hbars(d.langs, { label: (r) => esc(langName(r.k)), total: T })}
                     <h2 class="section-title">Langue affichée à l'arrivée</h2>${hbars(d.site_langs, { label: (r) => (r.k === 'en' ? 'Anglais' : r.k === 'fr' ? 'Français' : '?'), total: T })}</section>
-                <section class="card"><h2>Appareils</h2>${hbars(d.devices, { label: (r) => esc({ desktop: 'Ordinateur', mobile: 'Mobile', tablet: 'Tablette' }[r.k] || r.k), total: T, sub: (r) => `${dur(r.avg_ms)} · ${r.scroll} %` })}
+                <section class="card"><h2>Appareils</h2>${hbars(d.devices, { label: (r) => devIc(r.k), total: T, sub: (r) => `${dur(r.avg_ms)} · ${r.scroll} %` })}
                     <h2 class="section-title">Largeur de fenêtre</h2>${hbars(d.screens, { label: (r) => esc(r.k), total: T })}</section>
                 <section class="card"><h2>Navigateurs</h2>${hbars(d.browsers, { label: (r) => esc(r.k), total: T })}</section>
                 <section class="card"><h2>Systèmes</h2>${hbars(d.os, { label: (r) => esc(r.k), total: T })}
@@ -576,11 +600,12 @@
             <section class="card" id="camp-list"><header><h2>Tous les liens</h2><label class="row mono"><input type="checkbox" id="show-arch"${showArchived ? ' checked' : ''}> afficher les archivés</label></header>
                 ${table([
                     { h: 'Candidature', v: (c) => `<b>${esc(c.label)}</b>${c.company || c.position ? `<br><span class="muted">${esc([c.company, c.position].filter(Boolean).join(' · '))}</span>` : ''}` },
-                    { h: 'Lien', v: (c) => `<button class="chip chip--blue" data-copy="https://${esc(linkOf(c))}">/${esc(c.code)} ⧉</button><br><span class="mono muted">${esc(CHANNEL[c.channel] || c.channel)}</span>` },
+                    { h: 'Lien', v: (c) => `<button class="chip chip--blue" data-copy="https://${esc(linkOf(c))}">/${esc(c.code)} ${ic('copy')}</button><br><span class="mono muted">${esc(CHANNEL[c.channel] || c.channel)}</span>` },
                     { h: 'État', v: status },
                     { h: 'Clics lien', r: 1, v: (c) => `${n(+c.hits - +c.qr_hits)}${+c.bot_hits ? `<br><span class="muted mono">+${c.bot_hits} aperçus</span>` : ''}` },
                     { h: 'Scans QR', r: 1, v: (c) => n(c.qr_hits) },
                     { h: 'Visites', r: 1, v: (c) => n(c.visits) },
+                    { h: 'Retours', r: 1, v: (c) => (+c.returns ? `<b>${n(c.returns)}</b>${+c.back ? `<br><span class="muted mono">${n(c.back)} sans le lien</span>` : ''}` : '0') },
                     { h: 'Temps total', r: 1, v: (c) => dur(+c.total_ms) },
                     { h: 'Projets vus', r: 1, v: (c) => n(c.projects) },
                     { h: 'Message', v: (c) => (+c.converted ? '<span class="chip chip--ok">reçu</span>' : +c.form_started ? '<span class="chip chip--warn">commencé</span>' : '') },
@@ -621,16 +646,17 @@
         const last = visits[0];
         let advice = '';
         if (!+c.archived && c.channel === 'candidature') {
-            if (!visits.length && sentDays != null && sentDays >= 7) advice = `<div class="advice"><span>⏰</span><div><b>Pas encore ouverte, ${sentDays} jours après l'envoi.</b>Une relance courte est le bon réflexe à ce stade.</div></div>`;
+            if (!visits.length && sentDays != null && sentDays >= 7) advice = `<div class="advice"><span>${ic('alarm-clock')}</span><div><b>Pas encore ouverte, ${sentDays} jours après l'envoi.</b>Une relance courte est le bon réflexe à ce stade.</div></div>`;
             else if (last && !visits.some((v) => +v.converted)) {
                 const tl = d.timeline[last.id] || [];
                 const read = tl.filter((e) => e.type === 'sheet_close').sort((a, b) => b.value - a.value)[0];
-                advice = `<div class="advice"><span>💡</span><div><b>Ouverte ${ago(last.started_at)}, ${dur(+last.duration_ms)} sur le site${read ? `, surtout « ${esc(pname(read.target))} » (${dur(+read.value)})` : ''}.</b>
-                    C'est le bon moment pour relancer${read ? ` en parlant de ${esc(pname(read.target))}` : ''}.</div></div>`;
+                const back = visits.filter((v) => +v.visit_n > 1 && !+v.same_session).length;
+                advice = `<div class="advice"><span>${ic('lightbulb')}</span><div><b>Ouverte ${ago(last.started_at)}, ${dur(+last.duration_ms)} sur le site${read ? `, surtout « ${esc(pname(read.target))} » (${dur(+read.value)})` : ''}${back ? `, et revenue ${back} fois` : ''}.</b>
+                    ${back ? 'Un recruteur qui revient compare souvent les candidats : ' : ''}C'est le bon moment pour relancer${read ? ` en parlant de ${esc(pname(read.target))}` : ''}.</div></div>`;
             }
         }
         setView(`
-            <p class="row"><a class="mono" href="#/candidatures">← Toutes les candidatures</a></p><br>
+            <p class="row"><a class="mono" href="#/candidatures">${ic('arrow-left')} Toutes les candidatures</a></p><br>
             <div class="grid g2">
                 <section class="card"><header><h2>${esc(c.label)}</h2>${status({ ...c, visits: visits.length, last_visit: last && last.started_at })}</header>
                     <p class="muted">${esc([c.company, c.position, CHANNEL[c.channel]].filter(Boolean).join(' · '))}${c.sent_at ? ` · envoyée le ${new Date(c.sent_at + 'T12:00').toLocaleDateString('fr-FR')}` : ''} · créée ${ago(c.created_at)}</p>
@@ -661,7 +687,9 @@
             <section class="card">${d.visits.map((v) => {
                 const tl = d.timeline[v.id] || [];
                 return `<details class="visit"${v === d.visits[0] ? ' open' : ''}><summary><b>${dt(v.started_at)}</b><span class="muted">${ago(v.started_at)}</span>
-                    <span>${flag(v.country)} ${esc(v.device)} · ${esc(v.browser || '')}</span><span>${dur(+v.duration_ms)}</span><span>${v.max_scroll} % de la page</span>
+                    <span>${flag(v.country)} ${devIc(v.device)} · ${esc(v.browser || '')}</span><span>${dur(+v.duration_ms)}</span><span>${v.max_scroll} % de la page</span>
+                    ${+v.visit_n > 1 && !+v.same_session ? `<span class="chip chip--blue">${ic('repeat')} ${nth(+v.visit_n)}${v.days_since != null ? `, ${+v.days_since} j après` : ''}</span>` : ''}
+                    ${+v.camp_return ? `<span class="chip chip--o">${ic('undo-2')} revenue sans le lien</span>` : ''}
                     ${+v.converted ? '<span class="chip chip--ok">message envoyé</span>' : +v.form_started ? '<span class="chip chip--warn">formulaire commencé</span>' : ''}
                     ${+v.is_bot ? '<span class="chip">robot</span>' : ''}<button class="btn btn--sm btn--line" data-visit="${v.id}">Tout le détail</button></summary>
                     <ol class="timeline"><li><span class="t">0:00</span>arrivée</li>${tl.map((e) => `<li><span class="t">${clock(e.t_ms)}</span>${describe(e)}</li>`).join('')}</ol></details>`;
@@ -669,9 +697,9 @@
             <h2 class="section-title">Passages par le lien</h2>
             <section class="card">${table([
                 { h: 'Quand', v: (h) => `${dt(h.at)} <span class="muted">${ago(h.at)}</span>` },
-                { h: 'Via', v: (h) => (+h.is_bot ? `<span class="chip">aperçu ${esc(h.browser)}</span>` : +h.via_qr ? 'QR code' : 'lien') },
+                { h: 'Via', v: (h) => (+h.is_bot ? `<span class="chip">aperçu ${esc(h.browser)}</span>` : +h.via_qr ? `${ic('qr-code')} QR code` : 'lien') },
                 { h: 'Pays', v: (h) => `${flag(h.country)} ${esc(regionName(h.country))}` },
-                { h: 'Appareil', v: (h) => `${esc(h.device)}${+h.is_bot ? '' : ' · ' + esc(h.browser || '')}` },
+                { h: 'Appareil', v: (h) => `${devIc(h.device)}${+h.is_bot ? '' : ' · ' + esc(h.browser || '')}` },
             ], d.hits, { empty: 'Le lien n\'a pas encore été ouvert.' })}</section>`);
         $$('[data-copy]', view()).forEach((b) => b.addEventListener('click', () => copy(b.dataset.copy)));
         $$('[data-visit]', view()).forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); openVisit(b.dataset.visit); }));
@@ -702,7 +730,7 @@
         const exits = Object.fromEntries(d.exits.map((r) => [d.order[+r.bit], +r.n]));
         setView(`
             <div class="grid g2">
-                <section class="card span2"><header><h2>Jusqu'où les visiteurs vont</h2><a class="btn btn--sm btn--line" href="/?heatmap=1&hm_mode=scroll&${hmParams()}" target="_blank" rel="noopener">Voir sur le site ↗</a></header>
+                <section class="card span2"><header><h2>Jusqu'où les visiteurs vont</h2><a class="btn btn--sm btn--line" href="#/chaleur" data-hm-mode="scroll">${ic('flame')} Voir sur le site</a></header>
                     <p class="sub">Part des ${n(T)} visites qui ont vu chaque section, dans l'ordre de la page</p>
                     ${funnel(d.sections.map((s) => ({ label: esc(sname(s.section)), n: s.seen })))}</section>
                 <section class="card"><h2>Temps passé par section</h2><p class="sub">Temps moyen, pour les visites qui l'ont vue</p>
@@ -782,23 +810,12 @@
 
     /* ------------------------------------------------------------ Clics */
     async function vClicks() {
-        filterBar('Clics et carte de chaleur');
+        filterBar('Clics');
         const d = await api('clicks');
-        const open = (dev, mode) => {
-            const url = `/?heatmap=1&hm_mode=${mode}&${hmParams({ hm_device: dev })}`;
-            if (dev === 'mobile') window.open(url, 'heatmap-mobile', 'width=390,height=844'); else window.open(url, '_blank', 'noopener');
-        };
         setView(`
-            <section class="card card--blue"><h2>Carte de chaleur sur le vrai site</h2>
-                <p>Le site s'ouvre avec un calque : chaque clic est replacé sur l'élément cliqué (et non sur des coordonnées d'écran), donc la carte reste juste à toutes les largeurs, même après une modification du site.</p><br>
-                <div class="row">
-                    <button class="btn" data-hm="desktop:click">Clics · ordinateur</button>
-                    <button class="btn" data-hm="mobile:click">Clics · mobile (fenêtre 390 × 844)</button>
-                    <button class="btn" data-hm="all:dead">Clics sans effet</button>
-                    <button class="btn" data-hm="all:rage">Clics répétés</button>
-                    <button class="btn" data-hm="all:scroll">Défilement</button>
-                    <button class="btn" data-hm="all:attention">Attention par section</button>
-                </div></section><br>
+            <section class="card card--blue"><div class="row row--between"><div><h2>${ic('flame')} Voir ces clics sur le site</h2>
+                <p>La carte de chaleur affiche le vrai site avec les clics par-dessus, en largeur ordinateur, tablette ou mobile.</p></div>
+                <a class="btn" href="#/chaleur">${ic('arrow-right')} Ouvrir la carte de chaleur</a></div></section><br>
             <section class="card"><header><h2>Éléments cliqués</h2><span class="mono muted">${n(d.clicks)} clics · ${n(d.total)} visites</span></header>
                 ${table([
                     { h: 'Élément', v: (r) => `<b>${esc(tname(r.section, r.target))}</b><br><span class="sel">${esc(r.target)}</span>` },
@@ -808,9 +825,118 @@
                     { h: 'Mobile', r: 1, v: (r) => pcs(+r.mobile, +r.clicks) },
                     { h: 'Sans effet', r: 1, v: (r) => (+r.dead_ui ? `<span class="down">${n(r.dead_ui)}</span>` : '0') + (+r.dead_text ? `<br><span class="muted">+${r.dead_text} texte</span>` : '') },
                     { h: 'Répétés', r: 1, v: (r) => (+r.rage ? `<span class="down">${n(r.rage)}</span>` : '0') },
+                    { h: '', v: (r) => `<button class="btn btn--sm btn--line" data-hm-focus="${esc(JSON.stringify({ section: r.section, target: r.target, project: r.section === '#sheet' ? r.project : null }))}">${ic('eye')} Sur la carte</button>` },
                 ], d.targets, { sort: true })}</section>`);
-        $$('[data-hm]').forEach((b) => b.addEventListener('click', () => { const [dev, mode] = b.dataset.hm.split(':'); open(dev, mode); }));
+        $$('[data-hm-focus]').forEach((b) => b.addEventListener('click', () => { sessionStorage.setItem('hm-focus', b.dataset.hmFocus); location.hash = '#/chaleur'; }));
     }
+
+    /* ------------------------------------------------------------ Carte de chaleur : le vrai site dans un cadre, avec le calque */
+    const HM_WIDTHS = [['1440', 'Ordinateur', 'monitor', 1440, 900], ['1280', 'Portable', 'laptop', 1280, 800], ['820', 'Tablette', 'tablet', 820, 1180], ['390', 'Mobile', 'smartphone', 390, 844]];
+    const HM_MODES = [['click', 'Clics', 'mouse-pointer-click'], ['dead', 'Clics sans effet', 'circle-x'], ['rage', 'Clics répétés', 'zap'], ['scroll', 'Défilement', 'arrow-down-to-line'], ['attention', 'Attention', 'timer']];
+    const hm = JSON.parse(sessionStorage.getItem('stats-hm') || 'null') || { mode: 'click', width: '1440', device: 'all', radius: 26, labels: true, layer: true };
+    const hmSave = () => sessionStorage.setItem('stats-hm', JSON.stringify(hm));
+    let hmStats = null;
+    addEventListener('message', (e) => {
+        if (e.origin !== location.origin || !e.data || !e.data.hm) return;
+        if (e.data.hm === 'auth') { S.me = null; renderLogin(); return; }
+        if (e.data.hm === 'stats') { hmStats = e.data; renderHmSide(); }
+    });
+    function hmFrame() { return $('#hm-frame'); }
+    function hmApi() { const f = hmFrame(); try { return f && f.contentWindow && f.contentWindow.HM; } catch { return null; } }
+    function hmUrl() {
+        const [from, to] = range();
+        return `/?${new URLSearchParams({ heatmap: '1', hm_embed: '1', hm_mode: hm.mode, hm_from: from, hm_to: to, hm_device: hm.device, hm_radius: hm.radius, hm_labels: hm.labels ? '1' : '0' })}`;
+    }
+    function fitFrame() {
+        const box = $('#hm-stage'), wrap = $('#hm-scale'), f = hmFrame();
+        if (!box || !f) return;
+        const [, , , fw, fh] = HM_WIDTHS.find((x) => x[0] === hm.width);
+        const avail = box.clientWidth - 2, maxH = Math.max(420, innerHeight - box.getBoundingClientRect().top - 24);
+        const k = Math.min(1, avail / fw, maxH / fh);
+        f.style.width = fw + 'px'; f.style.height = fh + 'px';
+        wrap.style.width = Math.round(fw * k) + 'px'; wrap.style.height = Math.round(fh * k) + 'px';
+        f.style.transform = `scale(${k})`;
+        $('#hm-zoom').textContent = `${fw} × ${fh} px · affiché à ${Math.round(k * 100)} %`;
+    }
+    function renderHmSide() {
+        const side = $('#hm-side');
+        if (!side) return;
+        const st = hmStats;
+        const clicks = ['click', 'dead', 'rage'].includes(hm.mode);
+        if (!st) { side.innerHTML = '<p class="muted">Chargement du site…</p>'; return; }
+        const list = st.targets.slice().sort((a, b) => b.n - a.n);
+        const hidden = list.filter((t) => !t.placed);
+        side.innerHTML = `
+            <div class="kpis g2">
+                ${kpi('Visites', n(st.total), '', `${day(st.range[0])} au ${day(st.range[1])}`)}
+                ${clicks ? kpi(hm.mode === 'click' ? 'Clics' : hm.mode === 'dead' ? 'Clics sans effet' : 'Clics répétés', n(st.clicks), '', `${n(st.placed)} placés à ${st.width} px (${pcs(st.placed, st.clicks)})`) : kpi('Largeur', `${st.width} px`, '', '')}
+            </div>
+            <p class="legend-grad"><i></i><span>peu</span><span>beaucoup</span></p>
+            ${clicks ? `<h3 class="section-title">Éléments (${list.length})</h3>
+            <ul class="hm-list">${list.slice(0, 60).map((t) => `<li class="${t.placed ? '' : 'is-off'}"><button data-hm-focus="${esc(JSON.stringify({ section: t.section, target: t.target, project: t.project }))}">
+                <span><b>${esc(tname(t.section, t.target))}</b><small>${esc(sname(t.section))}${t.project ? ' · ' + esc(pname(t.project)) : ''}${t.placed ? '' : ' · non affiché à cette largeur'}</small></span>
+                <span class="num">${n(t.n)}<small>${pcs(t.n, st.clicks)}</small></span></button></li>`).join('') || '<li class="empty">Aucun clic sur cette période.</li>'}</ul>
+            ${hidden.length ? `<p class="note">${ic('info')} ${n(hidden.reduce((s, t) => s + t.n, 0))} clic(s) portent sur des éléments absents à ${st.width} px : bouton menu (mobile), fiche projet fermée, projets repliés. Clique sur l'élément pour l'ouvrir, ou change de largeur.</p>` : ''}`
+            : `<p class="muted">${hm.mode === 'scroll' ? 'Chaque bande de la page est assombrie selon la part des visites qui ne l\'ont pas atteinte ; la ligne orange donne le pourcentage tous les 10 % de la page.' : 'Chaque section est colorée selon le temps moyen passé dessus par visite : du bleu (peu) au rouge (beaucoup).'}</p>`}`;
+        $$('[data-hm-focus]', side).forEach((b) => b.addEventListener('click', () => focusHm(JSON.parse(b.dataset.hmFocus))));
+        applyStyles(side);
+    }
+    function focusHm(t) {
+        const api = hmApi();
+        if (!api) return;
+        const r = api.focus(t);
+        if (r === false) toast('Élément introuvable à cette largeur : essaie une autre largeur.');
+    }
+    async function vHeat() {
+        filterBar('Carte de chaleur');
+        hmStats = null;
+        const pending = sessionStorage.getItem('hm-focus');
+        const modeReq = sessionStorage.getItem('hm-mode');
+        if (modeReq) { hm.mode = modeReq; sessionStorage.removeItem('hm-mode'); hmSave(); }
+        setView(`
+            <div class="hm-bar">
+                <div class="seg" role="group" aria-label="Type de carte">${HM_MODES.map(([k, l, i]) => `<button data-mode="${k}" class="${hm.mode === k ? 'is-on' : ''}">${ic(i)} ${l}</button>`).join('')}</div>
+                <div class="seg" role="group" aria-label="Largeur d'écran">${HM_WIDTHS.map(([k, l, i]) => `<button data-width="${k}" class="${hm.width === k ? 'is-on' : ''}" title="${k} px">${ic(i)} ${l}</button>`).join('')}</div>
+                <label class="ctl">Clics faits sur <select id="hm-device">${[['all', 'tous les appareils'], ['desktop', 'ordinateur'], ['mobile', 'mobile'], ['tablet', 'tablette']].map(([k, l]) => `<option value="${k}"${hm.device === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+                <label class="ctl">Rayon <input type="range" id="hm-radius" min="10" max="60" value="${hm.radius}"></label>
+                <label class="ctl"><input type="checkbox" id="hm-labels"${hm.labels ? ' checked' : ''}> chiffres</label>
+                <label class="ctl"><input type="checkbox" id="hm-layer"${hm.layer ? ' checked' : ''}> calque</label>
+                <button class="btn btn--sm btn--line" id="hm-reload" title="Recharger le site">${ic('refresh-cw')}</button>
+                <a class="btn btn--sm btn--line" id="hm-full" target="_blank" rel="noopener">${ic('external-link')} Plein écran</a>
+            </div>
+            <div class="hm">
+                <div class="hm__stage" id="hm-stage"><p class="mono muted" id="hm-zoom"></p><div class="hm__scale" id="hm-scale"><iframe id="hm-frame" title="Le site avec la carte de chaleur" src="${esc(hmUrl())}"></iframe></div></div>
+                <aside class="hm__side card" id="hm-side"></aside>
+            </div>`);
+        renderHmSide();
+        const f = hmFrame();
+        const sync = () => { const a = hmApi(); if (a) a.set({ mode: hm.mode, device: hm.device, radius: +hm.radius, labels: hm.labels, visible: hm.layer }); };
+        f.addEventListener('load', () => {
+            sync();
+            const want = sessionStorage.getItem('hm-focus');
+            if (want) { sessionStorage.removeItem('hm-focus'); setTimeout(() => focusHm(JSON.parse(want)), 900); }
+        });
+        if (pending && hm.mode !== 'click') { hm.mode = 'click'; hmSave(); }
+        $('#hm-full').href = hmUrl().replace('&hm_embed=1', '');
+        fitFrame();
+        $$('.hm-bar [data-mode]').forEach((b) => b.addEventListener('click', () => {
+            hm.mode = b.dataset.mode; hmSave(); hmStats = null;
+            $$('.hm-bar [data-mode]').forEach((x) => x.classList.toggle('is-on', x === b));
+            renderHmSide(); sync(); $('#hm-full').href = hmUrl().replace('&hm_embed=1', '');
+        }));
+        $$('.hm-bar [data-width]').forEach((b) => b.addEventListener('click', () => {
+            hm.width = b.dataset.width; hmSave(); hmStats = null;
+            $$('.hm-bar [data-width]').forEach((x) => x.classList.toggle('is-on', x === b));
+            fitFrame(); renderHmSide();
+        }));
+        $('#hm-device').addEventListener('change', (e) => { hm.device = e.target.value; hmSave(); hmStats = null; renderHmSide(); sync(); });
+        $('#hm-radius').addEventListener('input', (e) => { hm.radius = +e.target.value; hmSave(); sync(); });
+        $('#hm-labels').addEventListener('change', (e) => { hm.labels = e.target.checked; hmSave(); sync(); });
+        $('#hm-layer').addEventListener('change', (e) => { hm.layer = e.target.checked; hmSave(); sync(); });
+        $('#hm-reload').addEventListener('click', () => { hmStats = null; renderHmSide(); f.src = hmUrl(); });
+    }
+    addEventListener('resize', () => { if (location.hash.startsWith('#/chaleur')) fitFrame(); });
+    document.addEventListener('click', (e) => { const a = e.target.closest('[data-hm-mode]'); if (a) sessionStorage.setItem('hm-mode', a.dataset.hmMode); });
 
     /* ------------------------------------------------------------ Frictions */
     async function vFrictions() {
@@ -824,7 +950,7 @@
                 ${kpi('Erreurs JavaScript', n(d.errors.reduce((s, r) => s + +r.n, 0)), '', `${n(d.errors.length)} erreur(s) différente(s)`)}
                 ${kpi('Chargements lents', n(d.slow), '', `${pcs(d.slow, d.total)} des visites · plus grand élément affiché après 4 s`)}
             </div>
-            ${d.video_wanted.length ? `<div class="advice"><span>🎬</span><div><b>Des visiteurs essaient de lancer des vidéos qui n'existent pas encore :</b>
+            ${d.video_wanted.length ? `<div class="advice"><span>${ic('clapperboard')}</span><div><b>Des visiteurs essaient de lancer des vidéos qui n'existent pas encore :</b>
                 ${d.video_wanted.map((v) => `${esc(pname(v.id))} (${v.visits} visite${v.visits > 1 ? 's' : ''})`).join(', ')}. Ce sont les vidéos à tourner en premier (voir docs/VIDEOS.md).</div></div><br>` : ''}
             <div class="grid g2">
                 <section class="card"><h2>Clics sans effet sur des éléments d'interface</h2><p class="sub">Les visiteurs pensent que c'est cliquable : à rendre cliquable ou à clarifier</p>
@@ -834,27 +960,118 @@
                 <section class="card span2"><h2>Erreurs JavaScript</h2>${table([
                     { h: 'Message', v: (r) => `<span class="sel">${esc(r.message)}</span>` }, { h: 'Fichier', v: (r) => esc(`${r.file || '?'}:${r.line || '?'}`) },
                     { h: 'Fois', r: 1, v: (r) => n(r.n) }, { h: 'Visites', r: 1, v: (r) => n(r.visits) }, { h: 'Navigateurs', v: (r) => esc(r.browsers || '') }, { h: 'Dernière', v: (r) => ago(r.last) },
-                ], d.errors, { empty: 'Aucune erreur JavaScript. 👌' })}</section>
+                ], d.errors, { empty: `${ic('circle-check')} Aucune erreur JavaScript.` })}</section>
             </div>`);
     }
 
     /* ------------------------------------------------------------ Vitesse */
     async function vPerf() {
         filterBar('Vitesse réelle');
-        const d = await api('perf');
-        const NAMES = { lcp: ['Plus grand élément affiché (LCP)', 'ms'], inp: ['Réactivité aux clics (INP)', 'ms'], cls: ['Stabilité visuelle (CLS)', ''], fcp: ['Premier affichage (FCP)', 'ms'], ttfb: ['Réponse du serveur (TTFB)', 'ms'] };
+        const legacy = sessionStorage.getItem('perf-legacy') === '1';
+        const d = await api('perf', { params: qs(legacy ? { legacy: 1 } : {}) });
+        const NAMES = { lcp: ['Affichage du contenu principal (LCP)', 'gauge'], inp: ['Réaction aux clics (INP)', 'mouse-pointer-click'], cls: ['Stabilité de la mise en page (CLS)', 'layers'],
+            fcp: ['Premier affichage (FCP)', 'eye'], ttfb: ['Réponse du serveur (TTFB)', 'zap'] };
         const fmt = (m, v) => (v == null ? '—' : m === 'cls' ? (v / 1000).toFixed(3).replace('.', ',') : `${n(v)} ms`);
         const rate = (m, v) => { const [g, p] = d.thresholds[m]; return v == null ? '' : v <= g ? 'chip--ok' : v <= p ? 'chip--warn' : 'chip--bad'; };
+        const verdict = (m, v) => { const [g, p] = d.thresholds[m]; return v == null ? '' : v <= g ? 'bon' : v <= p ? 'à améliorer' : 'mauvais'; };
+        const st = d.states || {};
+        const off = (st.hidden || 0) + (st.prerender || 0);
         const devs = Object.keys(d.devices);
-        setView(`${devs.length ? devs.map((dev) => `<h2 class="section-title">${esc({ all: 'Tous les appareils', desktop: 'Ordinateur', mobile: 'Mobile', tablet: 'Tablette' }[dev])}</h2>
-            <div class="grid g4">${Object.entries(d.devices[dev]).map(([m, s]) => `<section class="card vital">
-                <p class="mono muted">${NAMES[m][0]}</p><p class="vital__v"><span class="chip ${rate(m, s.p75)}">${fmt(m, s.p75)}</span></p>
-                <p class="muted">75 % des visites font mieux · médiane ${fmt(m, s.p50)} · 95 % : ${fmt(m, s.p95)}</p>
+        const card = (m, s) => `<section class="card vital">
+                <p class="mono muted">${ic(NAMES[m][1])} ${NAMES[m][0]}</p><p class="vital__v"><span class="chip ${rate(m, s.p75)}">${fmt(m, s.p75)}</span> <span class="muted">${verdict(m, s.p75)}</span></p>
+                <p class="muted">75 % des visites font mieux · médiane ${fmt(m, s.p50)} · pire ${fmt(m, s.max)}</p>
                 <div class="vital__bar"><i data-w="${s.good ?? 0}"></i><i data-w="${s.good == null ? 0 : 100 - s.good - s.poor}"></i><i data-w="${s.poor ?? 0}"></i></div>
-                <p class="mono muted">${s.good ?? '—'} % bon · ${s.poor ?? '—'} % mauvais · ${n(s.n)} mesures</p></section>`).join('')}</div>`).join('') : '<p class="empty">Aucune mesure sur cette période.</p>'}
-            <div class="grid g2"><section class="card"><h2>LCP par jour (75ᵉ centile)</h2>${bars(d.trend.map((r) => ({ ...r, v: r.p75 })), { keys: ['v'], labels: ['LCP p75 (ms)'] })}</section>
-            <section class="card"><h2>LCP par navigateur</h2>${table([{ h: 'Navigateur', v: (r) => esc(r.browser) }, { h: 'p75', r: 1, v: (r) => fmt('lcp', r.p75) }, { h: 'Mesures', r: 1, v: (r) => n(r.n) }], d.browsers)}
-                <p class="muted">Seuils Google : LCP bon ≤ 2 500 ms, INP ≤ 200 ms, CLS ≤ 0,1, FCP ≤ 1 800 ms, TTFB ≤ 800 ms.</p></section></div>`);
+                <p class="mono muted">${s.good ?? '—'} % bon · ${s.poor ?? '—'} % mauvais · ${n(s.n)} mesure${s.n > 1 ? 's' : ''}</p></section>`;
+        const phases = (r) => {
+            const t = (+r.wait || 0) + (+r.code || 0) + (+r.paint || 0) || 1;
+            return `<div class="phases" data-tip="Attente : ${n(r.wait)} ms\nCode : ${n(r.code)} ms\nAffichage : ${n(r.paint)} ms"><i class="ph-w" data-w="${(r.wait / t) * 100}"></i><i class="ph-c" data-w="${(r.code / t) * 100}"></i><i class="ph-p" data-w="${(r.paint / t) * 100}"></i></div>`;
+        };
+        const buildName = (b) => (b === '?' || !b ? 'avant le suivi des versions' : b);
+        setView(`
+            <div class="note">${ic('info')} <b>Ce que mesure cette page :</b> les temps vécus par les vrais visiteurs, appareil par appareil.
+                Une page ouverte en arrière-plan (nouvel onglet, aperçu préchargé par Instagram ou Facebook) n'a pas de temps de chargement : il mesurerait le moment où l'onglet est regardé, pas le site.
+                ${off ? `<br><b>${n(off)}</b> visite${off > 1 ? 's' : ''} écartée${off > 1 ? 's' : ''} des temps de chargement sur la période (${n(st.hidden || 0)} en arrière-plan, ${n(st.prerender || 0)} préchargée${(st.prerender || 0) > 1 ? 's' : ''}).` : ''}
+                ${st.legacy ? `<br>${n(st.legacy)} visite${st.legacy > 1 ? 's' : ''} d'avant le 13/12/2026, quand cet état n'était pas relevé : ${legacy ? '<b>incluses</b>' : '<b>écartées</b>'} des temps de chargement.
+                    <button class="btn btn--sm btn--line" id="perf-legacy">${legacy ? 'Les écarter' : 'Les inclure quand même'}</button>` : ''}</div><br>
+            ${devs.length ? devs.map((dev) => `<h2 class="section-title">${dev === 'all' ? 'Tous les appareils' : devIc(dev)}</h2>
+                <div class="grid g5">${Object.entries(d.devices[dev]).map(([m, s]) => card(m, s)).join('')}</div>`).join('') : '<p class="empty">Aucune mesure sur cette période.</p>'}
+            <div class="grid g2">
+                <section class="card span2"><h2>${ic('mouse-pointer-click')} Ce qui rend les clics lents</h2>
+                    <p class="sub">Pour chaque visite, l'interaction la plus lente et l'élément touché. Attente : le navigateur était occupé ; code : le travail lancé par le clic ; affichage : le calcul de la nouvelle image.</p>
+                    ${table([
+                        { h: 'Élément', v: (r) => `<b>${esc(tname(null, r.el))}</b><br><span class="sel">${esc(r.el)}</span>` },
+                        { h: 'Geste', v: (r) => esc(r.ev || '') },
+                        { h: 'Mesures', r: 1, v: (r) => `${n(r.n)}${r.mobile ? `<br><span class="muted mono">${n(r.mobile)} mobile</span>` : ''}` },
+                        { h: '75 %', r: 1, v: (r) => `<span class="chip ${rate('inp', r.p75)}">${fmt('inp', r.p75)}</span>` },
+                        { h: 'Pire', r: 1, v: (r) => fmt('inp', r.max) },
+                        { h: 'Attente · code · affichage', v: (r) => `${phases(r)}<span class="mono muted">${n(r.wait)} · ${n(r.code)} · ${n(r.paint)} ms</span>` },
+                    ], d.inp_elements, { empty: 'Aucune interaction de plus de 16 ms mesurée.', sort: true })}</section>
+                <section class="card"><h2>${ic('gauge')} Plus grand élément affiché</h2><p class="sub">L'élément qui fixe le LCP, et son 75e centile</p>
+                    ${table([{ h: 'Élément', v: (r) => (r.el === '?' ? '<span class="muted">non relevé</span>' : `${esc(tname(null, r.el))}<br><span class="sel">${esc(r.el)}</span>`) },
+                        { h: 'Visites', r: 1, v: (r) => n(r.n) }, { h: 'LCP 75 %', r: 1, v: (r) => `<span class="chip ${rate('lcp', r.p75)}">${fmt('lcp', r.p75)}</span>` }], d.lcp_elements, { empty: 'Aucune mesure.' })}</section>
+                <section class="card"><h2>${ic('history')} Par version du site</h2><p class="sub">Chaque mise en ligne a son numéro : on voit l'effet d'une correction</p>
+                    ${table([{ h: 'Version', v: (r) => `<span class="sel">${esc(buildName(r.k))}</span><br><span class="muted mono">${dt(r.first)} au ${dt(r.last)}</span>` },
+                        { h: 'Visites', r: 1, v: (r) => n(r.n) }, { h: 'LCP', r: 1, v: (r) => fmt('lcp', r.lcp) }, { h: 'INP', r: 1, v: (r) => fmt('inp', r.inp) }, { h: 'CLS', r: 1, v: (r) => fmt('cls', r.cls) }], d.builds)}</section>
+                <section class="card"><h2>LCP par jour (75 %)</h2>${bars(d.trend.map((r) => ({ ...r, v: r.lcp })), { keys: ['v'], labels: ['LCP 75 % (ms)'], h: 150 })}</section>
+                <section class="card"><h2>INP par jour (75 %)</h2>${bars(d.trend.map((r) => ({ ...r, v: r.inp })), { keys: ['v'], labels: ['INP 75 % (ms)'], h: 150 })}</section>
+                <section class="card span2"><h2>${ic('triangle-alert')} Les mesures les plus lentes</h2><p class="sub">Classées par écart au seuil « bon » de Google ; clique pour voir la visite</p>
+                    ${table([
+                        { h: 'Quand', v: (r) => `${dt(r.started_at)}<br><span class="muted">${ago(r.started_at)}</span>` },
+                        { h: 'Visiteur', v: (r) => `${flag(r.country)} ${devIc(r.device)}<br><span class="muted">${esc(r.browser || '?')} ${esc(r.browser_v || '')} · ${esc(r.os || '')}</span>` },
+                        { h: 'Venu de', v: (r) => esc(r.referrer || 'accès direct') + (r.connection ? `<br><span class="muted mono">${esc(r.connection)}</span>` : '') },
+                        { h: 'LCP', r: 1, v: (r) => (r.lcp == null ? `<span class="muted">${r.load_state && r.load_state !== 'visible' ? 'arrière-plan' : '—'}</span>` : `<span class="chip ${rate('lcp', r.lcp)}">${fmt('lcp', r.lcp)}</span>`) },
+                        { h: 'INP', r: 1, v: (r) => (r.inp == null ? '—' : `<span class="chip ${rate('inp', r.inp)}">${fmt('inp', r.inp)}</span>${r.inp_el ? `<br><span class="muted">${esc(tname(null, r.inp_el))}</span>` : ''}`) },
+                        { h: 'CLS', r: 1, v: (r) => (r.cls == null ? '—' : `<span class="chip ${rate('cls', r.cls)}">${fmt('cls', r.cls)}</span>`) },
+                        { h: 'Serveur', r: 1, v: (r) => fmt('ttfb', r.ttfb) },
+                    ], d.worst, { empty: 'Aucune mesure.', rowAttr: (r) => `class="click" data-visit="${r.id}"` })}</section>
+                <section class="card"><h2>Par navigateur</h2>${table([{ h: 'Navigateur', v: (r) => esc(r.k) }, { h: 'Visites', r: 1, v: (r) => n(r.n) }, { h: 'LCP', r: 1, v: (r) => fmt('lcp', r.lcp) }, { h: 'INP', r: 1, v: (r) => fmt('inp', r.inp) }], d.browsers)}</section>
+                <section class="card"><h2>Par réseau</h2>${table([{ h: 'Réseau annoncé', v: (r) => esc(r.k === '?' ? 'inconnu (Safari, Firefox)' : r.k) }, { h: 'Visites', r: 1, v: (r) => n(r.n) }, { h: 'LCP', r: 1, v: (r) => fmt('lcp', r.lcp) }, { h: 'Serveur', r: 1, v: (r) => fmt('ttfb', r.ttfb) }], d.connections)}
+                    <p class="muted">Seuils Google (75 % des visites) : LCP bon jusqu'à 2 500 ms, INP 200 ms, CLS 0,1, FCP 1 800 ms, TTFB 800 ms.</p></section>
+            </div>`);
+        const lg = $('#perf-legacy');
+        if (lg) lg.addEventListener('click', () => { sessionStorage.setItem('perf-legacy', legacy ? '0' : '1'); vPerf(); });
+        bindVisitRows();
+    }
+
+    /* ------------------------------------------------------------ Retours */
+    async function vReturns() {
+        filterBar('Retours');
+        const d = await api('returns');
+        const t = d.total, counted = +t.counted || 0;
+        const rate = counted ? pcs(+t.returning, counted) : '—';
+        const c = d.compare;
+        const row = (label, f, l) => `<tr><td>${label}</td><td class="r">${f}</td><td class="r">${l}</td></tr>`;
+        setView(`
+            <div class="note">${ic('info')} Chaque navigateur garde un petit compteur sans identifiant (nombre de visites, jour de la dernière, code du lien de candidature pendant 90 jours).
+                Une visite reprise moins de 30 min après la précédente est la même visite. Compté depuis le 13/12/2026${+t.visits - counted > 0 ? ` : ${n(+t.visits - counted)} visite${+t.visits - counted > 1 ? 's' : ''} de la période sans compteur (plus anciennes, ou navigateur qui bloque le stockage)` : ''}.</div><br>
+            <div class="kpis">
+                ${kpi('Visites de retour', n(t.returning), '', `${rate} des visites comptées`, 'repeat')}
+                ${kpi('Premières visites', n(t.first), '', `${pcs(+t.first, counted)} des visites comptées`, 'user-round-check')}
+                ${kpi('Candidatures revenues sans le lien', n(t.camp_return), '', 'le recruteur a retapé l\'adresse ou l\'a retrouvée dans son historique', 'undo-2')}
+                ${kpi('Rechargements écartés', n(d.reloads), '', 'pages rechargées dans les 30 min : pas un retour', 'refresh-cw')}
+            </div>
+            <div class="grid g2">
+                <section class="card span2"><h2>Nouveaux et revenants par jour</h2>
+                    ${bars(d.series.map((r) => ({ ...r, first: +r.first, returning: +r.returning })), { keys: ['first', 'returning'], labels: ['Premières visites', 'Retours'] })}
+                    <p class="legend"><span><i data-bg="#2430e6"></i>Premières visites</span><span><i data-bg="#ff5b2e"></i>Retours</span></p></section>
+                <section class="card"><h2>Rang de la visite</h2>${hbars(d.rank, { label: (r) => esc(r.k), total: counted, empty: 'Pas encore de visite comptée.' })}</section>
+                <section class="card"><h2>Délai avant de revenir</h2>${hbars(d.gap, { label: (r) => esc(r.k), empty: 'Personne n\'est encore revenu.' })}</section>
+                <section class="card"><h2>Nouveaux et revenants comparés</h2><div class="table-wrap"><table><thead><tr><th></th><th class="r">Premières visites</th><th class="r">Retours</th></tr></thead><tbody>
+                    ${row('Visites', n(c.first.n), n(c.returning.n))}
+                    ${row('Durée médiane', dur(c.first.median_ms), dur(c.returning.median_ms))}
+                    ${row('Défilement moyen', c.first.n ? c.first.scroll + ' %' : '—', c.returning.n ? c.returning.scroll + ' %' : '—')}
+                    ${row('Ouvrent une fiche', pcs(c.first.sheets, c.first.n), pcs(c.returning.sheets, c.returning.n))}
+                    ${row('Envoient un message', pcs(c.first.conv, c.first.n), pcs(c.returning.conv, c.returning.n))}
+                </tbody></table></div></section>
+                <section class="card"><h2>Taux de retour par provenance</h2>${table([{ h: 'Provenance', v: (r) => esc(KIND[r.k] || r.k) }, { h: 'Visites', r: 1, v: (r) => n(r.n) },
+                    { h: 'Retours', r: 1, v: (r) => n(r.returning) }, { h: 'Taux', r: 1, v: (r) => pcs(+r.returning, +r.n) }], d.kinds, { empty: 'Pas encore de visite comptée.' })}</section>
+                <section class="card span2"><h2>${ic('briefcase')} Candidatures qui reviennent</h2><p class="sub">Un recruteur qui revient compare souvent les candidats : bon moment pour relancer</p>
+                    ${table([{ h: 'Candidature', v: (r) => `<b>${esc(r.label)}</b>${r.company ? `<br><span class="muted">${esc(r.company)}</span>` : ''}` },
+                        { h: 'Visites', r: 1, v: (r) => n(r.visits) }, { h: 'Retours', r: 1, v: (r) => n(r.returns) }, { h: 'Sans le lien', r: 1, v: (r) => n(r.back) },
+                        { h: 'Visites au plus', r: 1, v: (r) => nth(+r.max_n) }, { h: 'Dernier retour', v: (r) => `${dt(r.last_return)}<br><span class="muted">${ago(r.last_return)}</span>` }],
+                        d.campaigns, { empty: 'Aucune candidature n\'est encore revenue.', rowAttr: (r) => `class="click" data-camp="${r.id}"` })}</section>
+            </div>`);
+        $$('[data-camp]', view()).forEach((tr) => tr.addEventListener('click', () => { location.hash = '#/candidatures/' + tr.dataset.camp; }));
     }
 
     /* ------------------------------------------------------------ Secrets */
@@ -866,16 +1083,16 @@
         const desk = T - d.mobile_visits;
         setView(`
             <div class="kpis">
-                ${kpi('🌊 Tsunami vu', n(d.tsunami), '', `${pcs(d.tsunami, T)} des visites ont changé de langue`)}
-                ${kpi('🪐 Gravité (code Konami)', n(d.gravity), '', `${pcs(d.gravity, desk)} des visites sur ordinateur`)}
-                ${kpi('⌨️ hire() dans la console', n(d.hire), '', `${pcs(d.hire, T)} des visites`)}
-                ${kpi('🔐 Démo de chiffrement', n(d.crypto), '', `${pcs(d.crypto, T)} ont tapé dans la démo`)}
+                ${kpi('Tsunami vu', n(d.tsunami), '', `${pcs(d.tsunami, T)} des visites ont changé de langue`, 'waves')}
+                ${kpi('Gravité (code Konami)', n(d.gravity), '', `${pcs(d.gravity, desk)} des visites sur ordinateur`, 'orbit')}
+                ${kpi('hire() dans la console', n(d.hire), '', `${pcs(d.hire, T)} des visites`, 'terminal')}
+                ${kpi('Démo de chiffrement', n(d.crypto), '', `${pcs(d.crypto, T)} ont tapé dans la démo`, 'lock')}
             </div>
             <div class="grid g3">
                 <section class="card"><h2>Secrets trouvés par visite</h2>${hbars(d.found.map((r) => ({ k: r.k, n: r.n })), { label: (r) => `${r.k} secret${r.k > 1 ? 's' : ''}`, total: T })}</section>
                 <section class="card"><h2>Gravité</h2><p>Parties : <b>${n(g.n)}</b></p><p>Durée moyenne : <b>${dur(g.avg_ms)}</b> (record ${dur(g.max_ms)})</p>
                     <p>Blocs lancés : <b>${g.avg_throws ?? '—'}</b> en moyenne, record <b>${n(g.max_throws)}</b></p></section>
-                <section class="card"><h2>Changements de langue</h2>${hbars(d.lang, { label: (r) => `${r.k === 'en' ? 'FR → EN' : 'EN → FR'} <span class="muted">${r.src === 'hint' ? 'via la bulle' : 'bouton'}</span>` })}
+                <section class="card"><h2>Changements de langue</h2>${hbars(d.lang, { label: (r) => `${r.k === 'en' ? `FR ${ic('arrow-right')} EN` : `EN ${ic('arrow-right')} FR`} <span class="muted">${r.src === 'hint' ? 'via la bulle' : 'bouton'}</span>` })}
                     <p class="muted">Bulle affichée ${n(hint.shown || 0)} fois · cliquée ${n(hint.go || 0)} (${pcs(hint.go || 0, hint.shown || 0)}) · fermée ${n(hint.close || 0)}</p></section>
                 <section class="card"><h2>Petits gestes</h2><p>Texte copié : <b>${n(d.copy)}</b> visites</p><p>Menu mobile ouvert : <b>${n(d.menu)}</b> (${pcs(d.menu, d.mobile_visits)} des visites mobiles)</p></section>
             </div>`);
@@ -908,7 +1125,7 @@
                 ${kpi('Taille de la base', `${String(Math.round(tot * 10) / 10).replace('.', ',')} Mo`, '', `données depuis le ${d.oldest ? new Date(d.oldest + 'T12:00').toLocaleDateString('fr-FR') : '—'}`)}
             </div>
             <div class="grid g2">
-                <section class="card"><h2>Envois refusés par raison</h2>${hbars(Object.values(d.rejects.reduce((a, r) => { a[r.reason] = a[r.reason] || { k: r.reason, n: 0 }; a[r.reason].n += +r.n; return a; }, {})), { label: (r) => esc(REASONS[r.k] || r.k), orange: true, empty: 'Aucun envoi refusé. 👌' })}</section>
+                <section class="card"><h2>Envois refusés par raison</h2>${hbars(Object.values(d.rejects.reduce((a, r) => { a[r.reason] = a[r.reason] || { k: r.reason, n: 0 }; a[r.reason].n += +r.n; return a; }, {})), { label: (r) => esc(REASONS[r.k] || r.k), orange: true, empty: `${ic('circle-check')} Aucun envoi refusé.` })}</section>
                 <section class="card"><h2>Robots reconnus</h2>${hbars(d.bots, { label: (r) => esc(r.reason), empty: 'Aucun robot.' })}</section>
                 <section class="card"><h2>Tables</h2>${table([{ h: 'Table', v: (r) => `<span class="sel">${esc(r.t)}</span>` }, { h: 'Lignes', r: 1, v: (r) => n(r.n) }, { h: 'Mo', r: 1, v: (r) => esc(r.mb) }], d.tables)}</section>
                 <section class="card"><h2>Fonctionnement</h2>
@@ -924,7 +1141,13 @@
     /* ------------------------------------------------------------ Réglages */
     async function vSettings() {
         filterBar('Réglages', { filters: false });
-        const log = await api('log', { params: '' });
+        const [log, dv] = await Promise.all([api('log', { params: '' }), api('devices', { params: '' })]);
+        const ACTIONS = { login: 'Connexion', login_fail: 'Échec de connexion', totp_fail: 'Code 2FA refusé', logout: 'Déconnexion', device_new: 'Nouvel appareil',
+            device_rename: 'Appareil renommé', device_revoke: 'Appareil déconnecté', device_forget: 'Appareil oublié', totp_on: '2FA activée', totp_off: '2FA désactivée',
+            password: 'Mot de passe changé', admin_new: 'Compte créé', nightly: 'Tâche de nuit', purge: 'Suppression de données', export: 'Export CSV',
+            campaign_new: 'Lien créé', campaign_edit: 'Lien modifié', campaign_archive: 'Lien archivé', campaign_delete: 'Lien supprimé' };
+        const devLabel = (x) => `${esc(x.browser || 'Navigateur inconnu')} ${esc(x.browser_v || '')} · ${esc(x.os || '?')}`;
+        const others = dv.devices.filter((x) => !x.current && !x.revoked_at).length;
         const excluded = localStorage.getItem('nostats') === '1';
         setView(`
             <div class="grid g2">
@@ -945,8 +1168,48 @@
                     <label class="row"><input type="checkbox" name="bots_only"> seulement les robots</label>
                     <div class="field"><label>Tape SUPPRIMER pour confirmer</label><input name="confirm" required pattern="SUPPRIMER"></div>
                     <button class="btn btn--sm btn--bad">Supprimer</button><p class="err" id="purge-msg"></p></form></section>
-                <section class="card span2"><h2>Journal</h2>${table([{ h: 'Quand', v: (r) => dt(r.at) }, { h: 'Action', v: (r) => `<span class="sel">${esc(r.action)}</span>` }, { h: 'Détail', v: (r) => esc(r.detail || '') }], log.log)}</section>
+                <section class="card span2" id="devices"><header><h2>${ic('monitor')} Appareils connectés au tableau de bord</h2>
+                    ${others ? `<button class="btn btn--sm btn--bad" id="dev-others">${ic('unplug')} Déconnecter les ${others} autre${others > 1 ? 's' : ''}</button>` : ''}</header>
+                    <p class="sub">Chaque navigateur qui se connecte reçoit un cookie d'appareil (${dv.cookie_days} jours ; seule son empreinte est gardée). Donne-leur un nom pour les reconnaître ;
+                        « Déconnecter » ferme ses sessions à la requête suivante, il devra repasser mot de passe et code.</p>
+                    ${table([
+                        { h: 'Nom', v: (x) => `<form class="dev-name" data-id="${x.id}"><input name="name" maxlength="40" value="${esc(x.name || '')}" placeholder="${x.current ? 'Ex. : PC fixe' : 'Sans nom'}" aria-label="Nom de l'appareil"${x.revoked_at ? ' disabled' : ''}><button class="btn btn--sm btn--line" title="Enregistrer le nom"${x.revoked_at ? ' disabled' : ''}>${ic('pencil')}</button></form>` },
+                        { h: 'Appareil', v: (x) => `${devIc(x.device)}<br><span class="muted">${devLabel(x)}</span>` },
+                        { h: 'Pays', v: (x) => (x.country ? `${flag(x.country)} ${esc(regionName(x.country))}` : '—') },
+                        { h: 'Première connexion', v: (x) => dt(x.first_at) },
+                        { h: 'Dernière activité', v: (x) => `${dt(x.last_at)}<br><span class="muted">${ago(x.last_at)}</span>` },
+                        { h: 'Connexions', r: 1, v: (x) => `${n(x.logins)}<br><span class="muted mono">${n(x.requests)} requêtes</span>` },
+                        { h: 'État', v: (x) => (x.revoked_at ? `<span class="chip">déconnecté ${ago(x.revoked_at)}</span>` : x.current ? `<span class="chip chip--ok">${ic('map-pin')} cet appareil</span>` : '<span class="chip chip--blue">autorisé</span>') },
+                        { h: '', v: (x) => (x.revoked_at ? `<button class="btn btn--sm btn--line" data-forget="${x.id}">${ic('trash-2')} Oublier</button>`
+                            : `<button class="btn btn--sm btn--bad" data-revoke="${x.id}">${ic('unplug')} Déconnecter</button>`) },
+                    ], dv.devices, { empty: 'Aucun appareil enregistré.' })}
+                    ${dv.fails.length ? `<h3 class="section-title">${ic('triangle-alert')} Échecs de connexion (30 jours)</h3>${table([{ h: 'Quand', v: (x) => `${dt(x.at)} <span class="muted">${ago(x.at)}</span>` },
+                        { h: 'Étape', v: (x) => (x.action === 'totp_fail' ? 'code à 6 chiffres' : 'mot de passe') }, { h: 'Depuis', v: (x) => esc(x.detail || '?') }], dv.fails)}` : `<p class="muted">${ic('circle-check')} Aucun échec de connexion depuis 30 jours.</p>`}
+                </section>
+                <section class="card span2"><h2>${ic('history')} Journal</h2>${table([{ h: 'Quand', v: (r) => dt(r.at) }, { h: 'Action', v: (r) => esc(ACTIONS[r.action] || r.action) }, { h: 'Détail', v: (r) => esc(r.detail || '') }], log.log)}</section>
             </div>`);
+        $$('.dev-name').forEach((f) => f.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                await api('device_rename', { body: { id: +f.dataset.id, name: f.elements.name.value } });
+                toast('Nom enregistré');
+                const me = await api('me', { params: '' }); S.me = { ...S.me, ...me }; shell(); await route();
+            } catch { toast('Nom trop long (40 caractères au plus).'); }
+        }));
+        $$('[data-revoke]').forEach((b) => b.addEventListener('click', async () => {
+            const x = dv.devices.find((d) => String(d.id) === b.dataset.revoke);
+            if (!confirm(x.current ? 'Déconnecter cet appareil ? Tu devras te reconnecter.' : `Déconnecter « ${x.name || `${x.browser || '?'} · ${x.os || '?'}`} » ?`)) return;
+            const res = await api('device_revoke', { body: { id: x.id } });
+            if (res.self) { S.me = null; renderLogin('password', 'Cet appareil a été déconnecté.'); return; }
+            toast('Appareil déconnecté'); vSettings();
+        }));
+        $$('[data-forget]').forEach((b) => b.addEventListener('click', async () => { await api('device_forget', { body: { id: +b.dataset.forget } }); toast('Appareil oublié'); vSettings(); }));
+        const allOthers = $('#dev-others');
+        if (allOthers) allOthers.addEventListener('click', async () => {
+            if (!confirm(`Déconnecter les ${others} autres appareils ?`)) return;
+            const res = await api('device_revoke', { body: { id: 'others' } });
+            toast(`${res.revoked} appareil(s) déconnecté(s)`); vSettings();
+        });
         $('#toggle-ex').addEventListener('click', () => { if (excluded) localStorage.removeItem('nostats'); else localStorage.setItem('nostats', '1'); vSettings(); });
         $('#pw-form').addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -982,8 +1245,8 @@
     }
 
     /* ------------------------------------------------------------ Routeur */
-    const VIEWS = { apercu: vOverview, direct: vLive, provenance: vSources, candidatures: vCampaigns, lecture: vReading, projets: vProjects, contact: vContact,
-        clics: vClicks, frictions: vFrictions, vitesse: vPerf, secrets: vEggs, historique: vHistory, sante: vHealth, reglages: vSettings };
+    const VIEWS = { apercu: vOverview, direct: vLive, provenance: vSources, candidatures: vCampaigns, retours: vReturns, chaleur: vHeat, lecture: vReading, projets: vProjects,
+        contact: vContact, clics: vClicks, frictions: vFrictions, vitesse: vPerf, secrets: vEggs, historique: vHistory, sante: vHealth, reglages: vSettings };
     async function route() {
         if (!S.me) return;
         const [, name = 'apercu', arg] = (location.hash.match(/^#\/([\w-]+)(?:\/(\d+))?/) || []);
