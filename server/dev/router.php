@@ -11,7 +11,7 @@ $pub = __DIR__ . '/../public';
 $root = realpath(__DIR__ . '/../..');
 
 // Jamais servis (en production, ils ne sont même pas dans le dossier public)
-if (preg_match('~^/(server|docs|\.git|\.env|README)~i', $path)) { http_response_code(404); exit; }
+if (preg_match('~^/(server|docs|\.git|\.env|README|CLAUDE)~i', $path)) { http_response_code(404); exit; }
 
 if ($path === '/collect') { require $pub . '/collect.php'; return true; }
 
