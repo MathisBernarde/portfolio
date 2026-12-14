@@ -4,7 +4,7 @@
 :root {
     --paper: #eeeee9; --paper-2: #e2e3dc; --card: #f7f7f3; --ink: #0f1013; --ink-2: #1b1d22;
     --blue: #2430e6; --blue-soft: #c9ccff; --signal: #ff5b2e; --ok: #22a565; --warn: #e0a100; --bad: #e5484d;
-    --muted: rgba(15, 16, 19, .56); --line: rgba(15, 16, 19, .1);
+    --muted: rgba(15, 16, 19, .6); --line: rgba(15, 16, 19, .1);
     --f-display: 'Archivo', system-ui, sans-serif; --f-text: 'Geist', system-ui, sans-serif; --f-mono: 'Geist Mono', ui-monospace, Consolas, monospace;
     --r: 14px; --ease: cubic-bezier(.2, .7, .1, 1);
 }

@@ -62,7 +62,7 @@
                 <button class="langhint__go" id="langhint-go" type="button"><span data-i18n="lang_hint">This site is also available in French</span> <span aria-hidden="true">→</span></button>
                 <button class="langhint__x" id="langhint-x" type="button" aria-label="Close" data-i18n-attr="aria-label:close">✕</button>
             </div>
-            <a href="#contact" class="topcta" data-prefill="hello"><span data-i18n="top_cta">Get in touch</span> <span aria-hidden="true">→</span></a>
+            <a href="#contact" class="topcta" data-prefill="hello" aria-label="Get in touch" data-i18n-attr="aria-label:top_cta"><span data-i18n="top_cta">Get in touch</span> <span aria-hidden="true">→</span></a>
             <button class="menubtn" id="menubtn" type="button" aria-expanded="false" aria-controls="mnav" aria-label="Menu" data-i18n-attr="aria-label:menu"><i></i><i></i></button>
         </div>
         <i class="topbar__progress" aria-hidden="true"></i>
@@ -335,7 +335,7 @@
                     <!-- L'adresse n'existe dans la page qu'après un vrai clic : un robot qui lit la page ne la trouve pas -->
                     <div class="mail" id="mail">
                         <p class="mail__label mono" data-i18n="mail_label">My email address</p>
-                        <p class="mail__addr" id="mail-addr"><span class="mail__ghost" aria-hidden="true">••••••••••••••@•••••.com</span></p>
+                        <p class="mail__addr" id="mail-addr"><span class="mail__ghost" aria-hidden="true" data-ghost="••••••••••••••@•••••.com"></span></p>
                         <div class="mail__row">
                             <button class="btn btn--light mail__reveal" id="mail-reveal" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span data-i18n="mail_show">Show my email</span></button>
                             <div class="mail__actions" id="mail-actions" hidden>
