@@ -7,7 +7,8 @@
    Lancé par server/deploy/installer.sh après chaque mise à jour :
      php bin/indexnow.php [--dry-run] [--public=/var/www/folio/public] [--state=/var/lib/folio/indexnow.json]
 
-   - Ne lit que sitemap.xml : une page est envoyée quand sa date <lastmod> change.
+   - Pages lues dans sitemap.xml ; une page est envoyée quand son fichier a changé (empreinte SHA-1),
+     même plusieurs fois le même jour.
    - La clé est le fichier <clé>.txt à la racine du site (exigé par le protocole, public par nature).
    - Ne bloque jamais une mise à jour : en cas d'échec, l'envoi est retenté à la suivante.
    ========================================================================== */
@@ -28,12 +29,15 @@ foreach (glob($public . '/*.txt') ?: [] as $f) {
 }
 if ($key === null) { out('aucun fichier de clé à la racine du site, rien envoyé'); exit(0); }
 
-/* Plan du site : adresse → date de dernière modification */
+/* Plan du site : adresse → empreinte du fichier servi (ou date <lastmod> si le fichier est introuvable) */
 $xml = @file_get_contents($public . '/sitemap.xml');
 if ($xml === false) { out('sitemap.xml introuvable, rien envoyé'); exit(0); }
 preg_match_all('~<url><loc>([^<]+)</loc><lastmod>([^<]+)</lastmod></url>~', $xml, $m, PREG_SET_ORDER);
 $pages = [];
-foreach ($m as [, $loc, $lastmod]) $pages[$loc] = $lastmod;
+foreach ($m as [, $loc, $lastmod]) {
+    $file = $public . rtrim((string) parse_url($loc, PHP_URL_PATH), '/') . '/index.html';
+    $pages[$loc] = is_file($file) ? sha1_file($file) : $lastmod;
+}
 if (!$pages) { out('sitemap.xml vide, rien envoyé'); exit(0); }
 $host = (string) parse_url(array_key_first($pages), PHP_URL_HOST);
 
