@@ -34,6 +34,13 @@ if [[ "$BUILD" =~ ^[0-9a-f]{7,12}$ ]]; then
 fi
 rsync -a --exclude 'videos/*-brut.*' --exclude 'videos/raw' "$SRC"/assets "$STAGE"/
 rsync -a "$SRC"/server/public/ "$STAGE"/
+# Fichiers texte compressés d'avance (Brotli niveau 11, gzip niveau 9) : Apache les sert tels quels.
+# Compresser à chaque requête coûtait jusqu'à 0,5 s de calcul sur ce petit processeur quand
+# une première visite demande ses fichiers en même temps (voir apache/folio-common.conf).
+command -v brotli >/dev/null || apt-get install -y -q brotli >/dev/null
+find "$STAGE" -type f \( -name '*.html' -o -name '*.css' -o -name '*.js' -o -name '*.svg' -o -name '*.xml' -o -name '*.txt' -o -name '*.json' \) -size +1k \
+    -exec brotli -q 11 -f {} + -exec gzip -9 -k -f -n {} +
+say "Compressés d'avance : $(find "$STAGE" -name '*.br' | wc -l) fichiers"
 mkdir -p "$DEST"/public "$DEST"/app
 rsync -a --delete "$STAGE"/ "$DEST"/public/
 rsync -a --delete --exclude '.env' --exclude 'public' --exclude 'tests' --exclude 'dev' "$SRC"/server/ "$DEST"/app/
