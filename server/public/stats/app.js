@@ -83,6 +83,15 @@
     };
     const sname = (s) => SECTIONS[s] || s || '—';
     /* Page du site : accueil FR / EN ou page HTML d'une fiche (créées pour le référencement le 14/12/2026) */
+    /* Parcours d'une visite : pages vues dans l'ordre (une fiche, puis l'accueil…), sans répéter un rechargement */
+    const pathRow = (v, events) => {
+        const seq = [];
+        (events || []).filter((e) => e.type === 'page' && e.target).forEach((e) => { if (seq[seq.length - 1] !== e.target) seq.push(e.target); });
+        if (!seq.length && v.page) seq.push(v.page);
+        if (!seq.length) return '';
+        return `<p class="row">${ic('link')} ${seq.length > 1 ? `Parcours (${seq.length} pages)` : 'Page'} : ${seq.map((pg) => `<b>${esc(pageName(pg))}</b>`).join(` ${ic('arrow-right')} `)}</p>`;
+    };
+    const livePage = (v) => v.last_page || v.page || '/';
     const pageName = (pg) => {
         if (!pg || pg === '/') return 'Accueil';
         if (pg === '/en/') return 'Accueil anglais';
@@ -459,6 +468,7 @@
             case 'gravity': return `gravité : ${dur(v)}, ${esc(e.meta)} blocs lancés`;
             case 'hint': return `bulle de langue : ${esc(e.target)}`;
             case 'crypto': return 'tape dans la démo de chiffrement';
+            case 'page': return String(e.meta || '').startsWith('suite') ? (e.meta === 'suite:reload' ? `recharge <b>${esc(pageName(e.target))}</b>` : `passe sur <b>${esc(pageName(e.target))}</b>`) : `arrive sur <b>${esc(pageName(e.target))}</b>`;
             case 'copy': return `copie ${v} caractères`;
             case 'menu': return 'ouvre le menu mobile';
             case 'grid_more': return 'affiche tous les projets (mobile)';
@@ -477,7 +487,7 @@
                 ${+v.camp_return ? ` · <span class="chip chip--o">${ic('undo-2')} revenue sans le lien</span>` : ''}
                 · ${dur(v.duration_ms)} (actif ${dur(v.active_ms)}) · ${v.max_scroll} % de la page${v.campaign ? ` · <span class="chip chip--blue">${esc(v.campaign)}</span>` : ''}
                 ${v.referrer ? ` · depuis ${esc(v.referrer)}` : ''}${+v.converted ? ' · <span class="chip chip--ok">message envoyé</span>' : ''}</p>
-            ${v.page ? `<p class="row">${ic('link')} Page : <b>${esc(pageName(v.page))}</b> <span class="mono muted">${esc(v.page)}</span></p>` : ''}
+            ${pathRow(v, d.events)}
             <p class="row">${netChip(v.net_org, v.net_kind)}${v.net_kind && NET[v.net_kind] ? ` <span class="muted">${esc(NET[v.net_kind][0])} : ${esc(NET[v.net_kind][2])}</span>` : ''}</p>
             <p class="row">${v.human == null ? '<span class="muted">Actions humaines : non mesurées (visite antérieure au 14/12/2026)</span>'
                 : +v.human ? `<span class="chip chip--ok">${ic('user-check')} action humaine à ${clock(+v.input_ms || 0)}</span>` : humanChip(v)}
@@ -520,7 +530,8 @@
                 <p><b>${flag(v.country)} ${esc(regionName(v.country))}</b> · ${devIc(v.device)} · ${esc(v.browser || '')}</p>
                 ${v.net_org || noInput(v) ? `<p>${netChip(v.net_org, v.net_kind)} ${humanChip(v)}</p>` : ''}
                 ${+v.visit_n > 1 ? `<p><span class="chip chip--blue">${ic('repeat')} ${nth(+v.visit_n)}${v.days_since != null ? ` · ${+v.days_since} j après` : ''}</span>${+v.camp_return ? ` <span class="chip chip--o">${ic('undo-2')} candidature, sans le lien</span>` : ''}</p>` : ''}
-                <p>Sur : <b>${v.page && v.page !== '/' && !v.section ? esc(pageName(v.page)) : esc(sname(v.section))}</b>${v.page && v.page !== '/' && v.section ? ` <span class="muted">(${esc(pageName(v.page))})</span>` : ''} · ${dur(v.duration_ms)} · ${v.max_scroll} %</p>
+                <p>Sur : <b>${livePage(v) !== '/' && !v.section ? esc(pageName(livePage(v))) : esc(sname(v.section))}</b>${livePage(v) !== '/' && v.section ? ` <span class="muted">(${esc(pageName(livePage(v)))})</span>` : ''} · ${dur(v.duration_ms)} · ${v.max_scroll} %</p>
+                ${+v.pages_n > 1 ? `<p class="muted">Arrivée sur ${esc(pageName(v.page || '/'))}, ${+v.pages_n} pages vues</p>` : ''}
                 ${v.campaign ? `<p><span class="chip chip--o">${esc(v.campaign)}</span></p>` : `<p class="muted">${esc(KIND[v.ref_kind] || '')}${v.referrer ? ' · ' + esc(v.referrer) : ''}</p>`}
                 ${v.sheets ? `<p class="muted">Fiches : ${v.sheets.split(',').map((s) => esc(pname(s))).join(', ')}</p>` : ''}
             </article>`).join('') || '<p class="empty">Personne pour l\'instant.</p>'}</div>
@@ -575,14 +586,16 @@
                     <h2 class="section-title">Connexion</h2>${hbars(d.connections, { label: (r) => esc(r.k), total: T })}</section>
                 <section class="card span-all"><h2>Pages consultées</h2>
                     <p class="sub">Accueil et pages des fiches (une par projet, en français et en anglais), créées le 14/12/2026 pour les moteurs de recherche.
-                        « Arrivées » : la visite commence sur cette page. Avant le 14/12/2026, tout est compté sur l'accueil.</p>
+                        « Vues » : chaque affichage de la page. « Arrivées » : la visite commence ici. « Puis le site » : arrivées qui ont ensuite ouvert
+                        une autre page dans le même onglet (une fiche, puis l'accueil) ; c'est une seule visite. Avant le 14/12/2026, tout est compté sur l'accueil.</p>
                     ${table([
                         { h: 'Page', v: (r) => `${esc(pageName(r.k))} <span class="mono muted">${esc(r.k)}</span>` },
                         { h: 'Vues', r: 1, v: (r) => n(r.n) },
                         { h: 'Arrivées', r: 1, v: (r) => n(r.arrivals) },
+                        { h: 'Puis le site', r: 1, v: (r) => (+r.onward ? `<b>${n(r.onward)}</b>` : '0') },
                         { h: 'Depuis un moteur', r: 1, v: (r) => (+r.search ? `<b>${n(r.search)}</b>` : '0') },
                         { h: 'Visiteurs', r: 1, v: (r) => n(r.visitors) },
-                        { h: 'Durée moy.', r: 1, v: (r) => dur(r.avg_ms) },
+                        { h: 'Durée moy. de la visite', r: 1, v: (r) => (r.avg_ms == null ? '—' : dur(r.avg_ms)) },
                         { h: 'Messages', r: 1, v: (r) => n(r.conv) },
                     ], d.pages, { empty: 'Aucune visite sur cette période.' })}</section>
                 <section class="card"><h2>Arrivée</h2>${hbars(d.entries, { label: (r) => esc(r.k.startsWith('#projet-') ? 'Fiche ' + pname(r.k.slice(8)) : r.k), total: T })}

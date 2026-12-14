@@ -279,3 +279,10 @@ CREATE INDEX IF NOT EXISTS k_page ON visits (page);
 INSERT IGNORE INTO campaigns (code, label, channel, created_at) VALUES
     ('cv', 'CV (lien et QR code)', 'cv', '2026-12-12 00:00:00'),
     ('in', 'Profil LinkedIn', 'linkedin', '2026-12-12 00:00:00');
+
+-- Évolutions du 14/12/2026 : une visite peut parcourir plusieurs pages dans le même onglet (une fiche, puis l'accueil)
+ALTER TABLE visits
+    ADD COLUMN IF NOT EXISTS pages_n   SMALLINT UNSIGNED NOT NULL DEFAULT 0,  -- pages vues (0 : visite d'avant, une seule page)
+    ADD COLUMN IF NOT EXISTS last_page VARCHAR(40) NULL;                      -- dernière page vue (page de sortie)
+ALTER TABLE events
+    ADD COLUMN IF NOT EXISTS page VARCHAR(40) NULL;                           -- page où l'événement a eu lieu

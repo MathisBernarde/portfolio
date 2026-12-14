@@ -5,6 +5,9 @@
      nombre de visites, jour de la dernière, et le code du lien de candidature
      pendant 90 jours. Il sert à savoir si les visiteurs reviennent. Effacé après
      13 mois, ou dès « ne pas être mesuré ».
+   • Une visite continue d'une page à l'autre dans le même onglet (une fiche, puis
+     l'accueil) : l'onglet garde le numéro de la visite, tiré au hasard, et l'efface
+     à sa fermeture (stockage de session « folio-s »).
    • Aucun texte tapé n'est envoyé : seulement des étapes, des clés d'éléments,
      des positions en % et des durées.
    • Vitesse : une page préchargée ou ouverte en arrière-plan (lien ouvert dans
@@ -65,7 +68,8 @@
     /* ------------------------------------------------------------ État */
     const navEntry = (() => { try { return performance.getEntriesByType('navigation')[0] || null; } catch { return null; } })();
     const activation = navEntry && navEntry.activationStart > 0 ? navEntry.activationStart : 0; // page préchargée : temps depuis l'ouverture
-    const now = () => Math.round(performance.now() - activation);
+    let offset = 0; // page suivante d'une visite déjà commencée : temps depuis le début de la visite
+    const now = () => offset + Math.round(performance.now() - activation);
     // Onglet caché avant l'affichage (ouvert en arrière-plan) : les temps de chargement n'ont pas de sens
     let hiddenAt = D.visibilityState === 'hidden' ? 0 : Infinity;
     try { performance.getEntriesByType('visibility-state').forEach((e) => { if (e.name === 'hidden') hiddenAt = Math.min(hiddenAt, e.startTime); }); } catch { /* ancien navigateur */ }
@@ -75,10 +79,9 @@
         const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
         return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => a[b % 62]).join('');
     };
-    const visit = rnd();
+    let visit = rnd();
     let seq = 0;
     const queue = [];
-    const st = { d: 0, a: 0, sc: 0, se: 0, eg: 0 };
     const SECTIONS = ['.hero', '#preuves', '#phare', '#hpb', '#projets', '#competences', '#parcours', '.about', '#contact', '.footer'];
     const EGGS = { tsunami: 1, gravity: 2, hire: 4 };
 
@@ -99,6 +102,24 @@
         return out;
     })();
 
+    /* Visite de l'onglet (stockage de session, effacé à la fermeture de l'onglet) : la page suivante
+       (une fiche, puis l'accueil) continue la même visite au lieu d'en ouvrir une seconde. */
+    const SKEY = 'folio-s';
+    const pageStart = Date.now() - Math.round(performance.now() - activation);
+    const tab = (() => { try { return JSON.parse(sessionStorage.getItem(SKEY) || 'null'); } catch { return null; } })();
+    const cont = !!(ret.same && tab && /^[A-Za-z0-9]{16}$/.test(tab.v) && typeof tab.t0 === 'number'
+        && pageStart >= tab.t0 && pageStart - tab.t0 < 5 * 3600000); // 6 h au plus côté serveur
+    const st = { d: 0, a: 0, sc: 0, se: 0, eg: 0 };
+    if (cont) {
+        visit = tab.v;
+        offset = pageStart - tab.t0;
+        st.d = +tab.d || 0; st.a = +tab.a || 0; st.eg = +tab.eg || 0;
+        if (typeof tab.hi === 'number') st.hi = tab.hi;
+    }
+    const t0 = cont ? tab.t0 : pageStart;
+    const saveTab = () => { try { sessionStorage.setItem(SKEY, JSON.stringify({ v: visit, t0, d: st.d, a: st.a, eg: st.eg, hi: st.hi })); } catch { /* bloqué */ } };
+    saveTab();
+
     const refHost = (() => { try { return D.referrer ? new URL(D.referrer).hostname.toLowerCase() : null; } catch { return null; } })();
     const mq = (q) => (W.matchMedia(q).matches ? 1 : 0);
     const init = {
@@ -115,6 +136,8 @@
         pg: /^\/(projets\/[a-z0-9]{2,16}\/|en\/(projects\/[a-z0-9]{2,16}\/)?)?$/.test(L.pathname) ? L.pathname : null, // accueil ou page d'une fiche
     };
     Object.keys(init).forEach((k) => { if (init[k] == null) delete init[k]; });
+    // Page vue : la première ouvre la visite, les suivantes tracent le parcours (fiche → accueil…)
+    queue.push([now(), 'page', init.pg || null, null, null, null, null, cont ? 'suite:' + (init.nt || '') : (init.nt || null)]);
 
     /* Un événement : [t, type, cible, section, x, y, valeur, méta] (les valeurs vides de fin sont coupées) */
     function ev(type, target, section, x, y, value, meta) {
@@ -127,6 +150,7 @@
     /* ------------------------------------------------------------ Envoi */
     function payload(events) {
         const p = { v: visit, s: seq++, i: init, st: { ...st, t: now() }, e: events };
+        if (cont) return JSON.stringify(p); // page suivante : la vitesse mesurée reste celle de la page d'arrivée
         if (vitals.lcp != null) { p.st.lcp = vitals.lcp; if (vitals.lcpEl) p.st.lcpe = vitals.lcpEl; }
         const inp = vitals.inp();
         if (inp) { p.st.inp = inp.d; p.st.inpe = inp.el; p.st.inpt = inp.ev; p.st.inpw = inp.w; p.st.inpc = inp.c; p.st.inpp = inp.p; }
@@ -156,6 +180,7 @@
         } while (queue.length);
         lastSent = Date.now();
         ret.save(); // dernière activité : une visite reprise dans les 30 min reste la même session
+        saveTab();
     }
 
     /* ------------------------------------------------------------ Repères de la page */
