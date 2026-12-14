@@ -33,6 +33,7 @@
     margin: 16px 0 20px; overflow-wrap: anywhere;
 }
 .fhero__tagline { font-size: clamp(1.08rem, 1.8vw, 1.38rem); line-height: 1.45; max-width: 60ch; opacity: .9; }
+.fhero__sig::before { content: attr(data-sig); } /* décor : hors du texte de la page */
 .fhero__sig {
     position: absolute; right: -.04em; bottom: -.16em;
     font-family: var(--f-display); font-weight: 900; font-variation-settings: 'wdth' 125;

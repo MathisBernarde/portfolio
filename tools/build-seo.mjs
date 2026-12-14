@@ -288,7 +288,7 @@ function projectPage(raw, i, lang) {
                 <p class="sheet__kicker mono"><span>${cats[p.cat]}</span><span>${esc(p.year)}</span>${statusHTML(p.status)}</p>
                 <p class="fhero__tagline">${esc(p.tagline || p.pitch)}</p>
             </div>
-            <span class="fhero__sig"${p.cover.mono ? ' data-mono' : ''} aria-hidden="true">${esc(p.cover.sig)}</span>
+            <span class="fhero__sig"${p.cover.mono ? ' data-mono' : ''} aria-hidden="true" data-sig="${esc(p.cover.sig)}"></span>
         </header>
         <article class="sheet sheet--page">
         <div class="sheet__inner">

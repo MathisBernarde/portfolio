@@ -38,7 +38,7 @@ body { position: relative; background: var(--bg); color: var(--fg); font-family:
 .in { position: absolute; inset: 56px 64px; display: flex; flex-direction: column; justify-content: space-between; }
 .top, .bot { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
 .mono { font-family: 'Geist Mono', monospace; font-size: 22px; letter-spacing: .04em; text-transform: uppercase; }
-.dim { opacity: .72; }
+.dim { opacity: var(--dim, .72); }
 .big { font-family: 'Archivo', sans-serif; font-weight: 900; font-stretch: 125%; line-height: .86; letter-spacing: -.045em; white-space: nowrap; }
 .sig[data-mono] { font-family: 'Geist Mono', monospace; font-weight: 600; font-stretch: normal; letter-spacing: -.04em; }
 .name { font-family: 'Archivo', sans-serif; font-weight: 800; font-stretch: 112%; font-size: 64px; line-height: 1; letter-spacing: -.03em; }
@@ -61,6 +61,15 @@ document.fonts.ready.then(() => {
 });
 </script>`;
 
+/* Opacité des textes secondaires : la plus faible qui garde un contraste de 4,5:1 (même règle que --muted sur le site) */
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const lum = (c) => { const v = c.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+function dim(bg, fg) {
+    const B = hex(bg), F = hex(fg);
+    for (let a = 0.72; a < 1; a += 0.01) if (ratio(F.map((f, i) => Math.round(f * a + B[i] * (1 - a))), B) >= 4.5) return a.toFixed(2);
+    return '1';
+}
 const page = (vars, body) => `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${CSS}</style></head>
 <body style="${vars}"><div class="grid"></div><div class="in">${body}</div>${FIT}</body></html>`;
 
@@ -71,7 +80,7 @@ const HOME = {
 
 const jobs = [];
 for (const lang of ['fr', 'en']) {
-    jobs.push([`accueil-${lang}`, page('--bg:#2430e6;--fg:#eeeee9', `
+    jobs.push([`accueil-${lang}`, page(`--bg:#2430e6;--fg:#eeeee9;--dim:${dim('#2430e6', '#eeeee9')}`, `
         <div class="top"><span class="mono"><span class="dot"></span>${HOME[lang].job}</span><span class="mono dim">Portfolio</span></div>
         <div><div class="big" data-fit="168" style="width:100%">MATHIS</div><div class="big" data-fit="168" style="width:100%">BERNARDÉ</div></div>
         <div class="bot"><p class="lead">${HOME[lang].lead}</p><span class="mono dim nowrap">mathis-bernarde<br>.duckdns.org</span></div>`)]);
@@ -79,7 +88,7 @@ for (const lang of ['fr', 'en']) {
 for (const raw of PROJECTS) for (const lang of ['fr', 'en']) {
     // Même fusion que L() dans app.js : seuls les champs traduits changent
     const p = lang === 'en' ? { ...raw, ...(PROJECTS_EN[raw.id] || {}), cover: raw.cover, stack: raw.stack } : raw;
-    jobs.push([lang === 'en' ? `${p.id}-en` : p.id, page(`--bg:${p.cover.bg};--fg:${p.cover.fg}`, `
+    jobs.push([lang === 'en' ? `${p.id}-en` : p.id, page(`--bg:${p.cover.bg};--fg:${p.cover.fg};--dim:${dim(p.cover.bg, p.cover.fg)}`, `
         <div class="top"><span class="mono">Mathis Bernardé · ${esc((lang === 'en' ? CATS_EN : CATS)[p.cat])}</span><span class="mono dim">${esc(p.year)}</span></div>
         <div class="big sig" data-fit="200" style="width:100%"${p.cover.mono ? ' data-mono' : ''}>${esc(p.cover.sig)}</div>
         <div class="bot"><div><p class="name">${esc(p.name)}</p><div class="tags">${p.stack.slice(0, 4).map((s) => `<span>${esc(s)}</span>`).join('')}</div></div>
