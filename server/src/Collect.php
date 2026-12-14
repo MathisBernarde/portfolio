@@ -21,7 +21,7 @@ final class Collect
     public const TYPES = [
         'sec', 'dwell', 'scroll', 'click', 'dead', 'rage', 'out', 'nav', 'menu', 'copy',
         'sheet_open', 'sheet_close', 'video', 'filter', 'grid_more', 'timeline',
-        'form', 'prefill', 'mail', 'lang', 'hint', 'egg', 'gravity', 'crypto', 'err',
+        'form', 'prefill', 'mail', 'lang', 'hint', 'egg', 'gravity', 'crypto', 'err', 'page',
     ];
     /** Sections du site, dans l'ordre (bit n° i de sections_mask) */
     public const SECTIONS = ['.hero', '#preuves', '#phare', '#hpb', '#projets', '#competences', '#parcours', '.about', '#contact', '.footer'];
@@ -101,6 +101,16 @@ final class Collect
         // Page ouverte en arrière-plan ou préchargée : ses temps de chargement mesureraient le moment
         // où l'onglet a été regardé (12 à 24 s relevés le 12/12 sur des aperçus Facebook), pas le site.
         $loaded = $loadState === null || $loadState === 'visible';
+        // Page d'où vient ce paquet (une visite peut en parcourir plusieurs : une fiche, puis l'accueil)
+        $pg = self::page($init['pg'] ?? null);
+        $views = 0; $lastPage = null;
+        foreach ($events as &$e) {
+            if ($e['type'] !== 'page') continue;
+            $e['target'] = self::page($e['target']);
+            $views++;
+            if ($e['target'] !== null) $lastPage = $e['target'];
+        }
+        unset($e);
         $inpe = self::str($st['inpe'] ?? null, 96, self::KEY_RE);
 
         $form = $conv = 0;
@@ -122,7 +132,8 @@ final class Collect
                 lcp_ms = COALESCE(?, lcp_ms), inp_ms = COALESCE(?, inp_ms), cls_x1000 = COALESCE(?, cls_x1000),
                 fcp_ms = COALESCE(?, fcp_ms), ttfb_ms = COALESCE(?, ttfb_ms), lcp_el = COALESCE(?, lcp_el),
                 inp_el = IF(? IS NULL, inp_el, ?), inp_ev = IF(? IS NULL, inp_ev, ?), inp_wait = IF(? IS NULL, inp_wait, ?),
-                inp_code = IF(? IS NULL, inp_code, ?), inp_paint = IF(? IS NULL, inp_paint, ?)
+                inp_code = IF(? IS NULL, inp_code, ?), inp_paint = IF(? IS NULL, inp_paint, ?),
+                pages_n = LEAST(pages_n + ?, 65535), last_page = COALESCE(?, last_page)
             WHERE id = ?')->execute([
             $now,
             min(self::int($st['d'] ?? null, 0, self::MAX_DURATION_MS) ?? 0, self::MAX_DURATION_MS),
@@ -139,6 +150,7 @@ final class Collect
             ...self::pair($inpe), ...self::pair(self::str($st['inpt'] ?? null, 16, '/^[a-z]{2,16}$/')),
             ...self::pair(self::int($st['inpw'] ?? null, 0, 65535)), ...self::pair(self::int($st['inpc'] ?? null, 0, 65535)),
             ...self::pair(self::int($st['inpp'] ?? null, 0, 65535)),
+            $views, $lastPage,
             $vid,
         ]);
 
@@ -147,12 +159,12 @@ final class Collect
         $rows = [];
         $args = [];
         foreach ($events as $e) {
-            $rows[] = '(?,?,?,?,?,?,?,?,?,?,?,?)';
+            $rows[] = '(?,?,?,?,?,?,?,?,?,?,?,?,?)';
             $at = $base + intdiv($e['t'], 1000);
             array_push($args, $vid, date('Y-m-d', $at), date('Y-m-d H:i:s', $at), $e['t'], $e['type'], $e['target'],
-                $e['section'], $e['x'], $e['y'], $e['value'], $e['meta'], $device);
+                $e['section'], $e['x'], $e['y'], $e['value'], $e['meta'], $device, $e['type'] === 'page' ? $e['target'] : $pg);
         }
-        $db->prepare('INSERT INTO events (visit_id, day, at, t_ms, type, target, section, x, y, value, meta, device) VALUES '
+        $db->prepare('INSERT INTO events (visit_id, day, at, t_ms, type, target, section, x, y, value, meta, device, page) VALUES '
             . implode(',', $rows))->execute($args);
     }
 
