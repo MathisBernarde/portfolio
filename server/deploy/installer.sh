@@ -34,6 +34,8 @@ if [[ "$BUILD" =~ ^[0-9a-f]{7,12}$ ]]; then
 fi
 rsync -a --exclude 'videos/*-brut.*' --exclude 'videos/raw' "$SRC"/assets "$STAGE"/
 rsync -a "$SRC"/server/public/ "$STAGE"/
+# Feuilles de style dans les pages : plus de requête à attendre avant le premier affichage
+php "$SRC"/server/bin/inline-css.php "$STAGE" | tee -a "$LOG"
 # Fichiers texte compressés d'avance (Brotli niveau 11, gzip niveau 9) : Apache les sert tels quels.
 # Compresser à chaque requête coûtait jusqu'à 0,5 s de calcul sur ce petit processeur quand
 # une première visite demande ses fichiers en même temps (voir apache/folio-common.conf).
