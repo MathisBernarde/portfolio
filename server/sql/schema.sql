@@ -270,6 +270,11 @@ ALTER TABLE campaign_hits
     ADD COLUMN IF NOT EXISTS net_org   VARCHAR(80)  NULL,
     ADD COLUMN IF NOT EXISTS net_kind  VARCHAR(8)   NULL;
 
+-- Évolution du 14/12/2026 (référencement) : la page sur laquelle la visite arrive
+-- « / », « /en/ », « /projets/<id>/ », « /en/projects/<id>/ » ; NULL avant le 14/12/2026 (alors toujours l'accueil)
+ALTER TABLE visits ADD COLUMN IF NOT EXISTS page VARCHAR(40) NULL;
+CREATE INDEX IF NOT EXISTS k_page ON visits (page);
+
 -- Liens par défaut : le CV et LinkedIn
 INSERT IGNORE INTO campaigns (code, label, channel, created_at) VALUES
     ('cv', 'CV (lien et QR code)', 'cv', '2026-12-12 00:00:00'),

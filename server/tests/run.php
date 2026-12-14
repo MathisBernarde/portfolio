@@ -98,6 +98,14 @@ check('écran normal', Collect::screenBot(1920, 1080, 1903) === null);
 check('fenêtre étroite', Collect::screenBot(2560, 1440, 1280) === null);
 check('écran inconnu', Collect::screenBot(null, null, 1280) === null);
 
+/* Page de la visite : seules les adresses du site sont gardées */
+foreach (['/' => '/', '/en/' => '/en/', '/projets/todo/' => '/projets/todo/', '/en/projects/srv/' => '/en/projects/srv/',
+    '/projets/' => null, '/stats/' => null, '/projets/todo' => null, '/projets/../etc/' => null, '/en/projets/todo/' => null, '/projects/todo/' => null,
+    '/projets/<script>/' => null, 42 => null, '' => null] as $in => $out) {
+    $v = is_int($in) ? $in : (string) $in;
+    check('page « ' . $in . ' »', Collect::page($v) === $out, var_export(Collect::page($v), true));
+}
+
 /* Référencement : pages générées à jour (node tools/build-seo.mjs), cohérence du plan du site */
 $root = dirname(__DIR__, 2);
 $rd = fn (string $f): string => str_replace("\r\n", "\n", (string) @file_get_contents("$root/$f"));

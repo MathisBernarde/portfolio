@@ -1378,4 +1378,9 @@ if (talk && project(talk[1])) {
         render();
     });
     langHooks.push(() => { if (dlg.open) render(); });
+    // #confidentialite : lien « Confidentialité » des pages de fiche
+    if (location.hash === '#confidentialite') {
+        history.replaceState(null, '', location.pathname + location.search);
+        render(); dlg.showModal();
+    }
 })();

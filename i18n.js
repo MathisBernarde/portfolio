@@ -146,7 +146,7 @@ const EN = {
     pv_title: 'Privacy',
     pv_lead: 'No cookies, no ads, no third-party analytics. I measure what helps me improve this site myself, on my own server.',
     pv_what_t: 'What is measured',
-    pv_what: 'Sections and case studies viewed, time spent, clicks (the element clicked and the position in %), scroll depth, contact form steps (never what you type), loading speed, technical errors, referring site, country, network (the name of the provider or organisation, for example “Orange” or a company), device type, browser, language, whether a mouse, keyboard or touchscreen was used (yes or no, to filter out bots), and whether you come back (visit number, days since the previous one).',
+    pv_what: 'Pages, sections and case studies viewed, time spent, clicks (the element clicked and the position in %), scroll depth, contact form steps (never what you type), loading speed, technical errors, referring site, country, network (the name of the provider or organisation, for example “Orange” or a company), device type, browser, language, whether a mouse, keyboard or touchscreen was used (yes or no, to filter out bots), and whether you come back (visit number, days since the previous one).',
     pv_how_t: 'How',
     pv_how: 'No cookies. Your browser keeps one small counter with no identifier: how many times you have visited and the day of your last visit, to know whether visitors come back. It is erased after 13 months, or as soon as you choose “Do not measure me”. On the server, an anonymous fingerprint is recomputed every day with a random salt deleted the next day. Your IP address is only used to infer the country and the network, and is never stored.',
     pv_links_t: 'Application links',

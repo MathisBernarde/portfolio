@@ -194,8 +194,8 @@ final class Collect
         $loadState = self::str($init['ls'] ?? null, 10, '/^(visible|hidden|prerender)$/');
         $db->prepare('INSERT INTO visits (id, day, started_at, last_at, visitor, referrer, ref_kind, campaign_id, utm_source, utm_medium, utm_campaign,
                 country, lang, site_lang, device, browser, browser_v, os, screen_w, viewport_w, dark, reduced_motion, connection, entry, is_bot, bot_reason,
-                load_state, nav_type, build, visit_n, days_since, same_session, camp_return, net_asn, net_org, net_kind, screen_h, human)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([
+                load_state, nav_type, build, visit_n, days_since, same_session, camp_return, net_asn, net_org, net_kind, screen_h, human, page)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([
             $vid, $day, $started, $now, visitor_hash($db, $day), $ref, $kind, $campaignId,
             self::text($init['us'] ?? null, 40), self::text($init['um'] ?? null, 40), $utmC,
             Geo::country($db, client_ip()),
@@ -215,9 +215,16 @@ final class Collect
             self::int($init['ss'] ?? null, 0, 1) ?? 0,
             $back !== null && $campaignId ? 1 : 0,
             $net['asn'] ?? null, $net['org'] ?? null, $net['kind'] ?? null, $sh, $human,
+            self::page($init['pg'] ?? null),
         ]);
         self::sweep($db);
         return [$ua['device'], $loadState];
+    }
+
+    /** Page du site : seulement les adresses qui existent (accueil FR / EN, page d'une fiche) */
+    public static function page(mixed $v): ?string
+    {
+        return self::str($v, 40, '~^/(projets/[a-z0-9]{2,16}/|en/(projects/[a-z0-9]{2,16}/)?)?$~');
     }
 
     /** Écran impossible pour un vrai ordinateur : signature d'un navigateur sans écran */
