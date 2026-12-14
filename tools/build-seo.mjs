@@ -68,14 +68,14 @@ const UI = {
         locale: 'fr_FR', inLang: 'fr-FR', other: 'en', otherLabel: 'Read in English', otherShort: 'EN',
         job: 'Développeur full-stack', skip: 'Aller au contenu', home: 'Accueil', all: '← Tous les projets',
         crumbs: 'Fil d\'Ariane', projects: 'Projets', open: 'Ouvrir dans le portfolio →', contact: 'Me contacter',
-        footer: 'Sans framework, sans template.', ogHome: 'Mathis Bernardé, développeur full-stack',
+        footer: 'Sans framework, sans template.', privacy: 'Confidentialité', ogHome: 'Mathis Bernardé, développeur full-stack',
         ogProject: (n) => `${n}, un projet de Mathis Bernardé`, school: 'ESILV',
     },
     en: {
         locale: 'en_GB', inLang: 'en', other: 'fr', otherLabel: 'Lire en français', otherShort: 'FR',
         job: 'Full-stack developer', skip: 'Skip to content', home: 'Home', all: '← All projects',
         crumbs: 'Breadcrumb', projects: 'Projects', open: 'Open in the portfolio →', contact: 'Get in touch',
-        footer: 'No framework, no template.', ogHome: 'Mathis Bernardé, full-stack developer',
+        footer: 'No framework, no template.', privacy: 'Privacy', ogHome: 'Mathis Bernardé, full-stack developer',
         ogProject: (n) => `${n}, a project by Mathis Bernardé`, school: 'ESILV',
     },
 };
@@ -267,6 +267,7 @@ function projectPage(raw, i, lang) {
     <link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/style.css">
     <link rel="stylesheet" href="/assets/css/fiche.css">
+    <script src="/stats.js" defer></script>
 </head>
 <body class="fiche-page">
     <a class="skip" href="#fiche">${u.skip}</a>
@@ -324,7 +325,7 @@ function projectPage(raw, i, lang) {
     <footer class="footer mono" data-theme="ink">
         <span>© ${today.slice(0, 4)} ${NAME}</span>
         <span>${u.footer}</span>
-        <span class="footer__links"><a href="${GITHUB}" target="_blank" rel="noopener noreferrer">GitHub ↗</a> <a href="${LINKEDIN}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a> <a href="${home}#contact">${u.contact}</a></span>
+        <span class="footer__links"><a href="${GITHUB}" target="_blank" rel="noopener noreferrer">GitHub ↗</a> <a href="${LINKEDIN}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a> <a href="${home}#contact">${u.contact}</a> <a href="${home}#confidentialite">${u.privacy}</a></span>
     </footer>
 </body>
 </html>

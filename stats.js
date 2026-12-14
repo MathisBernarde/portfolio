@@ -112,6 +112,7 @@
         ls: loadState, nt: navEntry ? String(navEntry.type).slice(0, 12) : null,
         b: /^[0-9a-f]{7,12}$/.test(BUILD) ? BUILD : null,
         vn: ret.n, ds: ret.ds, ss: ret.same ? 1 : 0, rc: ret.rc || null,
+        pg: /^\/(projets\/[a-z0-9]{2,16}\/|en\/(projects\/[a-z0-9]{2,16}\/)?)?$/.test(L.pathname) ? L.pathname : null, // accueil ou page d'une fiche
     };
     Object.keys(init).forEach((k) => { if (init[k] == null) delete init[k]; });
 

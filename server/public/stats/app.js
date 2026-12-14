@@ -82,6 +82,13 @@
         '#sheet': 'Fiche projet', '.topbar': 'Barre du haut', '#mnav': 'Menu mobile',
     };
     const sname = (s) => SECTIONS[s] || s || '—';
+    /* Page du site : accueil FR / EN ou page HTML d'une fiche (créées pour le référencement le 14/12/2026) */
+    const pageName = (pg) => {
+        if (!pg || pg === '/') return 'Accueil';
+        if (pg === '/en/') return 'Accueil anglais';
+        const m = pg.match(/^\/(en\/projects|projets)\/([a-z0-9]+)\/$/);
+        return m ? `Page ${pname(m[2])}${m[1] === 'projets' ? '' : ' (anglais)'}` : pg;
+    };
     const PREFILL = { hello: 'Me contacter', cv: 'Recevoir mon CV', demo: 'Demander une démo', talk: 'Parler de ce projet', console: 'Console (hire())',
         opportunity: 'Opportunité', project: 'Projet', other: 'Autre' };
     const IDS = {
@@ -470,6 +477,7 @@
                 ${+v.camp_return ? ` · <span class="chip chip--o">${ic('undo-2')} revenue sans le lien</span>` : ''}
                 · ${dur(v.duration_ms)} (actif ${dur(v.active_ms)}) · ${v.max_scroll} % de la page${v.campaign ? ` · <span class="chip chip--blue">${esc(v.campaign)}</span>` : ''}
                 ${v.referrer ? ` · depuis ${esc(v.referrer)}` : ''}${+v.converted ? ' · <span class="chip chip--ok">message envoyé</span>' : ''}</p>
+            ${v.page ? `<p class="row">${ic('link')} Page : <b>${esc(pageName(v.page))}</b> <span class="mono muted">${esc(v.page)}</span></p>` : ''}
             <p class="row">${netChip(v.net_org, v.net_kind)}${v.net_kind && NET[v.net_kind] ? ` <span class="muted">${esc(NET[v.net_kind][0])} : ${esc(NET[v.net_kind][2])}</span>` : ''}</p>
             <p class="row">${v.human == null ? '<span class="muted">Actions humaines : non mesurées (visite antérieure au 14/12/2026)</span>'
                 : +v.human ? `<span class="chip chip--ok">${ic('user-check')} action humaine à ${clock(+v.input_ms || 0)}</span>` : humanChip(v)}
@@ -512,7 +520,7 @@
                 <p><b>${flag(v.country)} ${esc(regionName(v.country))}</b> · ${devIc(v.device)} · ${esc(v.browser || '')}</p>
                 ${v.net_org || noInput(v) ? `<p>${netChip(v.net_org, v.net_kind)} ${humanChip(v)}</p>` : ''}
                 ${+v.visit_n > 1 ? `<p><span class="chip chip--blue">${ic('repeat')} ${nth(+v.visit_n)}${v.days_since != null ? ` · ${+v.days_since} j après` : ''}</span>${+v.camp_return ? ` <span class="chip chip--o">${ic('undo-2')} candidature, sans le lien</span>` : ''}</p>` : ''}
-                <p>Sur : <b>${esc(sname(v.section))}</b> · ${dur(v.duration_ms)} · ${v.max_scroll} %</p>
+                <p>Sur : <b>${v.page && v.page !== '/' && !v.section ? esc(pageName(v.page)) : esc(sname(v.section))}</b>${v.page && v.page !== '/' && v.section ? ` <span class="muted">(${esc(pageName(v.page))})</span>` : ''} · ${dur(v.duration_ms)} · ${v.max_scroll} %</p>
                 ${v.campaign ? `<p><span class="chip chip--o">${esc(v.campaign)}</span></p>` : `<p class="muted">${esc(KIND[v.ref_kind] || '')}${v.referrer ? ' · ' + esc(v.referrer) : ''}</p>`}
                 ${v.sheets ? `<p class="muted">Fiches : ${v.sheets.split(',').map((s) => esc(pname(s))).join(', ')}</p>` : ''}
             </article>`).join('') || '<p class="empty">Personne pour l\'instant.</p>'}</div>
@@ -565,6 +573,18 @@
                 <section class="card"><h2>Navigateurs</h2>${hbars(d.browsers, { label: (r) => esc(r.k), total: T })}</section>
                 <section class="card"><h2>Systèmes</h2>${hbars(d.os, { label: (r) => esc(r.k), total: T })}
                     <h2 class="section-title">Connexion</h2>${hbars(d.connections, { label: (r) => esc(r.k), total: T })}</section>
+                <section class="card span-all"><h2>Pages consultées</h2>
+                    <p class="sub">Accueil et pages des fiches (une par projet, en français et en anglais), créées le 14/12/2026 pour les moteurs de recherche.
+                        « Arrivées » : la visite commence sur cette page. Avant le 14/12/2026, tout est compté sur l'accueil.</p>
+                    ${table([
+                        { h: 'Page', v: (r) => `${esc(pageName(r.k))} <span class="mono muted">${esc(r.k)}</span>` },
+                        { h: 'Vues', r: 1, v: (r) => n(r.n) },
+                        { h: 'Arrivées', r: 1, v: (r) => n(r.arrivals) },
+                        { h: 'Depuis un moteur', r: 1, v: (r) => (+r.search ? `<b>${n(r.search)}</b>` : '0') },
+                        { h: 'Visiteurs', r: 1, v: (r) => n(r.visitors) },
+                        { h: 'Durée moy.', r: 1, v: (r) => dur(r.avg_ms) },
+                        { h: 'Messages', r: 1, v: (r) => n(r.conv) },
+                    ], d.pages, { empty: 'Aucune visite sur cette période.' })}</section>
                 <section class="card"><h2>Arrivée</h2>${hbars(d.entries, { label: (r) => esc(r.k.startsWith('#projet-') ? 'Fiche ' + pname(r.k.slice(8)) : r.k), total: T })}
                     <h2 class="section-title">Préférences</h2>
                     <p>Mode sombre : <b>${d.prefs.dark ?? '—'} %</b> · animations réduites : <b>${d.prefs.reduced ?? '—'} %</b></p>
