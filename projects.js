@@ -732,7 +732,7 @@ const PROJECTS = [
             ] },
         ],
         stack: ['HTML', 'CSS', 'JavaScript', 'Web Crypto'],
-        links: [], // dépôt privé : remettre le lien s'il devient public
+        links: [{ label: 'Code source', url: GH + 'portfolio' }],
     },
 ];
 

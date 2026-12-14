@@ -640,6 +640,7 @@ const PROJECTS_EN = {
                 'Sheets in a native dialog element, page scrolling locked while reading; reduced-motion preference respected.',
             ] },
         ],
+        links: ['Source code'],
     },
 };
 
