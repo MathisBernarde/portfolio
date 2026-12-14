@@ -36,7 +36,8 @@ preg_match_all('~<url><loc>([^<]+)</loc><lastmod>([^<]+)</lastmod></url>~', $xml
 $pages = [];
 foreach ($m as [, $loc, $lastmod]) {
     $file = $public . rtrim((string) parse_url($loc, PHP_URL_PATH), '/') . '/index.html';
-    $pages[$loc] = is_file($file) ? sha1_file($file) : $lastmod;
+    // ?v=<version> ajouté par l'installateur à chaque mise à jour : ignoré, seul le contenu compte
+    $pages[$loc] = is_file($file) ? sha1(preg_replace('~\?v=[0-9a-f]{7,12}~', '', (string) file_get_contents($file))) : $lastmod;
 }
 if (!$pages) { out('sitemap.xml vide, rien envoyé'); exit(0); }
 $host = (string) parse_url(array_key_first($pages), PHP_URL_HOST);
