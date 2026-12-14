@@ -26,7 +26,10 @@ if (preg_match('~^/stats/api/([a-z0-9_]+)$~', $path, $m)) {
 if ($path !== '/stats' && $path !== '/stats/') { http_response_code(404); exit; }
 
 header('Cache-Control: no-store');
-$v = substr(md5((string)@filemtime(__DIR__ . '/app.js') . @filemtime(__DIR__ . '/app.css') . @filemtime(__DIR__ . '/icons.svg') . @filemtime(__DIR__ . '/heatmap.js')), 0, 8);
+// Version des fichiers appelés ci-dessous : ils sont gardés un an par le navigateur (Cache-Control immutable),
+// donc tout fichier chargé par la page doit compter dans ce calcul
+$v = substr(md5(implode('|', array_map(fn ($f) => (string)@filemtime($f), [__DIR__ . '/app.js', __DIR__ . '/app.css', __DIR__ . '/icons.svg',
+    __DIR__ . '/heatmap.js', __DIR__ . '/qr.js', __DIR__ . '/../projects.js']))), 0, 8);
 ?><!DOCTYPE html>
 <html lang="fr">
 <head>
