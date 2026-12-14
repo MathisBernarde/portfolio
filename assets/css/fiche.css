@@ -42,7 +42,7 @@
 }
 .fhero__sig[data-mono] { font-family: var(--f-mono); font-weight: 600; letter-spacing: -.04em; }
 
-.crumbs { display: flex; flex-wrap: wrap; gap: 6px 10px; opacity: .8; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 6px 10px; opacity: .84; } /* 4,5:1 sur les 18 couleurs de fiche (la plus exigeante : .83) */
 .crumbs a { text-decoration: none; }
 .crumbs a:hover { text-decoration: underline; }
 
