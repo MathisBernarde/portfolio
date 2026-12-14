@@ -183,7 +183,7 @@ final class Api
         $since = date('Y-m-d H:i:s', time() - 300);
         $visits = $this->all("SELECT v.id, v.started_at, v.last_at, v.duration_ms, v.device, v.browser, v.os, v.country, v.referrer, v.ref_kind,
                 v.max_scroll, v.site_lang, v.converted, c.label campaign, c.company, v.visit_n, v.days_since, v.camp_return,
-                v.net_asn, v.net_org, v.net_kind, v.human, v.page,
+                v.net_asn, v.net_org, v.net_kind, v.human, v.page, v.pages_n, v.last_page,
                 (SELECT e.section FROM events e WHERE e.visit_id = v.id AND e.section IS NOT NULL ORDER BY e.id DESC LIMIT 1) section,
                 (SELECT GROUP_CONCAT(DISTINCT e.target ORDER BY e.id) FROM events e WHERE e.visit_id = v.id AND e.type = 'sheet_open') sheets
             FROM visits v LEFT JOIN campaigns c ON c.id = v.campaign_id WHERE v.last_at > ? AND v.is_bot = 0 ORDER BY v.last_at DESC LIMIT 50", [$since]);
@@ -216,10 +216,7 @@ final class Api
             'connections' => $g("COALESCE(v.connection, '?')"),
             'prefs' => $this->row("SELECT ROUND(AVG(v.dark) * 100, 1) dark, ROUND(AVG(v.reduced_motion) * 100, 1) reduced FROM visits v WHERE $w", $p),
             'entries' => $g("COALESCE(v.entry, '(accueil)')"),
-            // Pages : vues (chaque chargement) et arrivées (début de visite), dont celles venues d'un moteur de recherche
-            'pages' => $this->all("SELECT COALESCE(v.page, '/') k, COUNT(*) n, SUM(v.same_session = 0) arrivals, SUM(v.ref_kind = 'search') search,
-                    COUNT(DISTINCT v.day, v.visitor) visitors, SUM(v.converted) conv, ROUND(AVG(v.duration_ms)) avg_ms, ROUND(AVG(v.max_scroll)) scroll
-                FROM visits v WHERE $w GROUP BY k ORDER BY n DESC LIMIT 60", $p),
+            'pages' => $this->pages($w, $p),
             'networks' => $this->networks(80),
             'net_kinds' => $g("COALESCE(v.net_kind, '?')"),
             'humans' => $this->row("SELECT SUM(v.human = 1) yes, SUM(v.human = 0) no, SUM(v.human IS NULL) unknown FROM visits v WHERE $w", $p),
@@ -348,7 +345,46 @@ final class Api
         $v = $this->row('SELECT v.*, c.label campaign FROM visits v LEFT JOIN campaigns c ON c.id = v.campaign_id WHERE v.id = ?', [$id]);
         if (!$v) json_out(['error' => 'not_found'], 404);
         unset($v['visitor']);
-        return ['visit' => $v, 'events' => $this->all('SELECT t_ms, type, target, section, x, y, value, meta FROM events WHERE visit_id = ? ORDER BY t_ms, id', [$id])];
+        return ['visit' => $v, 'events' => $this->all('SELECT t_ms, type, target, section, x, y, value, meta, page FROM events WHERE visit_id = ? ORDER BY t_ms, id', [$id])];
+    }
+
+    /**
+     * Pages consultées. Depuis le 14/12/2026 une visite peut en parcourir plusieurs dans le même onglet
+     * (une fiche, puis l'accueil) : chaque page vue est un événement « page ». Les visites d'avant
+     * (pages_n = 0) comptent pour une vue de leur page.
+     *   n : vues · arrivals : visites qui commencent ici · onward : arrivées qui ont continué sur une autre page
+     */
+    private function pages(string $w, array $p): array
+    {
+        $rows = [];
+        $add = function (array $list) use (&$rows) {
+            foreach ($list as $r) {
+                $rows[$r['k']] ??= ['k' => $r['k'], 'n' => 0, 'arrivals' => 0, 'search' => 0, 'onward' => 0, 'conv' => 0, 'dur' => 0, 'visitors' => 0];
+                foreach (['n', 'arrivals', 'search', 'onward', 'conv', 'dur', 'visitors'] as $c) $rows[$r['k']][$c] += (int)($r[$c] ?? 0);
+            }
+        };
+        // Arrivées (début de visite) ; les visites d'avant le 14/12/2026 comptent aussi pour une vue
+        $add($this->all("SELECT COALESCE(v.page, '/') k, SUM(v.pages_n = 0) n, SUM(v.same_session = 0) arrivals,
+                SUM(v.same_session = 0 AND v.ref_kind = 'search') search, SUM(v.same_session = 0 AND v.pages_n >= 2) onward,
+                SUM(v.same_session = 0 AND v.converted = 1) conv, SUM(IF(v.same_session = 0, v.duration_ms, 0)) dur
+            FROM visits v WHERE $w GROUP BY k", $p));
+        // Pages vues (événements « page »)
+        $add($this->all("SELECT e.target k, COUNT(*) n FROM events e JOIN visits v ON v.id = e.visit_id
+            WHERE $w AND e.type = 'page' AND e.target IS NOT NULL GROUP BY k", $p));
+        // Visiteurs (navigateur et jour) qui ont vu la page, en arrivant ou en chemin
+        $add($this->all("SELECT k, COUNT(DISTINCT d, who) visitors FROM (
+                SELECT COALESCE(v.page, '/') k, v.day d, v.visitor who FROM visits v WHERE $w
+                UNION ALL
+                SELECT e.target, v.day, v.visitor FROM events e JOIN visits v ON v.id = e.visit_id WHERE $w AND e.type = 'page' AND e.target IS NOT NULL
+            ) x GROUP BY k", [...$p, ...$p]));
+        foreach ($rows as &$r) {
+            $r['avg_ms'] = $r['arrivals'] ? (int)round($r['dur'] / $r['arrivals']) : null;
+            unset($r['dur']);
+        }
+        unset($r);
+        $rows = array_values($rows);
+        usort($rows, fn($a, $b) => $b['n'] <=> $a['n'] ?: $b['arrivals'] <=> $a['arrivals']);
+        return array_slice($rows, 0, 60);
     }
 
     /* ------------------------------------------------------------ Lecture de la page */
@@ -465,7 +501,8 @@ final class Api
         $mode = in_array($_GET['mode'] ?? '', ['click', 'dead', 'rage'], true) ? $_GET['mode'] : 'click';
         $pts = [];
         foreach ($this->all("SELECT e.section, e.target, e.meta, e.x, e.y FROM events e JOIN visits v ON v.id = e.visit_id
-                WHERE $w AND e.type = ? AND e.target IS NOT NULL ORDER BY e.id DESC LIMIT 20000", [...$p, $mode]) as $r) {
+                WHERE $w AND e.type = ? AND e.target IS NOT NULL AND (e.page IS NULL OR e.page IN ('/', '/en/'))
+                ORDER BY e.id DESC LIMIT 20000", [...$p, $mode]) as $r) {
             $project = $mode === 'dead' ? (explode(':', (string)$r['meta'])[1] ?? null) : $r['meta'];
             $k = $r['section'] . '¦' . $r['target'] . '¦' . ($r['section'] === '#sheet' ? $project : '');
             $pts[$k] ??= ['section' => $r['section'], 'target' => $r['target'], 'project' => $r['section'] === '#sheet' ? $project : null, 'n' => 0, 'pts' => []];
@@ -684,11 +721,11 @@ final class Api
         [$w, $p] = $this->vw();
         $what = ($_GET['what'] ?? '') === 'events' ? 'events' : 'visits';
         $sql = $what === 'events'
-            ? "SELECT e.at, e.visit_id, e.t_ms, e.type, e.target, e.section, e.x, e.y, e.value, e.meta, e.device FROM events e JOIN visits v ON v.id = e.visit_id WHERE $w ORDER BY e.id"
+            ? "SELECT e.at, e.visit_id, e.t_ms, e.type, e.target, e.section, e.x, e.y, e.value, e.meta, e.device, e.page FROM events e JOIN visits v ON v.id = e.visit_id WHERE $w ORDER BY e.id"
             : "SELECT v.id, v.started_at, v.duration_ms, v.active_ms, v.referrer, v.ref_kind, c.label campaign, v.utm_source, v.utm_medium, v.utm_campaign, v.country,
                 v.lang, v.site_lang, v.device, v.browser, v.browser_v, v.os, v.viewport_w, v.max_scroll, v.sections_mask, v.eggs_mask, v.events_n,
                 v.form_started, v.converted, v.lcp_ms, v.inp_ms, v.cls_x1000, v.fcp_ms, v.ttfb_ms, v.lcp_el, v.inp_el, v.load_state, v.build,
-                v.visit_n, v.days_since, v.same_session, v.camp_return, v.net_org, v.net_kind, v.human, v.is_bot, v.bot_reason, v.page
+                v.visit_n, v.days_since, v.same_session, v.camp_return, v.net_org, v.net_kind, v.human, v.is_bot, v.bot_reason, v.page, v.pages_n, v.last_page
                 FROM visits v LEFT JOIN campaigns c ON c.id = v.campaign_id WHERE $w ORDER BY v.started_at";
         $q = $this->db->prepare($sql);
         $q->execute($p);
