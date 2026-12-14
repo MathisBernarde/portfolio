@@ -5,4 +5,4 @@ User-agent: *
 Disallow: /collect
 Disallow: /stats/api/
 
-Sitemap: https://mathis-bernarde.duckdns.org/sitemap.xml
+Sitemap: https://mathis-bernarde.is-a.dev/sitemap.xml

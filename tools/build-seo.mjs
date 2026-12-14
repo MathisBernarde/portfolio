@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SITE = 'https://mathis-bernarde.duckdns.org';
+const SITE = 'https://mathis-bernarde.is-a.dev';
 const GITHUB = 'https://github.com/MathisBernarde';
 const LINKEDIN = 'https://www.linkedin.com/in/mathis-bernard%C3%A9-97b712354/';
 const NAME = 'Mathis Bernardé';

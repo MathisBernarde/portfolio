@@ -1,5 +1,5 @@
 <?php
-/* GET /<code> : lien court d'une candidature ou du CV (mathis-bernarde.duckdns.org/k7f2).
+/* GET /<code> : lien court d'une candidature ou du CV (mathis-bernarde.is-a.dev/k7f2).
    Compte le passage (même sans JavaScript), puis redirige vers l'accueil avec ?c=<code> ;
    stats.js lit le code et le retire aussitôt de la barre d'adresse. */
 declare(strict_types=1);
