@@ -26,7 +26,12 @@ for f in "$SRC"/[0-9a-f]*.txt "$SRC"/google*.html "$SRC"/BingSiteAuth.xml; do if
 shopt -u nullglob
 # Numéro de version dans la mesure d'audience : la page Vitesse compare les versions entre elles
 BUILD=$(git -C "$SRC" rev-parse --short=10 HEAD 2>/dev/null || true)
-if [[ "$BUILD" =~ ^[0-9a-f]{7,12}$ ]]; then sed -i "s/'__BUILD__'/'$BUILD'/" "$STAGE"/stats.js; say "Version : $BUILD"; fi
+if [[ "$BUILD" =~ ^[0-9a-f]{7,12}$ ]]; then
+    sed -i "s/'__BUILD__'/'$BUILD'/" "$STAGE"/stats.js; say "Version : $BUILD"
+    # Scripts et styles appelés avec ?v=<version> : le navigateur les garde un an et ne redemande
+    # que ceux d'une nouvelle version (voir Cache-Control dans apache/folio-common.conf)
+    find "$STAGE" -maxdepth 4 -name '*.html' -exec sed -i -E "s#((src|href)=\"/?[A-Za-z0-9_./-]+\.(js|css))\"#\1?v=$BUILD\"#g" {} +
+fi
 rsync -a --exclude 'videos/*-brut.*' --exclude 'videos/raw' "$SRC"/assets "$STAGE"/
 rsync -a "$SRC"/server/public/ "$STAGE"/
 mkdir -p "$DEST"/public "$DEST"/app
@@ -78,7 +83,7 @@ for f in /var/log/folio-nuit.log /var/log/folio-geo.log; do touch "$f"; chown ww
 # 5. Apache + HTTPS
 install -m 644 "$DEST/app/apache/folio.conf" /etc/apache2/sites-available/folio.conf
 
-a2enmod -q rewrite headers expires deflate >/dev/null
+a2enmod -q rewrite headers expires deflate brotli >/dev/null
 a2ensite -q folio >/dev/null
 apache2ctl configtest
 systemctl reload apache2
