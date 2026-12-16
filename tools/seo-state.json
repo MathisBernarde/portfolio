@@ -1,154 +1,154 @@
 {
  "/": {
-  "h": "77b6f2462e6f96cf1d70948f35e5babbcd7bfcd090f5901452d1fcb2fdb9b869",
-  "d": "2026-12-14"
+  "h": "d43ed818c24771747bde8f2439a0a1fbf61954818e2ff317074f9fa90f20c883",
+  "d": "2026-12-16"
  },
  "/en/": {
-  "h": "782f7f1225abc2f5282814ebe89d4baad40277759ef8b551528f5c855888fa34",
-  "d": "2026-12-14"
+  "h": "54471427e83f5d56c2b97ecac3772b32d44d62720c8d3fde136c46d9d9eeeb01",
+  "d": "2026-12-16"
  },
  "/projets/todo/": {
-  "h": "6d99a5baf6a374dd8e9ac10f2524b4e4856166072c14ee8933b75b5389600318",
-  "d": "2026-12-14"
+  "h": "9f859b41c589a675ead4e9e197d132fa7edfbd84b3ccbda3fe5c733f5c628d94",
+  "d": "2026-12-16"
  },
  "/en/projects/todo/": {
-  "h": "b5c4c85c7e07cefc07d800b4ed26f0adff74ed8d29ea8c0f12e989ce81404f9a",
-  "d": "2026-12-14"
+  "h": "bab2851528c306afa3d9a2217a502aa23c60a7930dbbc692775a8390769a1d36",
+  "d": "2026-12-16"
  },
  "/projets/hpb/": {
-  "h": "48fda12773fc31de95b3498df6cd05113271dcf26472e49933ebf3086bb572e3",
-  "d": "2026-12-14"
+  "h": "99a171205f61556bc1f6c87eb6925d6040d82d0d30269be282b7d6ec5f4affe7",
+  "d": "2026-12-16"
  },
  "/en/projects/hpb/": {
-  "h": "4f11e335d9e3a15c87682a66ba711031599c4cd06533dc34dbd4520dd4ec4cd9",
-  "d": "2026-12-14"
+  "h": "63305e20974fcccde9ddfea055149c90008079c3ba3b649e05cce3d66e8ae0ec",
+  "d": "2026-12-16"
  },
  "/projets/sasp/": {
-  "h": "199215c0826a8e7c78ebc7988bd6e87c67bea3fe14ea8da0eb635f0595f2e478",
-  "d": "2026-12-14"
+  "h": "18fab07291af74e24a87a6bbc4e3764176aa794d234110d2f14a60e90af4c593",
+  "d": "2026-12-16"
  },
  "/en/projects/sasp/": {
-  "h": "75fec9276de06e172b23b9e01800961b3f3eb3bd98b6a4acf5da9d890e60ca1d",
-  "d": "2026-12-14"
+  "h": "aa357439701d84b625498cc007ce823abdb769d0670ca4dc5509192e186f546b",
+  "d": "2026-12-16"
  },
  "/projets/saas/": {
-  "h": "95eda4a786380a958b7c38b5bf02038709606978c5ac8cf533f227a0d54ec553",
-  "d": "2026-12-14"
+  "h": "6a280b99bc9699cab3ae9645ef800a1e3fd2c87ad47e73691153da538ded10cf",
+  "d": "2026-12-16"
  },
  "/en/projects/saas/": {
-  "h": "1e007a40cf8091cd25f17f6b6137911a76c6b73e16ceb47ffc9c93503db8064a",
-  "d": "2026-12-14"
+  "h": "34bd8d348dfff325af6759bb562b8c676d4961bacd77ef28c76399e7f7cb9638",
+  "d": "2026-12-16"
  },
  "/projets/park/": {
-  "h": "7def7029615b86fef2e6a9efc7f9fbf3780b5490f9922c241b645a96488fcb56",
-  "d": "2026-12-14"
+  "h": "ca880d1b44e38c625d9821b036f8b01469d50545c39b1a0e92d95c6dd0b09086",
+  "d": "2026-12-16"
  },
  "/en/projects/park/": {
-  "h": "2fb8573eb892b2773ffb1fa228c01cff5ebc2cacd8e639561c93358005a361fe",
-  "d": "2026-12-14"
+  "h": "b174d5680d5a1238dcf1598e0e879f3f3ac8dcf1aaa7feaa3d37637209b80bc6",
+  "d": "2026-12-16"
  },
  "/projets/adp/": {
-  "h": "38935ac8f76504281a8069fde3e89ae3c1b897401e0b9a99a0f2976d7e37bdd9",
-  "d": "2026-12-14"
+  "h": "4f96c07dc529df20c73c3245bc3fc178c44a34a7551d8af6bcee0e72f1c8f033",
+  "d": "2026-12-16"
  },
  "/en/projects/adp/": {
-  "h": "c0d9d7d04bf83ef37aa8910a4d665b2663d515498b143b4b0b01fac2498bee3c",
-  "d": "2026-12-14"
+  "h": "e283bd8b8be02a570e2789c9f3ef8e04303b38065bef28fc7b8bb4c1fae64731",
+  "d": "2026-12-16"
  },
  "/projets/fin/": {
-  "h": "511bf5557af2405ceea56e5e2494608fca9b6b4ada19b82b4909810b18dadaa9",
-  "d": "2026-12-14"
+  "h": "8fbd563f98d5fb138339c2a9072d532fdee5287c913288f2125dd253bb58fb21",
+  "d": "2026-12-16"
  },
  "/en/projects/fin/": {
-  "h": "81311e85f9754e4103ceb63025ea63cdd8647b462cc7c717cec9d2b5db105c8b",
-  "d": "2026-12-14"
+  "h": "e4178d779f3b9e7ec80713adbc64420d8b7826ce210c9b04166a357b13a1dfcb",
+  "d": "2026-12-16"
  },
  "/projets/recipes/": {
-  "h": "82c03e80468d70a31105ac0b549c6807fa97c5d5042cead8d2a93eb24d43806a",
-  "d": "2026-12-14"
+  "h": "360bee67311cf6880acb90495b4474ad2307969e26e9083ca939997abef655b4",
+  "d": "2026-12-16"
  },
  "/en/projects/recipes/": {
-  "h": "11812af3a4b3c81166464a65e02f170f3892e827e3f96cda91161841cd24fd4f",
-  "d": "2026-12-14"
+  "h": "21e220f52cfa205805451bca0c8320eef265fafb153ddb9331978e6843cc9f8c",
+  "d": "2026-12-16"
  },
  "/projets/gmap/": {
-  "h": "a39b45326f9339cbfbe4df77573b8ade487d10cf2e435ece9a64fe36efb50c3d",
-  "d": "2026-12-14"
+  "h": "dc59d1c86c3f7a5f793a2204549332c963980659c44f8318e595e414b5a453d7",
+  "d": "2026-12-16"
  },
  "/en/projects/gmap/": {
-  "h": "b9b4a08a7af0e1bc5fdc2bddabe0973e8c7c1285e05ff4a6fa495d1d0d64b44f",
-  "d": "2026-12-14"
+  "h": "c9ff505dcb18679e8d78b34993cf633a7391ad273bb46402ee73dfd690432b00",
+  "d": "2026-12-16"
  },
  "/projets/job/": {
-  "h": "e7839d8545726270513e902820762071e8cd0bf1cfdb9c621af9446a4977fae1",
-  "d": "2026-12-14"
+  "h": "ca39315876546e41ad77b42342bf3e1e70914d50a5ee9988a55e0fe4ad88cd89",
+  "d": "2026-12-16"
  },
  "/en/projects/job/": {
-  "h": "aff8650702778e963a2946ad5ebfcac6aac1d9a9887351f1a3bd0dd28f371696",
-  "d": "2026-12-14"
+  "h": "91931996e8fb8ddf053568f5cd9885f64a871151bacf08c3df0e1065a0bca585",
+  "d": "2026-12-16"
  },
  "/projets/srv/": {
-  "h": "0e550380887bb8376ebdc8f3091cc09100750e426e29086f3ece9f911821cd83",
-  "d": "2026-12-14"
+  "h": "4b21e1d338f4e1a696d68fc9efd840ce9acf106c311d01a22c7f4f5306f567b0",
+  "d": "2026-12-16"
  },
  "/en/projects/srv/": {
-  "h": "66ccc7ae75ee47e658f3d1eaeaf8b063a3db6486edbde0497147da22e00e1aa1",
-  "d": "2026-12-14"
+  "h": "f746a027b38bc83871ebf0d71806019dd03cfa4b1329dbdf16510662552a4b98",
+  "d": "2026-12-16"
  },
  "/projets/httpd/": {
-  "h": "f1e6f5227dd45370c6ac954129359cdff87694ed967db67ff9a2916b99882aae",
-  "d": "2026-12-14"
+  "h": "9f3782ac47f161d1cd37345ee72f10dcc51c3d7f180062804491624ec5ec0ac1",
+  "d": "2026-12-16"
  },
  "/en/projects/httpd/": {
-  "h": "4aededc025c7ad38bca8f43aeb7736199415bc9578c6e584b8574a03f253b805",
-  "d": "2026-12-14"
+  "h": "bcb5b0cdd943541d13722d1b136b276603fddb1c7190d2214ea800345ef02388",
+  "d": "2026-12-16"
  },
  "/projets/ai/": {
-  "h": "46988bac8f8625dd2327135ba941bb64544d0d7433ec817f71df0d136e0c894d",
-  "d": "2026-12-14"
+  "h": "a5c629bff68b3411375cb0255c4e700564c3457c051cd01d9c91edbdc1f7f338",
+  "d": "2026-12-16"
  },
  "/en/projects/ai/": {
-  "h": "7f5b9d1286f64c587123541f38ded2b0677b827fdfa5e84c66e7ad1d8b6b9b38",
-  "d": "2026-12-14"
+  "h": "78dec35a468d2885c6bea324ee02f808e8908bfb1c61749564cf5f1f1c8951fb",
+  "d": "2026-12-16"
  },
  "/projets/agent/": {
-  "h": "b3c853b05ffb8aaddb3efebb60f07b6dfa83e4d7cb9559f2570781f3fefd6a20",
-  "d": "2026-12-14"
+  "h": "251dd78d1d2da0f587463d90542648e5bde2ad76b86bca2faa0a5153b78532c6",
+  "d": "2026-12-16"
  },
  "/en/projects/agent/": {
-  "h": "0ec2ae769e969f68a835c22423e93d01c7e290709a82e828485b226b1851458c",
-  "d": "2026-12-14"
+  "h": "49df4504c84ab7f4611484f5cd075428a5859cce193ff323603da228881b2a20",
+  "d": "2026-12-16"
  },
  "/projets/qp/": {
-  "h": "9c0268f0a0e62c9f7b1f81351af5d8a3d9a69b4b9fdbc529fb0c1ff5332681e9",
-  "d": "2026-12-14"
+  "h": "b8233f2e5f4dd79acd0b4485ee7562d46dc52c2414a5846f54d7ec31a079adb4",
+  "d": "2026-12-16"
  },
  "/en/projects/qp/": {
-  "h": "9f4dbcb0cd34a5fd5027cf8f5016c984b6f43e047e2da4f7e97b11c58b76ddab",
-  "d": "2026-12-14"
+  "h": "77a595db9421b2b64244cf778fb5aaba1442a6bdc7a37745cf1b1dcb7831ba4b",
+  "d": "2026-12-16"
  },
  "/projets/conv/": {
-  "h": "1dec1789436005d847d8a6c7eb9eb0e747f51721630412f2a133d19858a34d50",
-  "d": "2026-12-14"
+  "h": "adc7213cb1549eb84fc78cb01e28bd108048d1740d9e0654bda79c0c2474370c",
+  "d": "2026-12-16"
  },
  "/en/projects/conv/": {
-  "h": "b7960627a64b55e71b57c25c7e1b6300e2c86079dc9c1135b56884b4add9442a",
-  "d": "2026-12-14"
+  "h": "9986541dfb82587e13ff5c9491e9746054ba0722cd716782ea6e81860add4208",
+  "d": "2026-12-16"
  },
  "/projets/resto/": {
-  "h": "0814e730715d1984d5bcbc5d04d1a18abafa920222423b2bdd45614faef8218c",
-  "d": "2026-12-14"
+  "h": "08c32a440a268c41385ef407b1c96ba8e381669aa4e58c89bdfe2a0e9b2a8922",
+  "d": "2026-12-16"
  },
  "/en/projects/resto/": {
-  "h": "0cfc470ca701c15fa206a9c3fe1c5ad8d75240adfab0c1981a95f491706f7839",
-  "d": "2026-12-14"
+  "h": "05bebe8bd09968626808fafdfc76154171e558d10740ba4e9b21e4f99cc08bac",
+  "d": "2026-12-16"
  },
  "/projets/folio/": {
-  "h": "85e8bf1830b14c53d0d6dc49f5e95e8abe4546554f3d354718adbff6b4bb7d78",
-  "d": "2026-12-14"
+  "h": "e80de9dd9ae8a28d06d97930a514d9cf3f4319c5211f00149b538b8807211088",
+  "d": "2026-12-16"
  },
  "/en/projects/folio/": {
-  "h": "caf675515d5a29ea2d926de67c5f699e9c0d03289a2caee19b3e8b4cbc5246c5",
-  "d": "2026-12-14"
+  "h": "4f861b061b95c07ebce0a1d2307df99edbd35fbf3d78f7554c4d8413c4facf9a",
+  "d": "2026-12-16"
  }
 }

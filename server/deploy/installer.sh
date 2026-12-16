@@ -5,7 +5,8 @@
 # Rien n'est supprimé dans la base ; .env n'est créé qu'une fois.
 # ==========================================================================
 set -euo pipefail
-DOMAIN=mathis-bernarde.duckdns.org
+DOMAIN=mathis-bernarde.fr                # adresse du site (www.DOMAIN redirige vers elle)
+OLD_DOMAIN=mathis-bernarde.duckdns.org   # ancienne adresse (jusqu'au 16/12/2026) : redirigée page par page vers DOMAIN
 SRC=$(cd "$(dirname "$0")/../.." && pwd)
 DEST=/var/www/folio
 LOG=/var/log/folio-installation.log
@@ -68,6 +69,8 @@ DB_ADMIN_PASS=$(openssl rand -hex 24)
 ENV
     say ".env créé"
 fi
+# Adresse du site (origine acceptée par /collect, liens courts du tableau de bord)
+sed -i "s/^APP_HOST=.*/APP_HOST=$DOMAIN/" "$DEST/app/.env"
 chown root:www-data "$DEST/app/.env"; chmod 640 "$DEST/app/.env"
 
 # 3. Base de données (rejouable), tables des pays et des réseaux
@@ -89,20 +92,30 @@ CRON
 chmod 644 /etc/cron.d/folio
 for f in /var/log/folio-nuit.log /var/log/folio-geo.log; do touch "$f"; chown www-data:adm "$f"; done
 
-# 5. Apache + HTTPS
+# 5. Apache + HTTPS : HTTP vers HTTPS, ancienne adresse redirigée, certificats par certbot --webroot
+#    (n'écrit rien dans la configuration d'Apache ; renouvelés par certbot.timer)
 install -m 644 "$DEST/app/apache/folio.conf" /etc/apache2/sites-available/folio.conf
-
-a2enmod -q rewrite headers expires deflate brotli >/dev/null
+a2enmod -q rewrite headers expires deflate brotli ssl >/dev/null
 a2ensite -q folio >/dev/null
 apache2ctl configtest
 systemctl reload apache2
-if [ ! -d "/etc/letsencrypt/live/$DOMAIN" ]; then
-    # Le temps de l'émission, le site HTTP sert les fichiers (Certbot copie ce bloc pour créer le site HTTPS)
-    printf '<VirtualHost *:80>\n    ServerName %s\n    DocumentRoot %s/public\n    Include %s/app/apache/folio-common.conf\n</VirtualHost>\n' "$DOMAIN" "$DEST" "$DEST" > /etc/apache2/sites-available/folio.conf
-    systemctl reload apache2
-    certbot --apache -d "$DOMAIN" --non-interactive --agree-tos -m wilson.john0661@gmail.com | tee -a "$LOG"
-    install -m 644 "$DEST/app/apache/folio.conf" /etc/apache2/sites-available/folio.conf
-fi
+# Un certificat par adresse : DOMAIN (avec www.DOMAIN) et l'ancienne adresse
+for names in "$DOMAIN www.$DOMAIN" "$OLD_DOMAIN"; do
+    d=${names%% *}; args=(); for n in $names; do args+=(-d "$n"); done
+    conf="/etc/letsencrypt/renewal/$d.conf"
+    have=$(openssl x509 -noout -ext subjectAltName -in "/etc/letsencrypt/live/$d/cert.pem" 2>/dev/null | grep -o 'DNS:[^,]*' | sed 's/DNS://' | sort | tr '\n' ' ')
+    want=$(printf '%s\n' $names | sort | tr '\n' ' ')
+    if [ "$have" != "$want" ] || ! grep -q '^authenticator = webroot' "$conf" 2>/dev/null; then
+        # --force-renewal : un ancien certificat obtenu par le greffon Apache passe au dossier du site
+        certbot certonly --webroot -w "$DEST/public" "${args[@]}" --cert-name "$d" --non-interactive --agree-tos \
+            --force-renewal -m wilson.john0661@gmail.com | tee -a "$LOG"
+    fi
+done
+install -m 644 "$DEST/app/apache/folio-ssl.conf" /etc/apache2/sites-available/folio-ssl.conf
+# Hôte HTTPS créé par Certbot à la première installation : remplacé par folio-ssl.conf
+[ -e /etc/apache2/sites-enabled/folio-le-ssl.conf ] && a2dissite -q folio-le-ssl
+a2ensite -q folio-ssl >/dev/null
+apache2ctl configtest
 systemctl reload apache2
 
 # 6. Moteurs de recherche : pages nouvelles ou modifiées signalées à Bing & co (jamais bloquant)

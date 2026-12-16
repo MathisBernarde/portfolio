@@ -83,7 +83,7 @@ for (const lang of ['fr', 'en']) {
     jobs.push([`accueil-${lang}`, page(`--bg:#2430e6;--fg:#eeeee9;--dim:${dim('#2430e6', '#eeeee9')}`, `
         <div class="top"><span class="mono"><span class="dot"></span>${HOME[lang].job}</span><span class="mono dim">Portfolio</span></div>
         <div><div class="big" data-fit="168" style="width:100%">MATHIS</div><div class="big" data-fit="168" style="width:100%">BERNARDÉ</div></div>
-        <div class="bot"><p class="lead">${HOME[lang].lead}</p><span class="mono dim nowrap">mathis-bernarde<br>.duckdns.org</span></div>`)]);
+        <div class="bot"><p class="lead">${HOME[lang].lead}</p><span class="mono dim nowrap">mathis-bernarde.fr</span></div>`)]);
 }
 for (const raw of PROJECTS) for (const lang of ['fr', 'en']) {
     // Même fusion que L() dans app.js : seuls les champs traduits changent
@@ -92,7 +92,7 @@ for (const raw of PROJECTS) for (const lang of ['fr', 'en']) {
         <div class="top"><span class="mono">Mathis Bernardé · ${esc((lang === 'en' ? CATS_EN : CATS)[p.cat])}</span><span class="mono dim">${esc(p.year)}</span></div>
         <div class="big sig" data-fit="200" style="width:100%"${p.cover.mono ? ' data-mono' : ''}>${esc(p.cover.sig)}</div>
         <div class="bot"><div><p class="name">${esc(p.name)}</p><div class="tags">${p.stack.slice(0, 4).map((s) => `<span>${esc(s)}</span>`).join('')}</div></div>
-        <span class="mono dim">mathis-bernarde<br>.duckdns.org</span></div>`)]);
+        <span class="mono dim">mathis-bernarde.fr</span></div>`)]);
 }
 
 const out = join(ROOT, 'assets/img/og');

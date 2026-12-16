@@ -117,19 +117,19 @@ foreach (['index.html', 'i18n.js', 'projects.js', 'projects.en.js', 'tools/build
 $sitemap = $rd('sitemap.xml');
 preg_match('/<!-- sources: ([0-9a-f]{64}) -->/', $sitemap, $mm);
 check('pages de référencement à jour : lancer node tools/build-seo.mjs', ($mm[1] ?? '') === hash('sha256', implode("\0", $src)));
-check('robots.txt déclare le plan du site', str_contains($rd('robots.txt'), 'Sitemap: https://mathis-bernarde.duckdns.org/sitemap.xml'));
+check('robots.txt déclare le plan du site', str_contains($rd('robots.txt'), 'Sitemap: https://mathis-bernarde.fr/sitemap.xml'));
 check('robots.txt n\'interdit pas /stats (son noindex doit rester lisible)', !preg_match('~^Disallow:\s*/stats/?\s*$~m', $rd('robots.txt')));
 $keys = array_filter(glob("$root/*.txt") ?: [], fn ($f) => preg_match('/^[0-9a-f]{32}$/', basename($f, '.txt')) && trim((string) file_get_contents($f)) === basename($f, '.txt'));
 check('clé IndexNow présente', count($keys) === 1);
-preg_match_all('~<loc>https://mathis-bernarde\.duckdns\.org(/[^<]*)</loc>~', $sitemap, $locs);
+preg_match_all('~<loc>https://mathis-bernarde\.fr(/[^<]*)</loc>~', $sitemap, $locs);
 check('plan du site : 2 accueils + 2 pages par projet', count($locs[1]) >= 4 && count($locs[1]) % 2 === 0, (string) count($locs[1]));
 $alts = [];
 foreach ($locs[1] as $path) {
     $html = $rd(ltrim($path, '/') . 'index.html');
     if ($html === '') { check("page servie pour $path", false); continue; }
-    preg_match('~<link rel="canonical" href="https://mathis-bernarde\.duckdns\.org([^"]*)">~', $html, $c);
+    preg_match('~<link rel="canonical" href="https://mathis-bernarde\.fr([^"]*)">~', $html, $c);
     check("canonique de $path", ($c[1] ?? '') === $path, $c[1] ?? 'absente');
-    preg_match_all('~<link rel="alternate" hreflang="(fr|en)" href="https://mathis-bernarde\.duckdns\.org([^"]*)">~', $html, $h, PREG_SET_ORDER);
+    preg_match_all('~<link rel="alternate" hreflang="(fr|en)" href="https://mathis-bernarde\.fr([^"]*)">~', $html, $h, PREG_SET_ORDER);
     $alts[$path] = array_column($h, 2, 1);
     check("une seule balise h1 sur $path", substr_count($html, '<h1') === 1);
     preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $html, $j);
