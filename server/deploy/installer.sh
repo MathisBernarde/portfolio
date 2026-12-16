@@ -5,8 +5,8 @@
 # Rien n'est supprimé dans la base ; .env n'est créé qu'une fois.
 # ==========================================================================
 set -euo pipefail
-DOMAIN=mathis-bernarde.is-a.dev
-OLD_DOMAIN=mathis-bernarde.duckdns.org   # ancienne adresse : redirigée page par page vers DOMAIN
+DOMAIN=mathis-bernarde.fr                # adresse du site (www.DOMAIN redirige vers elle)
+OLD_DOMAIN=mathis-bernarde.duckdns.org   # ancienne adresse (jusqu'au 16/12/2026) : redirigée page par page vers DOMAIN
 SRC=$(cd "$(dirname "$0")/../.." && pwd)
 DEST=/var/www/folio
 LOG=/var/log/folio-installation.log
@@ -99,14 +99,16 @@ a2enmod -q rewrite headers expires deflate brotli ssl >/dev/null
 a2ensite -q folio >/dev/null
 apache2ctl configtest
 systemctl reload apache2
-for d in "$DOMAIN" "$OLD_DOMAIN"; do
+# Un certificat par adresse : DOMAIN (avec www.DOMAIN) et l'ancienne adresse
+for names in "$DOMAIN www.$DOMAIN" "$OLD_DOMAIN"; do
+    d=${names%% *}; args=(); for n in $names; do args+=(-d "$n"); done
     conf="/etc/letsencrypt/renewal/$d.conf"
-    if [ ! -d "/etc/letsencrypt/live/$d" ] || ! grep -q '^authenticator = webroot' "$conf" 2>/dev/null; then
-        certbot certonly --webroot -w "$DEST/public" -d "$d" --cert-name "$d" --non-interactive --agree-tos \
-            --keep-until-expiring -m wilson.john0661@gmail.com | tee -a "$LOG"
-        # Ancien certificat obtenu par le greffon Apache : on passe au dossier du site (plus de vhost de Certbot)
-        grep -q '^authenticator = webroot' "$conf" || certbot certonly --webroot -w "$DEST/public" -d "$d" --cert-name "$d" \
-            --non-interactive --agree-tos --force-renewal -m wilson.john0661@gmail.com | tee -a "$LOG"
+    have=$(openssl x509 -noout -ext subjectAltName -in "/etc/letsencrypt/live/$d/cert.pem" 2>/dev/null | grep -o 'DNS:[^,]*' | sed 's/DNS://' | sort | tr '\n' ' ')
+    want=$(printf '%s\n' $names | sort | tr '\n' ' ')
+    if [ "$have" != "$want" ] || ! grep -q '^authenticator = webroot' "$conf" 2>/dev/null; then
+        # --force-renewal : un ancien certificat obtenu par le greffon Apache passe au dossier du site
+        certbot certonly --webroot -w "$DEST/public" "${args[@]}" --cert-name "$d" --non-interactive --agree-tos \
+            --force-renewal -m wilson.john0661@gmail.com | tee -a "$LOG"
     fi
 done
 install -m 644 "$DEST/app/apache/folio-ssl.conf" /etc/apache2/sites-available/folio-ssl.conf

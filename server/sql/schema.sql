@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS events (
     KEY k_type_target (type, target)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Liens courts par candidature / support (mathis-bernarde.is-a.dev/k7f2)
+-- Liens courts par candidature / support (mathis-bernarde.fr/k7f2)
 CREATE TABLE IF NOT EXISTS campaigns (
     id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
     code          VARCHAR(16)  NOT NULL,
