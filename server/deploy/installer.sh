@@ -103,7 +103,7 @@ systemctl reload apache2
 for names in "$DOMAIN www.$DOMAIN" "$OLD_DOMAIN"; do
     d=${names%% *}; args=(); for n in $names; do args+=(-d "$n"); done
     conf="/etc/letsencrypt/renewal/$d.conf"
-    have=$(openssl x509 -noout -ext subjectAltName -in "/etc/letsencrypt/live/$d/cert.pem" 2>/dev/null | grep -o 'DNS:[^,]*' | sed 's/DNS://' | sort | tr '\n' ' ')
+    have=$(openssl x509 -noout -ext subjectAltName -in "/etc/letsencrypt/live/$d/cert.pem" 2>/dev/null | grep -o 'DNS:[^,]*' | sed 's/DNS://' | sort | tr '\n' ' ' || true)
     want=$(printf '%s\n' $names | sort | tr '\n' ' ')
     if [ "$have" != "$want" ] || ! grep -q '^authenticator = webroot' "$conf" 2>/dev/null; then
         # --force-renewal : un ancien certificat obtenu par le greffon Apache passe au dossier du site
