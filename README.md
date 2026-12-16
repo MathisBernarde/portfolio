@@ -3,6 +3,8 @@
 Portfolio de développeur full-stack en HTML, CSS et JavaScript, **sans framework, sans template et sans dépendance JavaScript**.
 *Full-stack developer portfolio, no framework, no template. Available in French and English.*
 
+**En ligne : [mathis-bernarde.fr](https://mathis-bernarde.fr)** · *Live: [mathis-bernarde.fr/en/](https://mathis-bernarde.fr/en/)*
+
 ## Ce qu'il montre
 
 - **Une démo de chiffrement réelle** en haut de page : PBKDF2 (600 000 itérations) et AES-256-GCM exécutés dans le navigateur avec Web Crypto, comme dans la synchro de ma to-do list.
