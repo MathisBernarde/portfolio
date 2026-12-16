@@ -286,3 +286,8 @@ ALTER TABLE visits
     ADD COLUMN IF NOT EXISTS last_page VARCHAR(40) NULL;                      -- dernière page vue (page de sortie)
 ALTER TABLE events
     ADD COLUMN IF NOT EXISTS page VARCHAR(40) NULL;                           -- page où l'événement a eu lieu
+
+-- Évolution du 16/12/2026 : appareil de confiance du tableau de bord
+-- (reprise de session sans mot de passe jusqu'à stay_until, code 2FA non redemandé jusqu'à totp_until)
+ALTER TABLE admin_devices ADD COLUMN IF NOT EXISTS stay_until DATETIME NULL,
+    ADD COLUMN IF NOT EXISTS totp_until DATETIME NULL;

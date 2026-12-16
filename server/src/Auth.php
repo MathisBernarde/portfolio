@@ -6,6 +6,10 @@
    • double authentification TOTP facultative, anti-rejeu
    • session : cookie __Host- (HTTPS), HttpOnly, SameSite=Strict, nouvel identifiant
      à la connexion, 30 min d'inactivité, 12 h maximum, liée au navigateur
+   • appareil de confiance (choix du 16/12/2026) : après une connexion complète, l'appareil
+     reprend tout seul une session expirée pendant 7 jours (mot de passe une fois par semaine),
+     et le code 2FA n'est redemandé sur cet appareil qu'au bout de 60 jours. Se déconnecter,
+     changer de mot de passe ou déconnecter l'appareil à distance met fin à cette confiance.
    • jeton CSRF exigé pour toute écriture
    • appareils : chaque navigateur connecté reçoit un cookie d'appareil (400 jours,
      seule son empreinte SHA-256 est stockée) ; on peut le nommer ou le déconnecter
@@ -22,6 +26,8 @@ final class Auth
     public const WINDOW = 900;
     public const MIN_PASSWORD = 12;
     public const DEVICE_DAYS = 400;                  // durée maximale d'un cookie dans Chrome
+    public const STAY_DAYS = 7;                      // reprise automatique de la session sur un appareil connu
+    public const TOTP_DAYS = 60;                     // code 2FA redemandé au bout de ce délai sur un appareil connu
 
     private static ?array $current = null;           // administrateur de cette requête (une seule lecture)
 
@@ -44,11 +50,11 @@ final class Auth
     {
         self::start();
         $s = &$_SESSION;
-        if (empty($s['admin_id'])) return null;
+        if (empty($s['admin_id']) && !self::resume()) return null;
         $t = time();
         if ($t - ($s['seen'] ?? 0) > self::IDLE || $t - ($s['born'] ?? 0) > self::ABSOLUTE || ($s['ua'] ?? '') !== self::uaHash()) {
-            self::logout();
-            return null;
+            $_SESSION = [];
+            if (!self::resume()) { self::logout(); return null; }
         }
         if (self::$current && (int)self::$current['id'] === (int)$s['admin_id']) return self::$current;
         // Appareil déconnecté à distance (ou oublié) : la session tombe
@@ -67,6 +73,46 @@ final class Auth
 
     /* ------------------------------------------------------------ Appareils */
     public static function deviceCookie(): string { return is_local() ? 'folio_dev' : '__Host-folio-dev'; }
+
+    /** Appareil de ce navigateur d'après son cookie (non déconnecté), ou null */
+    private static function knownDevice(): ?array
+    {
+        $tok = $_COOKIE[self::deviceCookie()] ?? '';
+        if (!is_string($tok) || !preg_match('/^[A-Za-z0-9_-]{43}$/', $tok)) return null;
+        $q = db()->prepare('SELECT id, admin_id, stay_until, totp_until FROM admin_devices WHERE token_hash = ? AND revoked_at IS NULL');
+        $q->execute([hash('sha256', $tok)]);
+        return $q->fetch() ?: null;
+    }
+
+    /** Session expirée ou fermée, appareil connecté il y a moins de STAY_DAYS jours : nouvelle session sans mot de passe */
+    private static function resume(): bool
+    {
+        $d = self::knownDevice();
+        if (!$d || !$d['stay_until'] || strtotime($d['stay_until']) < time()) return false;
+        $id = (int)$d['admin_id'];
+        session_regenerate_id(true);
+        $t = time();
+        $q = db()->prepare('SELECT last_login_at FROM admins WHERE id = ?');
+        $q->execute([$id]);
+        $_SESSION = ['admin_id' => $id, 'born' => $t, 'seen' => $t, 'ua' => self::uaHash(), 'csrf' => bin2hex(random_bytes(32)),
+            'device' => (int)$d['id'], 'prev_login' => $q->fetchColumn() ?: null];
+        db()->prepare('UPDATE admins SET last_login_at = ? WHERE id = ?')->execute([now(), $id]);
+        self::log('resume', self::label());
+        return true;
+    }
+
+    /** Fin de la confiance de cet appareil (déconnexion volontaire) : mot de passe redemandé, code 2FA gardé */
+    public static function forgetHere(): void
+    {
+        if ($dev = (int)($_SESSION['device'] ?? 0)) db()->prepare('UPDATE admin_devices SET stay_until = NULL WHERE id = ?')->execute([$dev]);
+    }
+
+    /** Mot de passe ou 2FA changés : les autres appareils doivent se reconnecter en entier */
+    public static function distrustOthers(int $adminId): void
+    {
+        db()->prepare('UPDATE admin_devices SET stay_until = NULL, totp_until = NULL WHERE admin_id = ? AND id <> ?')
+            ->execute([$adminId, (int)($_SESSION['device'] ?? 0)]);
+    }
 
     private static function deviceAlive(int $id, int $admin): bool
     {
@@ -159,6 +205,12 @@ final class Auth
             db()->prepare('UPDATE admins SET pass_hash = ? WHERE id = ?')->execute([password_hash($password, self::algo()), $a['id']]);
         }
         if ($a['totp_enabled']) {
+            // Appareil de ce compte dont le code a été validé il y a moins de TOTP_DAYS jours : pas de nouveau code
+            $d = self::knownDevice();
+            if ($d && (int)$d['admin_id'] === (int)$a['id'] && $d['totp_until'] && strtotime($d['totp_until']) > time()) {
+                self::finish((int)$a['id'], false, ' · code 2FA non redemandé (validé sur cet appareil, jusqu\'au ' . date('d/m', strtotime($d['totp_until'])) . ')');
+                return 'ok';
+            }
             session_regenerate_id(true);
             $_SESSION = ['pending' => (int)$a['id'], 'pending_at' => time()];
             return 'totp';
@@ -180,11 +232,11 @@ final class Auth
         $step = $a ? Totp::verify((string)$a['totp_secret'], trim($code), $a['totp_last_step'] !== null ? (int)$a['totp_last_step'] : null) : null;
         if ($step === null) { self::attempt(false); self::log('totp_fail', self::label()); return 'bad'; }
         db()->prepare('UPDATE admins SET totp_last_step = ? WHERE id = ?')->execute([$step, $id]);
-        self::finish((int)$id);
+        self::finish((int)$id, true);
         return 'ok';
     }
 
-    private static function finish(int $id): void
+    private static function finish(int $id, bool $totp = false, string $note = ''): void
     {
         session_regenerate_id(true);
         $t = time();
@@ -196,9 +248,10 @@ final class Auth
         db()->prepare('UPDATE admins SET last_login_at = ? WHERE id = ?')->execute([now(), $id]);
         [$dev] = self::device($id);
         $_SESSION['device'] = $dev;
-        db()->prepare('UPDATE admin_devices SET logins = logins + 1 WHERE id = ?')->execute([$dev]);
+        db()->prepare('UPDATE admin_devices SET logins = logins + 1, stay_until = ?' . ($totp ? ', totp_until = ?' : '') . ' WHERE id = ?')
+            ->execute([date('Y-m-d H:i:s', $t + self::STAY_DAYS * 86400), ...($totp ? [date('Y-m-d H:i:s', $t + self::TOTP_DAYS * 86400)] : []), $dev]);
         self::attempt(true);
-        self::log('login', self::label());
+        self::log('login', self::label() . $note);
     }
 
     public static function logout(): void
