@@ -156,7 +156,7 @@
     }
 
     /* ------------------------------------------------------------ Réseau */
-    async function api(name, { params = null, body = null, method = body ? 'POST' : 'GET' } = {}) {
+    async function api(name, { params = null, body = null, method = body ? 'POST' : 'GET', retry = true } = {}) {
         const url = `/stats/api/${name}${method === 'GET' ? '?' + (params ?? qs()) : ''}`;
         const res = await fetch(url, {
             method, credentials: 'same-origin',
@@ -165,6 +165,11 @@
         });
         if (res.status === 401) { S.me = null; renderLogin(); throw new Error('auth'); }
         const data = await res.json().catch(() => ({}));
+        // Session reprise toute seule par l'appareil de confiance : nouveau jeton CSRF, on le relit et on renvoie une fois
+        if (res.status === 403 && data.error === 'csrf' && retry && method !== 'GET') {
+            const me = await api('me', { params: '', retry: false });
+            if (me.auth) { S.me = me; return api(name, { params, body, method, retry: false }); }
+        }
         if (!res.ok) { const e = new Error(data.error || res.status); e.data = data; e.status = res.status; throw e; }
         return data;
     }
@@ -1288,7 +1293,7 @@
     async function vSettings() {
         filterBar('Réglages', { filters: false });
         const [log, dv] = await Promise.all([api('log', { params: '' }), api('devices', { params: '' })]);
-        const ACTIONS = { login: 'Connexion', login_fail: 'Échec de connexion', totp_fail: 'Code 2FA refusé', logout: 'Déconnexion', device_new: 'Nouvel appareil',
+        const ACTIONS = { login: 'Connexion', resume: 'Session reprise (appareil de confiance)', login_fail: 'Échec de connexion', totp_fail: 'Code 2FA refusé', logout: 'Déconnexion', device_new: 'Nouvel appareil',
             device_rename: 'Appareil renommé', device_revoke: 'Appareil déconnecté', device_forget: 'Appareil oublié', totp_on: '2FA activée', totp_off: '2FA désactivée',
             password: 'Mot de passe changé', admin_new: 'Compte créé', nightly: 'Tâche de nuit', purge: 'Suppression de données', export: 'Export CSV',
             campaign_new: 'Lien créé', campaign_edit: 'Lien modifié', campaign_archive: 'Lien archivé', campaign_delete: 'Lien supprimé' };
@@ -1317,7 +1322,9 @@
                 <section class="card span2" id="devices"><header><h2>${ic('monitor')} Appareils connectés au tableau de bord</h2>
                     ${others ? `<button class="btn btn--sm btn--bad" id="dev-others">${ic('unplug')} Déconnecter les ${others} autre${others > 1 ? 's' : ''}</button>` : ''}</header>
                     <p class="sub">Chaque navigateur qui se connecte reçoit un cookie d'appareil (${dv.cookie_days} jours ; seule son empreinte est gardée). Donne-leur un nom pour les reconnaître ;
-                        « Déconnecter » ferme ses sessions à la requête suivante, il devra repasser mot de passe et code.</p>
+                        « Déconnecter » ferme ses sessions à la requête suivante, il devra repasser mot de passe et code.
+                        Un appareil connecté reste ouvert ${dv.stay_days} jours sans redemander le mot de passe, et le code à 6 chiffres n'y est redemandé qu'au bout de ${dv.totp_days} jours.
+                        « Se déconnecter » met fin aux ${dv.stay_days} jours sur cet appareil ; changer de mot de passe y met fin sur tous les autres.</p>
                     ${table([
                         { h: 'Nom', v: (x) => `<form class="dev-name" data-id="${x.id}"><input name="name" maxlength="40" value="${esc(x.name || '')}" placeholder="${x.current ? 'Ex. : PC fixe' : 'Sans nom'}" aria-label="Nom de l'appareil"${x.revoked_at ? ' disabled' : ''}><button class="btn btn--sm btn--line" title="Enregistrer le nom"${x.revoked_at ? ' disabled' : ''}>${ic('pencil')}</button></form>` },
                         { h: 'Appareil', v: (x) => `${devIc(x.device)}<br><span class="muted">${devLabel(x)}</span>` },
@@ -1325,6 +1332,7 @@
                         { h: 'Première connexion', v: (x) => dt(x.first_at) },
                         { h: 'Dernière activité', v: (x) => `${dt(x.last_at)}<br><span class="muted">${ago(x.last_at)}</span>` },
                         { h: 'Connexions', r: 1, v: (x) => `${n(x.logins)}<br><span class="muted mono">${n(x.requests)} requêtes</span>` },
+                        { h: 'Confiance', v: (x) => (x.revoked_at ? '—' : `${x.stay_until && x.stay_until > dv.now ? `ouvert jusqu'au ${dt(x.stay_until)}` : 'mot de passe demandé'}<br><span class="muted">${x.totp_until && x.totp_until > dv.now ? `code jusqu'au ${dt(x.totp_until)}` : 'code demandé'}</span>`) },
                         { h: 'État', v: (x) => (x.revoked_at ? `<span class="chip">déconnecté ${ago(x.revoked_at)}</span>` : x.current ? `<span class="chip chip--ok">${ic('map-pin')} cet appareil</span>` : '<span class="chip chip--blue">autorisé</span>') },
                         { h: '', v: (x) => (x.revoked_at ? `<button class="btn btn--sm btn--line" data-forget="${x.id}">${ic('trash-2')} Oublier</button>`
                             : `<button class="btn btn--sm btn--bad" data-revoke="${x.id}">${ic('unplug')} Déconnecter</button>`) },

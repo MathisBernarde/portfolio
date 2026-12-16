@@ -121,7 +121,7 @@ final class Api
         return ['result' => $r];
     }
     private function api_login2(array $b): array { return ['result' => Auth::secondFactor((string)($b['code'] ?? ''))]; }
-    private function api_logout(): array { Auth::log('logout'); Auth::logout(); return ['ok' => true]; }
+    private function api_logout(): array { Auth::log('logout'); Auth::forgetHere(); Auth::logout(); return ['ok' => true]; }
 
     /* ------------------------------------------------------------ Vue d'ensemble */
     private function kpis(string $from, string $to): array
@@ -754,6 +754,7 @@ final class Api
         if (!password_verify($cur, (string)$hash)) json_out(['error' => 'current'], 422);
         if (mb_strlen($new) < Auth::MIN_PASSWORD) json_out(['error' => 'short', 'min' => Auth::MIN_PASSWORD], 422);
         $this->db->prepare('UPDATE admins SET pass_hash = ? WHERE id = ?')->execute([password_hash($new, Auth::algo()), $u['id']]);
+        Auth::distrustOthers((int)$u['id']);
         Auth::log('password');
         return ['ok' => true];
     }
@@ -771,6 +772,10 @@ final class Api
         if ($step === null) json_out(['error' => 'code'], 422);
         $this->db->prepare('UPDATE admins SET totp_secret = ?, totp_enabled = 1, totp_last_step = ? WHERE id = ?')->execute([$secret, $step, $u['id']]);
         unset($_SESSION['totp_pending']);
+        // Nouveau secret : les validations faites avec l'ancien ne comptent plus, sauf sur cet appareil qui vient d'en donner un code
+        Auth::distrustOthers((int)$u['id']);
+        $this->db->prepare('UPDATE admin_devices SET totp_until = ? WHERE id = ?')
+            ->execute([date('Y-m-d H:i:s', time() + Auth::TOTP_DAYS * 86400), (int)($_SESSION['device'] ?? 0)]);
         Auth::log('totp_on');
         return ['ok' => true];
     }
@@ -790,13 +795,13 @@ final class Api
     {
         $u = Auth::user();
         $cur = (int)($_SESSION['device'] ?? 0);
-        $rows = $this->all('SELECT id, name, device, browser, browser_v, os, country, first_at, last_at, logins, requests, revoked_at
+        $rows = $this->all('SELECT id, name, device, browser, browser_v, os, country, first_at, last_at, logins, requests, revoked_at, stay_until, totp_until
             FROM admin_devices WHERE admin_id = ? ORDER BY revoked_at IS NOT NULL, last_at DESC', [$u['id']]);
         foreach ($rows as &$r) $r['current'] = (int)$r['id'] === $cur;
         unset($r);
         $fails = $this->all("SELECT at, action, detail FROM admin_log WHERE action IN ('login_fail', 'totp_fail') AND at > ? ORDER BY id DESC LIMIT 20",
             [date('Y-m-d H:i:s', strtotime('-30 days'))]);
-        return ['devices' => $rows, 'fails' => $fails, 'cookie_days' => Auth::DEVICE_DAYS];
+        return ['devices' => $rows, 'fails' => $fails, 'cookie_days' => Auth::DEVICE_DAYS, 'stay_days' => Auth::STAY_DAYS, 'totp_days' => Auth::TOTP_DAYS, 'now' => now()];
     }
     private function ownDevice(array $b): array
     {
