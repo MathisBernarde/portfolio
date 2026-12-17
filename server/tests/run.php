@@ -82,7 +82,7 @@ foreach ([
     [24940, 'Hetzner Online GmbH', 'hosting'], [99999901, 'Random Hosting Ltd', 'hosting'], [99999902, 'Acme Cloud Servers', 'hosting'],
     [13335, 'Cloudflare, Inc.', 'relay'], [36183, 'Akamai Technologies, Inc.', 'relay'], [62044, 'Zscaler Switzerland GmbH', 'relay'],
     [3215, 'Orange S.A.', 'isp'], [12322, 'Free SAS', 'isp'], [15557, 'Societe Francaise Du Radiotelephone - SFR SA', 'isp'], [5410, 'Bouygues Telecom SA', 'isp'],
-    [26599, 'TELEFÔNICA BRASIL S.A', 'isp'], [16591, 'Google Fiber Inc.', 'isp'], [99999903, 'Vodafone Libertel B.V.', 'isp'],
+    [26599, 'TELEFÔNICA BRASIL S.A', 'isp'], [24921, 'Latvijas Mobilais Telefons SIA', 'isp'], [207990, 'HostRoyale Technologies Pvt Ltd', 'hosting'], [64286, 'LogicWeb Inc.', 'hosting'], [16591, 'Google Fiber Inc.', 'isp'], [99999903, 'Vodafone Libertel B.V.', 'isp'],
     [2200, 'Renater', 'edu'], [99999904, 'Ecole de technologie superieure', 'edu'], [99999905, 'Universite de Paris', 'edu'],
     [3295, 'Societe Generale S.A.', 'org'], [25289, 'BNP PARIBAS S.A.', 'org'], [714, 'Apple Inc.', 'org'], [35315, 'DASSAULT SYSTEMES SE', 'org'],
 ] as [$asn, $name, $kind]) check("réseau $name", Net::classify($asn, $name) === $kind, Net::classify($asn, $name));
