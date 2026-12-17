@@ -114,14 +114,16 @@
         visit = tab.v;
         offset = pageStart - tab.t0;
         st.d = +tab.d || 0; st.a = +tab.a || 0; st.eg = +tab.eg || 0;
-        if (typeof tab.hi === 'number') st.hi = tab.hi;
+        if (typeof tab.hi === 'number') { st.hi = tab.hi; st.hk = tab.hk; }
     }
     const t0 = cont ? tab.t0 : pageStart;
-    const saveTab = () => { try { sessionStorage.setItem(SKEY, JSON.stringify({ v: visit, t0, d: st.d, a: st.a, eg: st.eg, hi: st.hi })); } catch { /* bloqué */ } };
+    const saveTab = () => { try { sessionStorage.setItem(SKEY, JSON.stringify({ v: visit, t0, d: st.d, a: st.a, eg: st.eg, hi: st.hi, hk: st.hk })); } catch { /* bloqué */ } };
     saveTab();
 
     const refHost = (() => { try { return D.referrer ? new URL(D.referrer).hostname.toLowerCase() : null; } catch { return null; } })();
     const mq = (q) => (W.matchMedia(q).matches ? 1 : 0);
+    const platform = (p) => (/^Win/.test(p) ? 'win' : /^Mac/.test(p) ? 'mac' : /^iP(hone|od)/.test(p) ? 'iph' : /^iPad/.test(p) ? 'ipa'
+        : /Linux.*(arm|aarch)/i.test(p) ? 'larm' : /Linux/.test(p) ? 'lin' : 'x');
     const init = {
         r: refHost, c: arrival.c, us: arrival.us, um: arrival.um, uc: arrival.uc,
         l: navigator.language, sl: D.documentElement.lang === 'en' ? 'en' : 'fr',
@@ -130,6 +132,9 @@
         cn: navigator.connection && navigator.connection.effectiveType || null,
         h: /^#[\w-]{1,39}$/.test(L.hash) ? L.hash : null,
         wd: navigator.webdriver ? 1 : 0, ih: 1,
+        // Moteur réel et système déclarés par le navigateur : un robot qui se fait passer pour un iPhone reste Chromium
+        en: navigator.userAgentData ? 'b' : CSS.supports('-moz-orient', 'inline') ? 'g' : 'GestureEvent' in W ? 'w' : 'x',
+        pf: platform(navigator.platform || ''),
         ls: loadState, nt: navEntry ? String(navEntry.type).slice(0, 12) : null,
         b: /^[0-9a-f]{7,12}$/.test(BUILD) ? BUILD : null,
         vn: ret.n, ds: ret.ds, ss: ret.same ? 1 : 0, rc: ret.rc || null,
@@ -265,11 +270,21 @@
         });
     }
     setInterval(tick, 1000);
+    // Première vraie action humaine. Le défilement seul ne compte pas (un robot fait défiler sans souris ni toucher),
+    // ni un mouvement de souris isolé (les robots en envoient un) : il faut plusieurs positions pendant au moins 0,2 s.
+    const KIND = { pointerdown: 'clic', keydown: 'clavier', touchstart: 'toucher', wheel: 'molette' };
+    let moves = 0, spots = 0, firstMove = 0, lastXY = '';
     ['scroll', 'pointerdown', 'keydown', 'touchstart', 'pointermove', 'wheel'].forEach((n) =>
         addEventListener(n, (e) => {
             lastInput = now();
-            // Première action humaine (le défilement seul ne compte pas : un robot fait défiler la page sans souris ni toucher)
-            if (st.hi == null && n !== 'scroll' && e.isTrusted) st.hi = Math.round(now());
+            if (st.hi != null || n === 'scroll' || !e.isTrusted) return;
+            if (n === 'pointermove') {
+                const xy = e.clientX + ',' + e.clientY;
+                if (xy !== lastXY) { lastXY = xy; spots++; }
+                if (!moves++) firstMove = now();
+                if (moves < 6 || spots < 4 || now() - firstMove < 200) return;
+            }
+            st.hi = Math.round(now()); st.hk = KIND[n] || 'souris';
         }, { passive: true, capture: true }));
 
     /* ------------------------------------------------------------ Clics : chaleur, clics morts, clics rageurs */

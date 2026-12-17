@@ -120,11 +120,15 @@ final class Collect
         }
         // Première action humaine (souris, toucher, clavier, molette) : la visite n'est pas un robot,
         // même venue d'un hébergeur (VPN, poste de travail dans le cloud)
+        // Le navigateur n'envoie cette preuve qu'après un vrai geste : clic, toucher, clavier, molette,
+        // ou un déplacement de souris en plusieurs positions (un robot n'envoie souvent qu'un seul mouvement)
         $hi = self::int($st['hi'] ?? null, 0, self::MAX_DURATION_MS);
         if ($hi !== null) {
-            $db->prepare("UPDATE visits SET human = 1, input_ms = COALESCE(input_ms, ?),
-                    is_bot = IF(bot_reason = 'datacenter', 0, is_bot), bot_reason = IF(bot_reason = 'datacenter', NULL, bot_reason)
-                WHERE id = ? AND (human IS NULL OR human = 0)")->execute([$hi, $vid]);
+            $hk = self::str($st['hk'] ?? null, 8, '/^(souris|clic|toucher|clavier|molette)$/');
+            $rev = "'" . implode("','", self::REVERSIBLE) . "'";
+            $db->prepare("UPDATE visits SET human = 1, input_ms = COALESCE(input_ms, ?), human_kind = COALESCE(human_kind, ?),
+                    is_bot = IF(bot_reason IN ($rev), 0, is_bot), bot_reason = IF(bot_reason IN ($rev), NULL, bot_reason)
+                WHERE id = ? AND (human IS NULL OR human = 0)")->execute([$hi, $hk, $vid]);
         }
         $db->prepare('UPDATE visits SET last_at = ?, duration_ms = GREATEST(duration_ms, ?), active_ms = GREATEST(active_ms, ?),
                 max_scroll = GREATEST(max_scroll, ?), sections_mask = sections_mask | ?, eggs_mask = eggs_mask | ?,
@@ -186,6 +190,10 @@ final class Collect
         $net = Net::lookup($db, client_ip());
         // Hébergeur (AWS, OVH…) : robot jusqu'à preuve du contraire (une vraie action humaine le réhabilite, cas d'un VPN)
         if (!$bot && $net && $net['kind'] === 'hosting') $bot = 'datacenter';
+        // Navigateur qui ment sur lui-même (robot qui se fait passer pour un iPhone…) ; annulé par une vraie action humaine
+        $en = self::str($init['en'] ?? null, 1, '/^[bgwx]$/');
+        $pf = self::str($init['pf'] ?? null, 4, '/^(win|mac|iph|ipa|lin|larm|x)$/');
+        if (!$bot) $bot = self::liar($ua, $en, $pf, $sw);
         // Le suivi récent signale la première action humaine ; avant, on ne savait pas (NULL)
         $human = (int)($init['ih'] ?? 0) === 1 ? 0 : null;
 
@@ -206,8 +214,8 @@ final class Collect
         $loadState = self::str($init['ls'] ?? null, 10, '/^(visible|hidden|prerender)$/');
         $db->prepare('INSERT INTO visits (id, day, started_at, last_at, visitor, referrer, ref_kind, campaign_id, utm_source, utm_medium, utm_campaign,
                 country, lang, site_lang, device, browser, browser_v, os, screen_w, viewport_w, dark, reduced_motion, connection, entry, is_bot, bot_reason,
-                load_state, nav_type, build, visit_n, days_since, same_session, camp_return, net_asn, net_org, net_kind, screen_h, human, page)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([
+                load_state, nav_type, build, visit_n, days_since, same_session, camp_return, net_asn, net_org, net_kind, screen_h, human, page, engine, platform)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([
             $vid, $day, $started, $now, visitor_hash($db, $day), $ref, $kind, $campaignId,
             self::text($init['us'] ?? null, 40), self::text($init['um'] ?? null, 40), $utmC,
             Geo::country($db, client_ip()),
@@ -227,9 +235,10 @@ final class Collect
             self::int($init['ss'] ?? null, 0, 1) ?? 0,
             $back !== null && $campaignId ? 1 : 0,
             $net['asn'] ?? null, $net['org'] ?? null, $net['kind'] ?? null, $sh, $human,
-            self::page($init['pg'] ?? null),
+            self::page($init['pg'] ?? null), $en, $pf,
         ]);
-        self::sweep($db);
+        // Le tri des robots ne doit jamais faire perdre la visite qu'on vient d'enregistrer
+        try { self::sweep($db); } catch (Throwable $e) { error_log('[folio sweep] ' . $e->getMessage()); }
         return [$ua['device'], $loadState];
     }
 
@@ -237,6 +246,27 @@ final class Collect
     public static function page(mixed $v): ?string
     {
         return self::str($v, 40, '~^/(projets/[a-z0-9]{2,16}/|en/(projects/[a-z0-9]{2,16}/)?)?$~');
+    }
+
+    /** Raisons « robot » qu'une vraie action humaine annule (VPN, outil de développement, extension qui change l'agent) */
+    public const REVERSIBLE = ['datacenter', 'moteur-incoherent', 'systeme-incoherent', 'ecran-impossible'];
+
+    /**
+     * Navigateur dont l'agent annoncé contredit ce qu'il est vraiment (vérifié le 17/12/2026 avec Chromium, Firefox et WebKit) :
+     * en = moteur mesuré par le navigateur (b = Chromium, g = Firefox, w = WebKit/Safari), pf = navigator.platform résumé.
+     * Sur iPhone et iPad, tous les navigateurs (Chrome, Firefox, Edge compris) sont WebKit : aucun n'a l'API de Chromium.
+     */
+    public static function liar(array $ua, ?string $en, ?string $pf, ?int $sw): ?string
+    {
+        $ios = in_array($ua['os'], ['iOS', 'iPadOS'], true);
+        if ($ios && in_array($en, ['b', 'g'], true)) return 'moteur-incoherent';
+        if ($ios && in_array($pf, ['win', 'lin', 'larm'], true)) return 'systeme-incoherent';
+        if (!$ios && $ua['browser'] === 'Firefox' && in_array($en, ['b', 'w'], true)) return 'moteur-incoherent';
+        if ($ua['os'] === 'macOS' && $ua['browser'] === 'Safari' && in_array($en, ['b', 'g'], true)) return 'moteur-incoherent';
+        // Téléphone plus large qu'un grand écran d'ordinateur, ordinateur plus étroit qu'un téléphone
+        if ($sw && $ua['device'] === 'mobile' && $sw > 1100) return 'ecran-impossible';
+        if ($sw && $ua['device'] === 'desktop' && $sw < 600) return 'ecran-impossible';
+        return null;
     }
 
     /** Écran impossible pour un vrai ordinateur : signature d'un navigateur sans écran */
@@ -264,12 +294,39 @@ final class Collect
             // descend dans la page sans molette, toucher, clavier ni souris (hors lien vers une ancre, rechargement, retour)
             'defilement-auto' => "max_scroll >= 50 AND entry IS NULL AND COALESCE(nav_type, 'navigate') = 'navigate'",
         ];
-        $n = 0;
+        $n = self::sweepRepeats($db, $done);
         foreach ($rules as $reason => $cond) {
             $q = $db->prepare("UPDATE visits SET is_bot = 1, bot_reason = ? WHERE day >= ? AND last_at < ? AND is_bot = 0 AND human = 0
                 AND bot_reason IS NULL AND $cond");
             $q->execute([$reason, $since, $done]);
             $n += $q->rowCount();
+        }
+        return $n;
+    }
+
+    /**
+     * Même appareil exact (modèle d'écran, navigateur et version) revenu au moins 3 fois en 7 jours, depuis au moins
+     * 2 hébergeurs ou réseaux d'entreprise différents, en ouvrant le site sans lien d'origine et en repartant
+     * en moins de 10 s sans geste humain (un clic en est un : human_kind) : un programme qui change de serveur, pas une personne.
+     * Le compte de collecte n'a pas le droit de lire les événements : tout se décide sur la table des visites.
+     * Les réseaux d'opérateurs (box, forfait) ne comptent jamais : des amis avec le même téléphone ne sont pas concernés.
+     * Une preuve humaine récente (clic, toucher, clavier, molette, vrai trajet de souris : human_kind) protège la visite.
+     */
+    public static function sweepRepeats(PDO $db, string $done): int
+    {
+        $since = date('Y-m-d', strtotime('-7 days'));
+        $cond = "day >= ? AND last_at < ? AND net_kind IN ('hosting', 'org') AND duration_ms < 10000 AND max_scroll < 25
+            AND ref_kind = 'direct' AND COALESCE(visit_n, 1) = 1 AND form_started = 0 AND human_kind IS NULL
+            AND COALESCE(bot_reason, '') NOT IN ('humain-manuel', 'manuel')";
+        $q = $db->prepare("SELECT device, browser, browser_v, os, screen_w, screen_h FROM visits WHERE $cond AND browser IS NOT NULL AND screen_w IS NOT NULL
+            GROUP BY device, browser, browser_v, os, screen_w, screen_h HAVING COUNT(*) >= 3 AND COUNT(DISTINCT net_asn) >= 2");
+        $q->execute([$since, $done]);
+        $n = 0;
+        foreach ($q->fetchAll() as $s) {
+            $u = $db->prepare("UPDATE visits SET is_bot = 1, bot_reason = 'empreinte-repetee' WHERE $cond AND device = ? AND browser = ?
+                AND browser_v <=> ? AND os <=> ? AND screen_w = ? AND screen_h <=> ? AND (is_bot = 0 OR bot_reason IN ('datacenter'))");
+            $u->execute([$since, $done, $s['device'], $s['browser'], $s['browser_v'], $s['os'], $s['screen_w'], $s['screen_h']]);
+            $n += $u->rowCount();
         }
         return $n;
     }

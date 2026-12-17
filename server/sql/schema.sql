@@ -291,3 +291,10 @@ ALTER TABLE events
 -- (reprise de session sans mot de passe jusqu'à stay_until, code 2FA non redemandé jusqu'à totp_until)
 ALTER TABLE admin_devices ADD COLUMN IF NOT EXISTS stay_until DATETIME NULL,
     ADD COLUMN IF NOT EXISTS totp_until DATETIME NULL;
+
+-- Évolution du 17/12/2026 : preuves contre les robots
+-- engine : moteur mesuré par le navigateur (b Chromium, g Firefox, w WebKit), platform : navigator.platform résumé,
+-- human_kind : premier vrai geste (souris en plusieurs positions, clic, toucher, clavier, molette)
+ALTER TABLE visits ADD COLUMN IF NOT EXISTS engine CHAR(1) NULL,
+    ADD COLUMN IF NOT EXISTS platform VARCHAR(4) NULL,
+    ADD COLUMN IF NOT EXISTS human_kind VARCHAR(8) NULL;

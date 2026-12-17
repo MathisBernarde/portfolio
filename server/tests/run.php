@@ -97,6 +97,30 @@ check('fenêtre plus large que l\'écran', Collect::screenBot(800, 900, 1920) ==
 check('écran normal', Collect::screenBot(1920, 1080, 1903) === null);
 check('fenêtre étroite', Collect::screenBot(2560, 1440, 1280) === null);
 check('écran inconnu', Collect::screenBot(null, null, 1280) === null);
+// Navigateur qui ment (agents réels relevés ; moteurs vérifiés avec Chromium, Firefox et WebKit le 17/12/2026)
+$iosChrome = Ua::parse('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/144.0.0.0 Mobile/15E148 Safari/604.1', 5, 390);
+$iosSafari = Ua::parse('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1', 5, 390);
+$ffWin = Ua::parse('Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0');
+$macSafari = Ua::parse('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15');
+$macChrome = Ua::parse('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36');
+$winChrome = Ua::parse('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36');
+$iosApp = Ua::parse('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 360.0.0', 5, 430);
+check('vrai Chrome sur iPhone (WebKit) : humain possible', Collect::liar($iosChrome, 'w', 'iph', 390) === null);
+check('vrai Safari sur iPhone', Collect::liar($iosSafari, 'w', 'iph', 390) === null);
+check('Instagram sur iPhone', Collect::liar($iosApp, 'w', 'iph', 430) === null);
+check('iPhone joué par Chromium : moteur incohérent', Collect::liar($iosChrome, 'b', 'win', 390) === 'moteur-incoherent');
+check('iPhone sous Linux : système incohérent', Collect::liar($iosSafari, 'w', 'lin', 390) === 'systeme-incoherent');
+check('iPad en mode ordinateur (MacIntel) : humain possible', Collect::liar(Ua::parse('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15', 5, 1024), 'w', 'mac', 1024) === null);
+check('vrai Firefox', Collect::liar($ffWin, 'g', 'win', 1920) === null);
+check('Firefox joué par Chromium', Collect::liar($ffWin, 'b', 'win', 1920) === 'moteur-incoherent');
+check('vrai Safari sur Mac', Collect::liar($macSafari, 'w', 'mac', 1440) === null);
+check('Safari sur Mac joué par Chromium', Collect::liar($macSafari, 'b', 'mac', 1440) === 'moteur-incoherent');
+check('Chrome avec agent modifié par une extension Firefox : pas de règle (trop risqué)', Collect::liar($winChrome, 'g', 'win', 1920) === null);
+check('moteur inconnu (ancien navigateur) : rien', Collect::liar($iosChrome, null, null, 390) === null);
+check('Mac de 375 px de large : écran impossible', Collect::liar($macChrome, 'b', 'mac', 375) === 'ecran-impossible');
+check('iPhone de 1 920 px de large : écran impossible', Collect::liar($iosSafari, 'w', 'iph', 1920) === 'ecran-impossible');
+check('ordinateur de 1 280 px : normal', Collect::liar($winChrome, 'b', 'win', 1280) === null);
+check('raisons annulées par une action humaine', Collect::REVERSIBLE === ['datacenter', 'moteur-incoherent', 'systeme-incoherent', 'ecran-impossible']);
 
 /* Page de la visite : seules les adresses du site sont gardées */
 foreach (['/' => '/', '/en/' => '/en/', '/projets/todo/' => '/projets/todo/', '/en/projects/srv/' => '/en/projects/srv/',

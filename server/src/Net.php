@@ -28,6 +28,7 @@ final class Net
         45102, 37963, 132203, 45090, 136907,                   // Alibaba, Tencent, Huawei Cloud
         9009, 60068, 212238, 60781, 16265, 28753, 36352, 8100, 40676, 197540, 62240, 36007, 202053, 54290, // M247, Datacamp, Leaseweb, ColoCrossing, QuadraNet, Psychz, netcup, Clouvider, Kamatera, UpCloud, Hostwinds
         398324, 398705, 398722,                                // Censys (scanner)
+        207990, 64286,                                         // HostRoyale (serveurs et proxys), LogicWeb (serveurs dédiés) : robots du 16/12/2026
     ];
     /** Relais : de vraies personnes derrière (Safari avec iCloud Private Relay, VPN d'entreprise) */
     private const RELAY = [13335, 209242, 36183, 20940, 16625, 54113, 62044, 53813, 22616, 55256];
