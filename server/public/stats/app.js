@@ -56,6 +56,7 @@
     const netChip = (org, kind) => (org ? `<span class="chip${kind === 'org' || kind === 'edu' ? ' chip--blue' : ''}" title="${esc((NET[kind] || ['Réseau'])[0])}">${ic((NET[kind] || [0, 'network'])[1])} ${esc(org)}</span>` : '');
     const noInput = (v) => v.human != null && +v.human === 0;
     const humanChip = (v) => (noInput(v) ? `<span class="chip" title="Ni souris, ni clavier, ni toucher pendant toute la visite">${ic('bot')} sans interaction</span>` : '');
+    const HUMAN_KIND = { souris: 'souris déplacée', clic: 'clic ou appui', toucher: 'toucher', clavier: 'clavier', molette: 'molette' };
     /* Pourquoi une visite est classée robot */
     const BOT_REASON = {
         datacenter: 'Vient d\'un hébergeur, sans aucune action humaine',
@@ -63,6 +64,10 @@
         'defilement-auto': 'Descend dans la page sans souris, molette, clavier ni toucher',
         'ecran-headless': 'Écran de 800 × 600 : navigateur sans écran',
         'ecran-incoherent': 'Fenêtre plus large que l\'écran',
+        'ecran-impossible': 'Écran impossible pour cet appareil (téléphone de plus de 1 100 px, ordinateur de moins de 600 px), sans action humaine',
+        'moteur-incoherent': 'Se dit iPhone, Firefox ou Safari mais tourne sur un autre moteur, sans action humaine',
+        'systeme-incoherent': 'Se dit iPhone mais tourne sous Windows ou Linux, sans action humaine',
+        'empreinte-repetee': 'Même appareil exact revenu 3 fois ou plus depuis plusieurs hébergeurs, moins de 10 s sans rien faire',
         'jamais-affichee': 'Préchargée, jamais affichée',
         webdriver: 'Navigateur piloté par un programme (webdriver)',
         manuel: 'Classée robot à la main',
@@ -495,7 +500,7 @@
             ${pathRow(v, d.events)}
             <p class="row">${netChip(v.net_org, v.net_kind)}${v.net_kind && NET[v.net_kind] ? ` <span class="muted">${esc(NET[v.net_kind][0])} : ${esc(NET[v.net_kind][2])}</span>` : ''}</p>
             <p class="row">${v.human == null ? '<span class="muted">Actions humaines : non mesurées (visite antérieure au 14/12/2026)</span>'
-                : +v.human ? `<span class="chip chip--ok">${ic('user-check')} action humaine à ${clock(+v.input_ms || 0)}</span>` : humanChip(v)}
+                : +v.human ? `<span class="chip chip--ok">${ic('user-check')} ${v.human_kind ? esc(HUMAN_KIND[v.human_kind] || v.human_kind) : 'action humaine'} à ${clock(+v.input_ms || 0)}</span>` : humanChip(v)}
                 ${+v.is_bot ? `<span class="chip chip--bad">${ic('bot')} robot : ${esc(botLabel(v.bot_reason))}</span>` : v.bot_reason === 'humain-manuel' ? '<span class="chip">classée humaine à la main</span>' : ''}
                 <button class="btn btn--sm btn--line" id="v-flag" data-bot="${+v.is_bot ? 0 : 1}">${+v.is_bot ? `${ic('user-check')} C'est un humain` : `${ic('bot')} Marquer comme robot`}</button></p>
             ${v.lcp_ms || v.inp_ms ? `<p class="mono muted">Vitesse : ${v.lcp_ms ? `affichage ${n(v.lcp_ms)} ms` : v.load_state && v.load_state !== 'visible' ? 'chargée en arrière-plan' : ''}${v.inp_ms ? ` · clic le plus lent ${n(v.inp_ms)} ms${v.inp_el ? ' sur ' + esc(tname(null, v.inp_el)) : ''}` : ''}</p>` : ''}
