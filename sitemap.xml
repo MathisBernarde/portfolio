@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Généré par tools/build-seo.mjs : ne pas modifier à la main -->
-<!-- sources: 9758fc71d0b20ff1bc9f7c2ac54de1da7d2c42e2c6aab6673cd2b7c4cf739af5 -->
+<!-- sources: 7ea75d417ecfe56d8ad34942b0b2398dda58cdddd68d3f3169cb82a5a4e4bc87 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://mathis-bernarde.fr/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/</loc><lastmod>2026-12-17</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/todo/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/todo/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/</loc><lastmod>2026-12-22</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/</loc><lastmod>2026-12-22</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/todo/</loc><lastmod>2026-12-22</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/todo/</loc><lastmod>2026-12-22</lastmod></url>
   <url><loc>https://mathis-bernarde.fr/projets/hpb/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://mathis-bernarde.fr/en/projects/hpb/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://mathis-bernarde.fr/projets/sasp/</loc><lastmod>2026-12-16</lastmod></url>
