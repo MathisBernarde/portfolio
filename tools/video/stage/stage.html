@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Plateau</title>
+<link rel="stylesheet" href="stage.css">
+</head>
+<body>
+<!-- Plateau de tournage 1920 × 1080 : un navigateur (ou sa popup d'extension) et un téléphone,
+     tous deux réels (iframes), plus les titres, le curseur et les zooms posés par-dessus. -->
+<div id="world">
+    <div id="browser" class="browser">
+        <div class="browser-bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="tab">Nouvel onglet</span>
+            <span class="url"></span>
+            <span class="ext-slot"><img id="ext-icon" alt=""></span>
+        </div>
+        <div class="browser-page">
+        </div>
+        <iframe id="popup" class="popup" title="Extension"></iframe>
+    </div>
+    <div id="phone" class="phone">
+        <div class="phone-screen">
+            <div class="phone-status"><span class="clock">9:41</span><span class="island"></span><span class="bars"></span></div>
+            <iframe id="phone-app" title="Application iPhone" allow="publickey-credentials-get *; publickey-credentials-create *"></iframe>
+            <div id="faceid" class="faceid"><svg viewBox="0 0 24 24"><g class="scan"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></g><path class="ok" d="M20 6 9 17l-5-5"/></svg><span>Face ID</span></div>
+            <div class="home-bar"></div>
+        </div>
+    </div>
+</div>
+
+<div id="rings"></div>
+<div id="taps"></div>
+<div id="cursor"><svg viewBox="0 0 28 28" width="34" height="34"><path d="M5 3 L5 22 L10 17.5 L13.5 25 L17 23.5 L13.6 16.2 L20 16 Z" fill="#0f1013" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+
+<div id="caption"><span class="kicker"></span><span class="line"></span></div>
+<div id="card"></div>
+<div id="curtain"></div>
+<script src="stage.js"></script>
+</body>
+</html>
