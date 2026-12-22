@@ -69,6 +69,9 @@ $n = [
     'rates' => $purge('DELETE FROM rate_limits WHERE win < ?', [intdiv(time(), 600) - 6]),
     'logins' => $purge('DELETE FROM login_attempts WHERE at < ?', [date('Y-m-d H:i:s', strtotime('-30 days'))]),
     'rejects' => $purge('DELETE FROM collect_rejects WHERE day < ?', [$raw]),
+    // Recherche (Google, Bing) : résumés, gardés comme « daily »
+    'search' => array_sum(array_map(fn ($t) => $purge("DELETE FROM $t WHERE day < ?", [$agg]),
+        ['gsc_dims', 'gsc_rows', 'bing_traffic', 'bing_stats', 'bing_query_pages', 'bing_crawl', 'bing_keywords'])),
 ];
 $msg = sprintf('%d jour(s) résumé(s) ; %d robot(s) reconnu(s) ; supprimé : %d événements, %d visites, %d passages, %d résumés, %d sels ; %.2f s',
     $days, $swept, $n['events'], $n['visits'], $n['hits'], $n['daily'], $n['salts'], microtime(true) - $t0);

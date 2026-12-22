@@ -88,9 +88,12 @@ cat > /etc/cron.d/folio <<'CRON'
 25 4 * * * www-data /usr/bin/php /var/www/folio/app/bin/nightly.php >> /var/log/folio-nuit.log 2>&1
 35 4 * * * root /bin/bash /var/www/folio/app/deploy/sauvegarde.sh >> /var/log/folio-sauvegarde.log 2>&1
 10 5 3 * * www-data /usr/bin/php /var/www/folio/app/bin/import-geo.php >> /var/log/folio-geo.log 2>&1
+15 7,19 * * * www-data /usr/bin/php /var/www/folio/app/bin/search.php >> /var/log/folio-recherche.log 2>&1
 CRON
 chmod 644 /etc/cron.d/folio
-for f in /var/log/folio-nuit.log /var/log/folio-geo.log; do touch "$f"; chown www-data:adm "$f"; done
+for f in /var/log/folio-nuit.log /var/log/folio-geo.log /var/log/folio-recherche.log; do touch "$f"; chown www-data:adm "$f"; done
+# Clés de Google et de Bing (onglet Recherche) : hors du site, lisibles par PHP seulement
+install -d -o www-data -g www-data -m 700 /var/lib/folio/search
 
 # 5. Apache + HTTPS : HTTP vers HTTPS, ancienne adresse redirigée, certificats par certbot --webroot
 #    (n'écrit rien dans la configuration d'Apache ; renouvelés par certbot.timer)

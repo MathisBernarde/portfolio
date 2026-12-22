@@ -284,3 +284,13 @@ details.visit[open] summary::before { transform: rotate(90deg); }
 .phrases { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .phrases li { display: grid; grid-template-columns: 120px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
 @media (max-width: 640px) { .phrases li { grid-template-columns: 1fr; } }
+
+/* Recherche (Google, Bing) */
+.seg--tabs { flex-wrap: wrap; gap: 2px; border-radius: 16px; }
+.seg--tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.chart .dot { fill: var(--ink); }
+.steps { margin: 8px 0 12px 18px; display: grid; gap: 6px; font-size: .9rem; }
+.err-list { margin: 6px 0 0 16px; font-size: .84rem; }
+details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
+.nw { white-space: nowrap; }
+.scroll-y { max-height: 620px; overflow: auto; }

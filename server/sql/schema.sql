@@ -298,3 +298,178 @@ ALTER TABLE admin_devices ADD COLUMN IF NOT EXISTS stay_until DATETIME NULL,
 ALTER TABLE visits ADD COLUMN IF NOT EXISTS engine CHAR(1) NULL,
     ADD COLUMN IF NOT EXISTS platform VARCHAR(4) NULL,
     ADD COLUMN IF NOT EXISTS human_kind VARCHAR(8) NULL;
+
+-- Évolution du 22/12/2026 : onglet « Recherche » (Google Search Console et Bing Webmaster Tools, lus par server/bin/search.php)
+-- Aucune donnée de visiteur : des totaux fournis par Google et Bing. type : web, image, video, news, discover, googleNews, ia (aperçus IA)
+-- dim : total, country, device, page, query, appearance, branded (ton nom ou non), hour ; position moyenne (1 = premier résultat)
+-- Textes en utf8mb4_bin : « bernarde » et « bernardé » sont deux requêtes différentes pour Google
+CREATE TABLE IF NOT EXISTS gsc_dims (
+    day         DATE NOT NULL,
+    type        VARCHAR(12) NOT NULL,
+    dim         VARCHAR(12) NOT NULL,
+    val         VARCHAR(255) COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+    clicks      INT UNSIGNED NOT NULL DEFAULT 0,
+    impressions INT UNSIGNED NOT NULL DEFAULT 0,
+    position    DECIMAL(7,2) NULL,
+    PRIMARY KEY (day, type, dim, val),
+    KEY k_dim (type, dim, day)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Détail requête × page × pays × appareil (les requêtes rares sont masquées par Google)
+CREATE TABLE IF NOT EXISTS gsc_rows (
+    day         DATE NOT NULL,
+    type        VARCHAR(12) NOT NULL,
+    k           BINARY(16) NOT NULL,
+    query       VARCHAR(255) COLLATE utf8mb4_bin NOT NULL,
+    page        VARCHAR(255) COLLATE utf8mb4_bin NOT NULL,
+    country     CHAR(2) NOT NULL,
+    device      VARCHAR(8) NOT NULL,
+    clicks      INT UNSIGNED NOT NULL DEFAULT 0,
+    impressions INT UNSIGNED NOT NULL DEFAULT 0,
+    position    DECIMAL(7,2) NULL,
+    PRIMARY KEY (day, type, k),
+    KEY k_query (type, query(60)),
+    KEY k_page (type, page(80))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Inspection d'URL : état d'indexation de chaque page (dernier relevé) et historique des changements
+CREATE TABLE IF NOT EXISTS gsc_inspect (
+    url              VARCHAR(255) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+    checked_at       DATETIME NOT NULL,
+    verdict          VARCHAR(24) NULL,
+    coverage         VARCHAR(120) NULL,
+    robots           VARCHAR(32) NULL,
+    indexing         VARCHAR(32) NULL,
+    fetch_state      VARCHAR(32) NULL,
+    last_crawl       DATETIME NULL,
+    crawled_as       VARCHAR(32) NULL,
+    google_canonical VARCHAR(255) NULL,
+    user_canonical   VARCHAR(255) NULL,
+    sitemaps         TEXT NULL,
+    referring        TEXT NULL,
+    rich             TEXT NULL,
+    link             VARCHAR(500) NULL,
+    error            VARCHAR(255) NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS gsc_inspect_log (
+    url      VARCHAR(255) COLLATE utf8mb4_bin NOT NULL,
+    at       DATETIME NOT NULL,
+    verdict  VARCHAR(24) NULL,
+    coverage VARCHAR(120) NULL,
+    PRIMARY KEY (url, at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS gsc_sitemaps (
+    path            VARCHAR(255) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+    type            VARCHAR(20) NULL,
+    last_submitted  DATETIME NULL,
+    last_downloaded DATETIME NULL,
+    is_pending      TINYINT NOT NULL DEFAULT 0,
+    is_index        TINYINT NOT NULL DEFAULT 0,
+    warnings        INT NOT NULL DEFAULT 0,
+    errors          INT NOT NULL DEFAULT 0,
+    contents        TEXT NULL,
+    checked_at      DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Bing : trafic par jour, requêtes et pages par semaine (kind = query | page)
+CREATE TABLE IF NOT EXISTS bing_traffic (
+    day         DATE NOT NULL PRIMARY KEY,
+    clicks      INT UNSIGNED NOT NULL DEFAULT 0,
+    impressions INT UNSIGNED NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS bing_stats (
+    day           DATE NOT NULL,
+    kind          VARCHAR(6) NOT NULL,
+    k             BINARY(16) NOT NULL,
+    label         VARCHAR(255) COLLATE utf8mb4_bin NOT NULL,
+    clicks        INT UNSIGNED NOT NULL DEFAULT 0,
+    impressions   INT UNSIGNED NOT NULL DEFAULT 0,
+    avg_imp_pos   DECIMAL(7,2) NULL,
+    avg_click_pos DECIMAL(7,2) NULL,
+    PRIMARY KEY (day, kind, k)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS bing_query_pages (
+    day           DATE NOT NULL,
+    k             BINARY(16) NOT NULL,
+    query         VARCHAR(255) COLLATE utf8mb4_bin NOT NULL,
+    page          VARCHAR(255) COLLATE utf8mb4_bin NOT NULL,
+    clicks        INT UNSIGNED NOT NULL DEFAULT 0,
+    impressions   INT UNSIGNED NOT NULL DEFAULT 0,
+    avg_imp_pos   DECIMAL(7,2) NULL,
+    avg_click_pos DECIMAL(7,2) NULL,
+    PRIMARY KEY (day, k)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS bing_crawl (
+    day            DATE NOT NULL PRIMARY KEY,
+    crawled        INT NOT NULL DEFAULT 0,
+    in_index       INT NOT NULL DEFAULT 0,
+    in_links       INT NOT NULL DEFAULT 0,
+    errors         INT NOT NULL DEFAULT 0,
+    code2xx        INT NOT NULL DEFAULT 0,
+    code301        INT NOT NULL DEFAULT 0,
+    code302        INT NOT NULL DEFAULT 0,
+    code4xx        INT NOT NULL DEFAULT 0,
+    code5xx        INT NOT NULL DEFAULT 0,
+    blocked_robots INT NOT NULL DEFAULT 0,
+    timeouts       INT NOT NULL DEFAULT 0,
+    dns_failures   INT NOT NULL DEFAULT 0,
+    malware        INT NOT NULL DEFAULT 0,
+    other_codes    INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS bing_issues (
+    url       VARCHAR(255) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+    http_code INT NOT NULL DEFAULT 0,
+    issues    INT NOT NULL DEFAULT 0,   -- drapeaux : 1 = 301, 2 = 302, 4 = 4xx, 8 = 5xx, 16 = bloquée par robots.txt, 32 = logiciel malveillant, 64 = page importante bloquée, 128 = DNS, 256 = délai dépassé
+    in_links  INT NOT NULL DEFAULT 0,
+    seen_at   DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS bing_links (
+    url     VARCHAR(255) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+    n       INT NOT NULL DEFAULT 0,
+    seen_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS bing_backlinks (
+    k          BINARY(16) NOT NULL PRIMARY KEY,
+    target     VARCHAR(255) COLLATE utf8mb4_bin NOT NULL,
+    source     VARCHAR(500) COLLATE utf8mb4_bin NOT NULL,
+    anchor     VARCHAR(255) NULL,
+    first_seen DATETIME NOT NULL,
+    last_seen  DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS bing_urls (
+    url          VARCHAR(255) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+    http_status  INT NULL,
+    discovered   DATETIME NULL,
+    last_crawled DATETIME NULL,
+    size         INT NOT NULL DEFAULT 0,
+    anchors      INT NOT NULL DEFAULT 0,
+    is_page      TINYINT NOT NULL DEFAULT 0,
+    children     INT NOT NULL DEFAULT 0,
+    clicks       INT NOT NULL DEFAULT 0,
+    impressions  INT NOT NULL DEFAULT 0,
+    checked_at   DATETIME NOT NULL,
+    error        VARCHAR(255) NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS bing_feeds (
+    url          VARCHAR(255) COLLATE utf8mb4_bin NOT NULL PRIMARY KEY,
+    type         VARCHAR(30) NULL,
+    status       VARCHAR(30) NULL,
+    submitted    DATETIME NULL,
+    last_crawled DATETIME NULL,
+    url_count    INT NOT NULL DEFAULT 0,
+    size         INT NOT NULL DEFAULT 0,
+    compressed   TINYINT NOT NULL DEFAULT 0,
+    checked_at   DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Volume de recherche sur Bing (toutes les recherches, par semaine), même quand le site n'apparaît pas
+CREATE TABLE IF NOT EXISTS bing_keywords (
+    day         DATE NOT NULL,
+    k           BINARY(16) NOT NULL,
+    query       VARCHAR(255) COLLATE utf8mb4_bin NOT NULL,
+    impressions BIGINT NOT NULL DEFAULT 0,
+    broad       BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, k)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- État des connexions (dernier passage, erreurs, droits, quotas) : JSON
+CREATE TABLE IF NOT EXISTS search_meta (
+    k  VARCHAR(40) NOT NULL PRIMARY KEY,
+    v  MEDIUMTEXT NULL,
+    at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

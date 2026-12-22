@@ -37,7 +37,10 @@ $users = [
     'admin' => [
         'SELECT, INSERT, UPDATE, DELETE' => ['visits', 'events', 'campaigns', 'campaign_hits', 'salts', 'rate_limits',
             'collect_rejects', 'daily', 'admins', 'admin_devices', 'login_attempts', 'admin_log', 'ip4_country', 'ip6_country',
-            'ip4_asn', 'ip6_asn', 'asn_names', 'net_overrides'],
+            'ip4_asn', 'ip6_asn', 'asn_names', 'net_overrides',
+            // Onglet Recherche (Google, Bing)
+            'gsc_dims', 'gsc_rows', 'gsc_inspect', 'gsc_inspect_log', 'gsc_sitemaps', 'bing_traffic', 'bing_stats', 'bing_query_pages',
+            'bing_crawl', 'bing_issues', 'bing_links', 'bing_backlinks', 'bing_urls', 'bing_feeds', 'bing_keywords', 'search_meta'],
     ],
 ];
 foreach ($users as $role => $grants) {

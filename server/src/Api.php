@@ -47,9 +47,10 @@ final class Api
 
         $map = [
             'GET' => ['me', 'overview', 'live', 'sources', 'campaigns', 'campaign', 'reading', 'projects', 'contact', 'clicks',
-                'heatmap', 'frictions', 'perf', 'returns', 'eggs', 'history', 'health', 'visit', 'export', 'log', 'devices'],
+                'heatmap', 'frictions', 'perf', 'returns', 'eggs', 'history', 'health', 'visit', 'export', 'log', 'devices', 'search'],
             'POST' => ['login', 'login2', 'logout', 'campaign_save', 'campaign_archive', 'campaign_delete', 'password', 'totp_start', 'totp_enable', 'totp_disable', 'purge',
-                'device_rename', 'device_revoke', 'device_forget', 'device_ack', 'net_set', 'visit_flag'],
+                'device_rename', 'device_revoke', 'device_forget', 'device_ack', 'net_set', 'visit_flag',
+                'search_keys', 'search_forget', 'search_refresh'],
         ];
         if (!in_array($name, $map[$method] ?? [], true)) json_out(['error' => 'not_found'], 404);
         $fn = 'api_' . $name;
@@ -915,5 +916,170 @@ final class Api
         $this->db->commit();
         Auth::log('purge', "$from → $to" . ($onlyBots ? ' (robots)' : '') . " : {$vi->rowCount()} visites, {$ev->rowCount()} événements");
         return ['visits' => $vi->rowCount(), 'events' => $ev->rowCount()];
+    }
+
+    /* ------------------------------------------------------------ Recherche (Google, Bing) */
+    private function api_search(): array
+    {
+        $f = $this->from; $t = $this->to;
+        $len = (int)((strtotime($t) - strtotime($f)) / 86400) + 1;
+        $pt = date('Y-m-d', strtotime("$f -1 day"));
+        $pf = date('Y-m-d', strtotime("$pt -" . ($len - 1) . ' days'));
+        $meta = [];
+        foreach ($this->all('SELECT k, v, at FROM search_meta') as $m) $meta[$m['k']] = json_decode((string)$m['v'], true);
+        $pos = 'ROUND(SUM(position * impressions) / NULLIF(SUM(CASE WHEN position IS NULL THEN 0 ELSE impressions END), 0), 2)';
+        $sum = "SUM(clicks) clicks, SUM(impressions) impressions, $pos position";
+
+        /* ---------------- Google */
+        $tot = fn (string $type, string $a, string $b) => $this->row("SELECT $sum FROM gsc_dims WHERE type = ? AND dim = 'total' AND day BETWEEN ? AND ?", [$type, $a, $b]);
+        $types = [];
+        foreach ([...Search::TYPES, 'ia'] as $ty) $types[$ty] = ['cur' => $tot($ty, $f, $t), 'prev' => $tot($ty, $pf, $pt)];
+        $dims = fn (string $type, string $dim, int $limit = 500, ?string $a = null, ?string $b = null) => $this->all(
+            "SELECT val k, $sum FROM gsc_dims WHERE type = ? AND dim = ? AND day BETWEEN ? AND ? GROUP BY val ORDER BY impressions DESC, clicks DESC LIMIT $limit",
+            [$type, $dim, $a ?? $f, $b ?? $t]);
+        // Requêtes : période, période précédente (évolution de la position) et première apparition
+        $queries = $dims('web', 'query', 1000);
+        $prevQ = [];
+        foreach ($dims('web', 'query', 5000, $pf, $pt) as $r) $prevQ[$r['k']] = $r;
+        $first = [];
+        foreach ($this->all("SELECT val k, MIN(day) d FROM gsc_dims WHERE type = 'web' AND dim = 'query' AND impressions > 0 GROUP BY val") as $r) $first[$r['k']] = $r['d'];
+        $pagesPerQ = [];
+        foreach ($this->all("SELECT query, COUNT(DISTINCT page) n FROM gsc_rows WHERE type = 'web' AND day BETWEEN ? AND ? GROUP BY query", [$f, $t]) as $r) $pagesPerQ[$r['query']] = (int)$r['n'];
+        foreach ($queries as &$q) {
+            $p = $prevQ[$q['k']] ?? null;
+            $q += ['prev_clicks' => $p['clicks'] ?? null, 'prev_impressions' => $p['impressions'] ?? null, 'prev_position' => $p['position'] ?? null,
+                'first' => $first[$q['k']] ?? null, 'pages' => $pagesPerQ[$q['k']] ?? 0];
+        }
+        unset($q);
+        // Pages : chiffres Google + requête principale + ce que font ensuite les visiteurs venus de Google (mesure du site)
+        $pages = $dims('web', 'page', 500);
+        $topQ = [];
+        foreach ($this->all("SELECT page, query, SUM(impressions) i, SUM(clicks) c FROM gsc_rows WHERE type = 'web' AND day BETWEEN ? AND ? GROUP BY page, query ORDER BY c DESC, i DESC", [$f, $t]) as $r)
+            $topQ[$r['page']] ??= ['query' => $r['query']];
+        $own = [];
+        foreach ($this->all("SELECT COALESCE(page, '/') pg, COUNT(*) n, ROUND(AVG(duration_ms)) avg_ms, SUM(pages_n >= 2) onward, SUM(converted) conv
+            FROM visits WHERE day BETWEEN ? AND ? AND is_bot = 0 AND ref_kind = 'search' AND referrer LIKE '%google.%' GROUP BY pg", [$f, $t]) as $r) $own[$r['pg']] = $r;
+        $host = Search::host();
+        foreach ($pages as &$p) {
+            $path = (string)parse_url($p['k'], PHP_URL_PATH) ?: '/';
+            $p += ['path' => $path, 'top_query' => $topQ[$p['k']]['query'] ?? null, 'own' => $own[$path] ?? null];
+        }
+        unset($p);
+        $totWeb = $types['web']['cur'];
+        $inQueries = $this->row("SELECT SUM(clicks) clicks, SUM(impressions) impressions FROM gsc_dims WHERE type = 'web' AND dim = 'query' AND day BETWEEN ? AND ?", [$f, $t]);
+        $google = [
+            'types' => $types,
+            'days' => $this->all("SELECT day, type, clicks, impressions, position FROM gsc_dims WHERE dim = 'total' AND day BETWEEN ? AND ? ORDER BY day", [$f, $t]),
+            'queries' => $queries,
+            'pages' => $pages,
+            'pairs' => $this->all("SELECT query, page, $sum, COUNT(DISTINCT country) countries FROM gsc_rows WHERE type = 'web' AND day BETWEEN ? AND ?
+                GROUP BY query, page ORDER BY impressions DESC LIMIT 400", [$f, $t]),
+            'countries' => $dims('web', 'country'),
+            'devices' => $dims('web', 'device'),
+            'appearance' => $dims('web', 'appearance'),
+            'branded' => $dims('web', 'branded'),
+            'branded_days' => $this->all("SELECT day, val, clicks, impressions FROM gsc_dims WHERE type = 'web' AND dim = 'branded' AND day BETWEEN ? AND ? ORDER BY day", [$f, $t]),
+            'hours' => $this->all("SELECT val k, clicks, impressions FROM gsc_dims WHERE type = 'web' AND dim = 'hour' AND day >= CURDATE() - INTERVAL 10 DAY ORDER BY val"),
+            'ia' => ['pages' => $dims('ia', 'page', 100), 'queries' => $dims('ia', 'query', 200), 'countries' => $dims('ia', 'country', 50)],
+            'other' => array_combine(['image', 'video', 'news', 'discover', 'googleNews'], array_map(fn ($ty) => ['pages' => $dims($ty, 'page', 50), 'queries' => $dims($ty, 'query', 50)],
+                ['image', 'video', 'news', 'discover', 'googleNews'])),
+            // Requêtes masquées par Google (trop rares, protégées) : écart entre le total et la somme des requêtes
+            'hidden' => ['clicks' => max(0, (int)($totWeb['clicks'] ?? 0) - (int)($inQueries['clicks'] ?? 0)), 'impressions' => max(0, (int)($totWeb['impressions'] ?? 0) - (int)($inQueries['impressions'] ?? 0))],
+            'inspect' => $this->all('SELECT * FROM gsc_inspect ORDER BY url'),
+            'inspect_log' => $this->all('SELECT url, at, verdict, coverage FROM gsc_inspect_log ORDER BY at DESC LIMIT 150'),
+            'sitemaps' => $this->all('SELECT * FROM gsc_sitemaps ORDER BY path'),
+            'range' => $this->row("SELECT MIN(day) first, MAX(day) last FROM gsc_dims WHERE dim = 'total' AND impressions > 0"),
+        ];
+
+        /* ---------------- Bing */
+        $btot = fn (string $a, string $b) => $this->row('SELECT SUM(clicks) clicks, SUM(impressions) impressions FROM bing_traffic WHERE day BETWEEN ? AND ?', [$a, $b]);
+        $bstats = fn (string $kind) => $this->all("SELECT label k, SUM(clicks) clicks, SUM(impressions) impressions,
+            ROUND(SUM(avg_imp_pos * impressions) / NULLIF(SUM(CASE WHEN avg_imp_pos IS NULL THEN 0 ELSE impressions END), 0), 2) position,
+            ROUND(SUM(avg_click_pos * clicks) / NULLIF(SUM(CASE WHEN avg_click_pos IS NULL THEN 0 ELSE clicks END), 0), 2) click_position,
+            MIN(day) first, MAX(day) last FROM bing_stats WHERE kind = ? AND day BETWEEN ? AND ? GROUP BY label ORDER BY impressions DESC LIMIT 1000", [$kind, $f, $t]);
+        $bing = [
+            'cur' => $btot($f, $t), 'prev' => $btot($pf, $pt),
+            'days' => $this->all('SELECT day, clicks, impressions FROM bing_traffic WHERE day BETWEEN ? AND ? ORDER BY day', [$f, $t]),
+            'queries' => $bstats('query'),
+            'pages' => $bstats('page'),
+            'query_pages' => $this->all("SELECT query, page, SUM(clicks) clicks, SUM(impressions) impressions,
+                ROUND(SUM(avg_imp_pos * impressions) / NULLIF(SUM(impressions), 0), 2) position FROM bing_query_pages WHERE day BETWEEN ? AND ? GROUP BY query, page ORDER BY impressions DESC LIMIT 300", [$f, $t]),
+            'crawl' => $this->all('SELECT * FROM bing_crawl WHERE day BETWEEN ? AND ? ORDER BY day', [$f, $t]),
+            'crawl_last' => $this->row('SELECT * FROM bing_crawl ORDER BY day DESC LIMIT 1'),
+            'issues' => $this->all('SELECT * FROM bing_issues ORDER BY in_links DESC, url'),
+            'links' => $this->all('SELECT url, n FROM bing_links ORDER BY n DESC'),
+            'backlinks' => $this->all('SELECT target, source, anchor, first_seen, last_seen FROM bing_backlinks ORDER BY first_seen DESC LIMIT 500'),
+            'urls' => $this->all('SELECT * FROM bing_urls ORDER BY url'),
+            'feeds' => $this->all('SELECT * FROM bing_feeds ORDER BY url'),
+            'keywords' => $this->all('SELECT query k, MAX(day) last, ROUND(AVG(impressions)) impressions, ROUND(AVG(broad)) broad, COUNT(*) weeks FROM bing_keywords
+                WHERE day >= CURDATE() - INTERVAL 6 MONTH GROUP BY query ORDER BY impressions DESC'),
+            'keyword_weeks' => $this->all('SELECT query k, day, impressions, broad FROM bing_keywords WHERE day >= CURDATE() - INTERVAL 6 MONTH ORDER BY day'),
+        ];
+
+        /* ---------------- Visites mesurées par le site depuis les moteurs (pour comparer aux clics annoncés) */
+        $engines = $this->all("SELECT CASE WHEN referrer LIKE '%google.%' THEN 'Google' WHEN referrer LIKE '%bing.%' THEN 'Bing' WHEN referrer LIKE '%duckduckgo.%' THEN 'DuckDuckGo'
+                WHEN referrer LIKE '%qwant.%' THEN 'Qwant' WHEN referrer LIKE '%ecosia.%' THEN 'Ecosia' WHEN referrer LIKE '%yahoo.%' THEN 'Yahoo' WHEN referrer LIKE '%brave.%' THEN 'Brave'
+                WHEN referrer LIKE '%yandex.%' THEN 'Yandex' WHEN referrer LIKE '%startpage.%' THEN 'Startpage' ELSE referrer END k,
+            COUNT(*) n, ROUND(AVG(duration_ms)) avg_ms, SUM(pages_n >= 2) onward, SUM(converted) conv
+            FROM visits WHERE day BETWEEN ? AND ? AND is_bot = 0 AND ref_kind = 'search' GROUP BY k ORDER BY n DESC", [$f, $t]);
+        $ownDays = $this->all("SELECT day, SUM(referrer LIKE '%google.%') google, SUM(referrer LIKE '%bing.%') bing, COUNT(*) n
+            FROM visits WHERE day BETWEEN ? AND ? AND is_bot = 0 AND ref_kind = 'search' GROUP BY day ORDER BY day", [$f, $t]);
+
+        return ['from' => $f, 'to' => $t, 'prev' => [$pf, $pt], 'keys' => Search::status(), 'meta' => $meta, 'site' => Search::gSite(), 'host' => $host,
+            'google' => $google, 'bing' => $bing, 'own' => ['engines' => $engines, 'days' => $ownDays]];
+    }
+
+    /** Enregistre le fichier du compte de service Google ou la clé de Bing, puis les teste (jamais renvoyés) */
+    private function api_search_keys(array $b): array
+    {
+        $which = $b['which'] ?? '';
+        $before = Search::keys();
+        try {
+            if ($which === 'google') {
+                $email = Search::saveGoogle((string)($b['json'] ?? ''));
+                Auth::log('search_keys', "Google : compte de service $email");
+            } elseif ($which === 'bing') {
+                Search::saveBing((string)($b['key'] ?? ''));
+                Auth::log('search_keys', 'Bing : clé d\'API enregistrée');
+            } else json_out(['error' => 'which'], 422);
+        } catch (InvalidArgumentException $e) {
+            json_out(['error' => $e->getMessage()], 422);
+        } catch (RuntimeException $e) {
+            json_out(['error' => 'write', 'detail' => $e->getMessage()], 500);
+        }
+        $test = (new Search($this->db))->test($which);
+        if (Search::badKey($test)) {
+            Search::restore($before);
+            Auth::log('search_keys', ($which === 'google' ? 'Google' : 'Bing') . ' : clé refusée, ancienne clé gardée');
+            json_out(['error' => 'refused', 'detail' => $test['error']], 422);
+        }
+        return ['status' => Search::status(), 'test' => $test];
+    }
+
+    private function api_search_forget(array $b): array
+    {
+        $which = $b['which'] ?? '';
+        if (!in_array($which, ['google', 'bing'], true)) json_out(['error' => 'which'], 422);
+        Search::forget($which);
+        Auth::log('search_keys', ($which === 'google' ? 'Google' : 'Bing') . ' : clé supprimée');
+        return ['status' => Search::status()];
+    }
+
+    /** Actualiser maintenant : la réponse part tout de suite, le passage continue ensuite (une à deux minutes) */
+    private function api_search_refresh(array $b): never
+    {
+        if (rate_limited($this->db, 'search_refresh', 1, 120)) json_out(['error' => 'wait'], 429);
+        $full = !empty($b['full']);
+        Auth::log('search_refresh', $full ? 'Actualisation complète (16 mois)' : 'Actualisation');
+        http_response_code(202);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(['started' => true]);
+        session_write_close();
+        if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+        ignore_user_abort(true);
+        set_time_limit(600);
+        try { Search::run($this->db, $full); } catch (Throwable $e) { error_log('[folio search] ' . $e->getMessage()); }
+        exit;
     }
 }

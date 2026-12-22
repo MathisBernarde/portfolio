@@ -210,7 +210,7 @@
         return `<div class="kpi"><p class="kpi__l mono">${icon ? ic(icon) + ' ' : ''}${label}</p><p class="kpi__v num">${value}</p><p class="kpi__d">${d}</p>${hint ? `<p class="kpi__hint">${hint}</p>` : ''}</div>`;
     }
     /* Barres verticales (une série, ou deux empilées) avec infobulle */
-    function bars(rows, { keys = ['n'], labels = ['Valeur'], x = (r) => r.day, fmtX = day, h = 180, line = null } = {}) {
+    function bars(rows, { keys = ['n'], labels = ['Valeur'], x = (r) => r.day, fmtX = day, h = 180, line = null, lineLabel = 'Visiteurs' } = {}) {
         if (!rows.length) return '<p class="empty">Aucune donnée sur cette période.</p>';
         const W = 760, P = 26, bw = (W - P) / rows.length;
         const tot = (r) => keys.reduce((s, k) => s + (+r[k] || 0), 0);
@@ -220,7 +220,7 @@
         [0, .5, 1].forEach((t) => { const v = Math.round(max * t); g += `<line class="grid-l" x1="${P}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text x="0" y="${y(v) + 3}">${n(v)}</text>`; });
         rows.forEach((r, i) => {
             let base = 0;
-            const tip = [fmtX(x(r)), ...keys.map((k, j) => `${labels[j]} : ${n(r[k])}`), ...(line ? [`Visiteurs : ${n(r[line])}`] : [])].join('\n');
+            const tip = [fmtX(x(r)), ...keys.map((k, j) => `${labels[j]} : ${n(r[k])}`), ...(line ? [`${lineLabel} : ${n(r[line])}`] : [])].join('\n');
             g += `<g data-tip="${esc(tip)}"><rect class="hit" x="${P + i * bw}" y="0" width="${bw}" height="${h}" fill="transparent"/>`;
             keys.forEach((k, j) => {
                 const v = +r[k] || 0;
@@ -316,7 +316,7 @@
 
     /* ------------------------------------------------------------ Coquille */
     const ROUTES = [
-        ['apercu', 'Vue d\'ensemble', 'layout-dashboard'], ['direct', 'En direct', 'radio'], ['provenance', 'Provenance', 'compass'], ['candidatures', 'Candidatures', 'briefcase'],
+        ['apercu', 'Vue d\'ensemble', 'layout-dashboard'], ['direct', 'En direct', 'radio'], ['provenance', 'Provenance', 'compass'], ['recherche', 'Recherche', 'search'], ['candidatures', 'Candidatures', 'briefcase'],
         ['retours', 'Retours', 'repeat'],
         ['_', 'Comportement'], ['chaleur', 'Carte de chaleur', 'flame'], ['lecture', 'Lecture de la page', 'book-open'], ['projets', 'Projets', 'folder-open'],
         ['contact', 'Contact', 'mail'], ['clics', 'Clics', 'mouse-pointer-click'], ['frictions', 'Frictions', 'triangle-alert'], ['vitesse', 'Vitesse réelle', 'gauge'],
@@ -344,7 +344,8 @@
         $('#logout').addEventListener('click', async () => { await api('logout', { body: {} }).catch(() => {}); S.me = null; renderLogin(); });
         $('#side').addEventListener('click', (e) => { if (e.target.closest('a')) $('#side').classList.remove('is-open'); });
     }
-    function filterBar(title, { filters = true } = {}) {
+    /* periodOnly : seulement la période (onglet Recherche : appareils, candidatures et robots n'ont pas de sens pour Google et Bing) */
+    function filterBar(title, { filters = true, periodOnly = false } = {}) {
         const [from, to] = range();
         const presets = [['today', 'Aujourd\'hui'], ['7', '7 j'], ['30', '30 j'], ['90', '90 j'], ['365', '12 mois'], ['all', 'Tout']];
         $('#bar').innerHTML = `
@@ -353,20 +354,21 @@
             ${filters ? `
             <div class="seg" role="group" aria-label="Période">${presets.map(([k, l]) => `<button data-range="${k}" class="${S.f.range === k ? 'is-on' : ''}">${l}</button>`).join('')}</div>
             <label class="ctl ctl--dates">du <input type="date" id="f-from" value="${from}"> au <input type="date" id="f-to" value="${to}"></label>
-            <label class="ctl"><select id="f-device" aria-label="Appareil">
+            ${periodOnly ? '' : `<label class="ctl"><select id="f-device" aria-label="Appareil">
                 ${[['all', 'Tous appareils'], ['desktop', 'Ordinateur'], ['mobile', 'Mobile'], ['tablet', 'Tablette']].map(([k, l]) => `<option value="${k}"${S.f.device === k ? ' selected' : ''}>${l}</option>`).join('')}
             </select></label>
             <label class="ctl"><select id="f-campaign" aria-label="Candidature">
                 <option value="">Toutes les visites</option>
                 ${S.campaigns.map((c) => `<option value="${c.id}"${String(S.f.campaign) === String(c.id) ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}
             </select></label>
-            <label class="ctl"><input type="checkbox" id="f-bots"${S.f.bots ? ' checked' : ''}> robots</label>` : ''}
+            <label class="ctl"><input type="checkbox" id="f-bots"${S.f.bots ? ' checked' : ''}> robots</label>`}` : ''}
             <a class="live-pill${S.live ? ' is-on' : ''}" href="#/direct"><i></i><span id="live-n">${S.live}</span> en ce moment</a>`;
         $('#side-toggle').addEventListener('click', () => $('#side').classList.toggle('is-open'));
         if (!filters) return;
         const save = () => { sessionStorage.setItem('stats-f', JSON.stringify(S.f)); route(); };
         $$('[data-range]').forEach((b) => b.addEventListener('click', () => { S.f.range = b.dataset.range; save(); }));
         ['f-from', 'f-to'].forEach((id) => $('#' + id).addEventListener('change', () => { S.f.range = 'custom'; S.f.from = $('#f-from').value; S.f.to = $('#f-to').value; save(); }));
+        if (periodOnly) return;
         $('#f-device').addEventListener('change', (e) => { S.f.device = e.target.value; save(); });
         $('#f-campaign').addEventListener('change', (e) => { S.f.campaign = e.target.value; save(); });
         $('#f-bots').addEventListener('change', (e) => { S.f.bots = e.target.checked; save(); });
@@ -1301,7 +1303,8 @@
         const ACTIONS = { login: 'Connexion', resume: 'Session reprise (appareil de confiance)', login_fail: 'Échec de connexion', totp_fail: 'Code 2FA refusé', logout: 'Déconnexion', device_new: 'Nouvel appareil',
             device_rename: 'Appareil renommé', device_revoke: 'Appareil déconnecté', device_forget: 'Appareil oublié', totp_on: '2FA activée', totp_off: '2FA désactivée',
             password: 'Mot de passe changé', admin_new: 'Compte créé', nightly: 'Tâche de nuit', purge: 'Suppression de données', export: 'Export CSV',
-            campaign_new: 'Lien créé', campaign_edit: 'Lien modifié', campaign_archive: 'Lien archivé', campaign_delete: 'Lien supprimé' };
+            campaign_new: 'Lien créé', campaign_edit: 'Lien modifié', campaign_archive: 'Lien archivé', campaign_delete: 'Lien supprimé',
+            search: 'Recherche : actualisation Google et Bing', search_keys: 'Recherche : clé enregistrée', search_refresh: 'Recherche : actualisation demandée' };
         const devLabel = (x) => `${esc(x.browser || 'Navigateur inconnu')} ${esc(x.browser_v || '')} · ${esc(x.os || '?')}`;
         const others = dv.devices.filter((x) => !x.current && !x.revoked_at).length;
         const excluded = localStorage.getItem('nostats') === '1';
@@ -1403,8 +1406,464 @@
         });
     }
 
+    /* ------------------------------------------------------------ Recherche (Google Search Console, Bing Webmaster Tools) */
+    const pos = (p) => (p == null || p === '' ? '—' : String(Math.round(+p * 10) / 10).replace('.', ','));
+    /** Évolution d'une position : plus petit = mieux placé */
+    function posDelta(cur, prev) {
+        if (cur == null || prev == null || cur === '' || prev === '') return '<span class="flat">—</span>';
+        const d = +prev - +cur;
+        if (Math.abs(d) < 0.1) return '<span class="flat">=</span>';
+        return `<span class="${d > 0 ? 'up' : 'down'}" title="${d > 0 ? 'Mieux placé' : 'Moins bien placé'} qu'avant (${pos(prev)})">${ic(d > 0 ? 'trending-up' : 'trending-down')} ${pos(Math.abs(d))}</span>`;
+    }
+    function posKpi(cur, prev) {
+        if (cur == null) return '<span class="flat">—</span>';
+        if (prev == null) return '<span class="flat">pas de période précédente</span>';
+        return `${posDelta(cur, prev)} <span class="flat">places vs période précédente</span>`;
+    }
+    const short = (u) => String(u || '').replace(/^https?:\/\/[^/]+/, '') || '/';
+    const pageCell = (u) => { const p = short(u); return `${esc(pageName(p))} <span class="mono muted">${esc(p)}</span>`; };
+    /** Courbe (position moyenne : 1 en haut) */
+    function lineChart(rows, { key, x = (r) => r.day, fmtX = day, h = 150, invert = true, label = 'Position moyenne', fmt = pos } = {}) {
+        const pts = rows.map((r, i) => [i, r]).filter(([, r]) => r[key] != null && r[key] !== '');
+        if (pts.length < 2) return '<p class="empty">Pas encore assez de jours pour une courbe.</p>';
+        const W = 760, P = 30;
+        const vals = pts.map(([, r]) => +r[key]);
+        let lo = Math.min(...vals), hi = Math.max(...vals);
+        if (hi - lo < 1) { hi += 0.5; lo = Math.max(0, lo - 0.5); }
+        const X = (i) => P + (i * (W - P - 6)) / Math.max(rows.length - 1, 1);
+        const Y = (v) => (invert ? 10 + ((v - lo) / (hi - lo)) * (h - 20) : h - 10 - ((v - lo) / (hi - lo)) * (h - 20));
+        let g = '';
+        [lo, (lo + hi) / 2, hi].forEach((v) => { g += `<line class="grid-l" x1="${P}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}"/><text x="0" y="${Y(v) + 3}">${fmt(v)}</text>`; });
+        g += `<polyline class="l" points="${pts.map(([i, r]) => `${X(i)},${Y(+r[key])}`).join(' ')}"/>`;
+        pts.forEach(([i, r]) => { g += `<g data-tip="${esc(`${fmtX(x(r))}\n${label} : ${fmt(r[key])}`)}"><circle class="dot" cx="${X(i)}" cy="${Y(+r[key])}" r="3"/><rect class="hit" x="${X(i) - 6}" y="0" width="12" height="${h}" fill="transparent"/></g>`; });
+        const step = Math.ceil(rows.length / 8);
+        rows.forEach((r, i) => { if (i % step === 0) g += `<text x="${X(i)}" y="${h + 14}" text-anchor="middle">${esc(fmtX(x(r)))}</text>`; });
+        return `<svg class="chart" viewBox="0 0 ${W} ${h + 18}" role="img">${g}</svg>`;
+    }
+    /** Jours manquants remplis (un jour sans affichage n'est pas renvoyé par Google) */
+    function fillDays(rows, from, to, keys) {
+        const by = Object.fromEntries(rows.map((r) => [r.day, r]));
+        const out = [];
+        for (let d = new Date(from + 'T12:00'); iso(d) <= to; d.setDate(d.getDate() + 1)) out.push(by[iso(d)] || Object.fromEntries([['day', iso(d)], ...keys.map((k) => [k, 0])]));
+        return out;
+    }
+    const TYPE_NAME = { web: 'Recherche web', image: 'Google Images', video: 'Vidéos', news: 'Onglet Actualités', discover: 'Discover', googleNews: 'Google Actualités', ia: 'Aperçus et mode IA' };
+    const VERDICT = { PASS: ['Indexée', 'chip--ok'], NEUTRAL: ['Non indexée', 'chip--warn'], FAIL: ['Erreur', 'chip--bad'], PARTIAL: ['Partielle', 'chip--warn'], VERDICT_UNSPECIFIED: ['Inconnue', ''] };
+    const FETCH = { SUCCESSFUL: 'Réussie', SOFT_404: 'Page jugée vide (soft 404)', BLOCKED_ROBOTS_TXT: 'Bloquée par robots.txt', NOT_FOUND: 'Introuvable (404)', ACCESS_DENIED: 'Accès refusé (401)',
+        SERVER_ERROR: 'Erreur du serveur (5xx)', REDIRECT_ERROR: 'Erreur de redirection', ACCESS_FORBIDDEN: 'Interdite (403)', BLOCKED_4XX: 'Bloquée (4xx)', INTERNAL_CRAWL_ERROR: 'Erreur interne de Google',
+        INVALID_URL: 'Adresse invalide', PAGE_FETCH_STATE_UNSPECIFIED: 'Pas encore explorée' };
+    const INDEXING = { INDEXING_ALLOWED: 'Autorisée', BLOCKED_BY_META_TAG: 'Interdite (balise noindex)', BLOCKED_BY_HTTP_HEADER: 'Interdite (en-tête noindex)', BLOCKED_BY_ROBOTS_TXT: 'Interdite (robots.txt)', INDEXING_STATE_UNSPECIFIED: '—' };
+    const APPEAR = { REVIEW_SNIPPET: 'Extrait d\'avis', VIDEO: 'Vidéo', RICHCARD: 'Fiche enrichie', AMP_BLUE_LINK: 'Lien AMP', FAQ_RICH_RESULT: 'FAQ', PRODUCT_SNIPPETS: 'Extrait produit',
+        MERCHANT_LISTINGS: 'Fiche marchand', TRANSLATED_RESULT: 'Résultat traduit', SPECIAL_ANNOUNCEMENT: 'Annonce spéciale', JOB_LISTING: 'Offre d\'emploi', JOB_DETAILS: 'Détail d\'offre d\'emploi',
+        EVENT: 'Événement', LEARNING_VIDEOS: 'Vidéo pédagogique', BREADCRUMB: 'Fil d\'Ariane', SITELINKS: 'Liens annexes' };
+    const BING_FLAGS = [[1, 'Redirection 301'], [2, 'Redirection 302'], [4, 'Erreur 4xx'], [8, 'Erreur 5xx'], [16, 'Bloquée par robots.txt'], [32, 'Logiciel malveillant'], [64, 'Page importante bloquée par robots.txt'], [128, 'Erreur DNS'], [256, 'Délai dépassé']];
+    const S_TABS = [['synthese', 'Synthèse', 'layout-dashboard'], ['requetes', 'Requêtes Google', 'search'], ['pages', 'Pages Google', 'folder-open'], ['audience', 'Pays, appareils, types', 'globe'],
+        ['indexation', 'Indexation', 'list-filter'], ['bing', 'Bing', 'compass'], ['exploration', 'Exploration et liens', 'link'], ['connexions', 'Connexions', 'key-round']];
+    const sum = (rows, k) => rows.reduce((s, r) => s + (+r[k] || 0), 0);
+    const dateOnly = (d) => (d ? new Date(String(d).replace(' ', 'T')).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+
+    async function vSearch() {
+        filterBar('Recherche', { periodOnly: true });
+        const key = qs();
+        if (!S.sData || S.sData.key !== key) {
+            setView('<p class="mono muted">Chargement des chiffres de Google et de Bing…</p>');
+            S.sData = { key, d: await api('search') };
+        }
+        const d = S.sData.d;
+        const tab = S_TABS.some(([k]) => k === S.sTab) ? S.sTab : (d.keys.google || d.keys.bing ? 'synthese' : 'connexions');
+        const R = { synthese: sSummary, requetes: sQueries, pages: sPages, audience: sAudience, indexation: sIndex, bing: sBing, exploration: sCrawl, connexions: sKeys };
+        setView(`<div class="seg seg--tabs" role="tablist">${S_TABS.map(([k, l, i]) => `<button data-st="${k}" class="${k === tab ? 'is-on' : ''}" role="tab">${ic(i)} ${l}</button>`).join('')}</div><br>
+            <div id="s-body">${R[tab](d)}</div>`);
+        $$('[data-st]', view()).forEach((b) => b.addEventListener('click', () => { S.sTab = b.dataset.st; vSearch(); }));
+        $$('[data-go]', view()).forEach((b) => b.addEventListener('click', () => { S.sTab = b.dataset.go; vSearch(); }));
+        const filt = $('#s-filter');
+        if (filt) filt.addEventListener('input', () => {
+            const q = filt.value.trim().toLowerCase();
+            $$('#s-qtable tbody tr', view()).forEach((tr) => { tr.hidden = q && !tr.children[0].textContent.toLowerCase().includes(q); });
+        });
+        if (tab === 'connexions') bindKeys(d);
+        $$('[data-refresh]', view()).forEach((b) => b.addEventListener('click', () => refreshSearch(b.dataset.refresh === 'full')));
+    }
+
+    async function refreshSearch(full) {
+        if (full && !confirm('Tout relire depuis 16 mois ? Une à trois minutes.')) return;
+        try {
+            await api('search_refresh', { body: { full } });
+            toast('Actualisation lancée : une à deux minutes. La page se recharge toute seule.');
+            const at = location.hash;
+            [40000, 100000].forEach((ms) => setTimeout(() => { if (location.hash === at && location.hash.startsWith('#/recherche')) { S.sData = null; vSearch(); } }, ms));
+        } catch (e) { toast(e.status === 429 ? 'Déjà lancée il y a moins de 2 minutes.' : 'Échec : ' + e.message); }
+    }
+
+    function noKeys(d, which) {
+        const k = which ? d.keys[which] : d.keys.google || d.keys.bing;
+        return k ? '' : `<p class="note note--warn">${ic('key-round')} ${which === 'bing' ? 'Bing' : which === 'google' ? 'Google' : 'Ni Google ni Bing'} n'${which ? 'est' : 'sont'} pas encore connecté${which ? '' : 's'}.
+            <button class="btn btn--sm" data-go="connexions">Connecter</button></p><br>`;
+    }
+    function runInfo(d, which) {
+        const r = d.meta['run_' + which];
+        if (!r) return '<span class="muted">jamais actualisé</span>';
+        return `<span class="muted">actualisé ${ago(r.at)}</span>${r.errors && r.errors.length ? ` · <span class="down">${r.errors.length} erreur(s)</span>` : ''}`;
+    }
+
+    /* ---------- Synthèse */
+    function sSummary(d) {
+        const g = d.google, b = d.bing, web = g.types.web;
+        const gc = web.cur || {}, gp = web.prev || {};
+        const ins = g.inspect, passed = ins.filter((x) => x.verdict === 'PASS').length;
+        const gDays = fillDays(g.days.filter((r) => r.type === 'web'), d.from, d.to, ['clicks', 'impressions']);
+        const bDays = fillDays(b.days, d.from, d.to, ['clicks', 'impressions']);
+        const ownG = (d.own.engines.find((e) => e.k === 'Google') || {}).n || 0;
+        const ownB = (d.own.engines.find((e) => e.k === 'Bing') || {}).n || 0;
+        const ctrDelta = gc.impressions && gp.impressions ? delta(pc(+gc.clicks, +gc.impressions), pc(+gp.clicks, +gp.impressions), { unit: 'pt' }) : '<span class="flat">—</span>';
+        return `${noKeys(d)}
+            <p class="note">Chiffres annoncés par Google et Bing : une <b>impression</b> = ton site affiché dans une page de résultats (vu ou non), un <b>clic</b> = quelqu'un a cliqué dessus.
+                Google donne les chiffres avec 2 à 3 jours de retard (les derniers jours sont provisoires) ; Bing compte les requêtes par semaine. Google : ${runInfo(d, 'google')} · Bing : ${runInfo(d, 'bing')}</p><br>
+            <div class="kpis">
+                ${kpi('Clics Google', n(gc.clicks || 0), delta(+gc.clicks || 0, gp.clicks == null ? null : +gp.clicks), '', 'mouse-pointer-click')}
+                ${kpi('Impressions Google', n(gc.impressions || 0), delta(+gc.impressions || 0, gp.impressions == null ? null : +gp.impressions), '', 'eye')}
+                ${kpi('Taux de clic Google', pcs(+gc.clicks || 0, +gc.impressions || 0), ctrDelta, 'clics ÷ impressions', 'zap')}
+                ${kpi('Position moyenne Google', pos(gc.position), posKpi(gc.position, gp.position), '1 = premier résultat', 'trending-up')}
+                ${kpi('Clics Bing', n((b.cur || {}).clicks || 0), delta(+(b.cur || {}).clicks || 0, (b.prev || {}).clicks == null ? null : +b.prev.clicks), '', 'mouse-pointer-click')}
+                ${kpi('Impressions Bing', n((b.cur || {}).impressions || 0), delta(+(b.cur || {}).impressions || 0, (b.prev || {}).impressions == null ? null : +b.prev.impressions), '', 'eye')}
+                ${kpi('Pages indexées par Google', ins.length ? `${passed} / ${ins.length}` : '—', ins.length ? `<span class="flat">vérifié ${ago(ins[0].checked_at)}</span>` : '<span class="flat">pas encore vérifié</span>', 'pages du plan du site', 'circle-check')}
+                ${kpi('Pages dans l\'index de Bing', b.crawl_last ? n(b.crawl_last.in_index) : '—', b.crawl_last ? `<span class="flat">au ${day(b.crawl_last.day)}</span>` : '<span class="flat">—</span>', '', 'layers')}
+            </div>
+            <div class="grid g2">
+                <section class="card"><h2>${ic('search')} Google : impressions et clics par jour</h2>${bars(gDays, { keys: ['impressions'], labels: ['Impressions'], line: 'clicks', lineLabel: 'Clics' })}
+                    <p class="muted">Barres : impressions · courbe : clics.</p></section>
+                <section class="card"><h2>${ic('trending-up')} Google : position moyenne par jour</h2>${lineChart(g.days.filter((r) => r.type === 'web'), { key: 'position' })}
+                    <p class="muted">Plus la courbe est haute, mieux le site est placé (1 = premier résultat).</p></section>
+                <section class="card"><h2>${ic('compass')} Bing : impressions et clics par jour</h2>${bars(bDays, { keys: ['impressions'], labels: ['Impressions'], line: 'clicks', lineLabel: 'Clics' })}
+                    <p class="muted">Bing alimente aussi DuckDuckGo, Ecosia, Yahoo et Qwant (en partie).</p></section>
+                <section class="card"><h2>${ic('radio')} Clics annoncés et visites mesurées par le site</h2>
+                    ${table([
+                        { h: 'Moteur', v: (r) => esc(r.k) },
+                        { h: 'Clics annoncés', r: 1, v: (r) => (r.announced == null ? '<span class="muted">—</span>' : n(r.announced)) },
+                        { h: 'Visites mesurées', r: 1, v: (r) => n(r.n) },
+                        { h: 'Durée moyenne', r: 1, v: (r) => (r.avg_ms == null ? '—' : dur(+r.avg_ms)) },
+                        { h: 'Puis une autre page', r: 1, v: (r) => n(r.onward) },
+                        { h: 'Messages', r: 1, v: (r) => n(r.conv) },
+                    ], [
+                        { k: 'Google', announced: +gc.clicks || 0, ...(d.own.engines.find((e) => e.k === 'Google') || { n: 0 }) },
+                        { k: 'Bing', announced: +(b.cur || {}).clicks || 0, ...(d.own.engines.find((e) => e.k === 'Bing') || { n: 0 }) },
+                        ...d.own.engines.filter((e) => e.k !== 'Google' && e.k !== 'Bing').map((e) => ({ ...e, announced: null })),
+                    ])}
+                    <p class="muted">Écart normal : la mesure du site écarte les robots et respecte Do Not Track et « Ne pas être mesuré » ; Google compte un clic même si la page n'a pas fini de charger.
+                        ${ownG || ownB ? '' : 'Aucune visite venue d\'un moteur mesurée sur la période.'}</p></section>
+            </div>
+            <p class="row"><button class="btn btn--sm" data-refresh="1">${ic('refresh-cw')} Actualiser maintenant</button>
+                <span class="muted">Actualisé tout seul à 7 h 15 et 19 h 15.</span></p>`;
+    }
+
+    /* ---------- Requêtes Google */
+    function sQueries(d) {
+        const g = d.google, Q = g.queries;
+        const totI = +(g.types.web.cur || {}).impressions || 0;
+        const opp = Q.filter((q) => +q.position >= 4 && +q.position <= 20 && +q.impressions >= 3).sort((a, b) => +b.impressions - +a.impressions);
+        const fresh = Q.filter((q) => q.first && q.first >= d.from).sort((a, b) => +b.impressions - +a.impressions);
+        const brand = Object.fromEntries(g.branded.map((r) => [r.k, r]));
+        const bdays = fillDays(Object.values(g.branded_days.reduce((m, r) => { m[r.day] ??= { day: r.day, BRANDED: 0, NON_BRANDED: 0 }; m[r.day][r.val] = +r.impressions; return m; }, {})), d.from, d.to, ['BRANDED', 'NON_BRANDED']);
+        return `${noKeys(d, 'google')}
+            <div class="grid g3">
+                <section class="card"><h2>${ic('user-check')} Ton nom ou autre chose</h2>
+                    ${g.branded.length ? hbars([{ ...brand.BRANDED, k: 'Recherches avec ton nom' }, { ...brand.NON_BRANDED, k: 'Autres recherches' }].filter((r) => r.impressions != null),
+                        { label: (r) => esc(r.k), value: (r) => +r.impressions, sub: (r) => `${n(r.clicks)} clics · pos. ${pos(r.position)}` })
+                        : '<p class="empty">Google ne classe pas encore les recherches de ce site (il lui faut un peu de trafic).</p>'}
+                    ${g.branded_days.length ? bars(bdays, { keys: ['BRANDED', 'NON_BRANDED'], labels: ['Avec ton nom', 'Autres'], h: 110 }) : ''}
+                    <p class="muted">Classement fait par Google (fautes et variantes de ton nom comprises).</p></section>
+                <section class="card"><h2>${ic('lightbulb')} Occasions : presque en première page</h2>
+                    ${opp.length ? table([
+                        { h: 'Requête', v: (r) => esc(r.k) }, { h: 'Impr.', r: 1, v: (r) => n(r.impressions) }, { h: 'Pos.', r: 1, v: (r) => pos(r.position) },
+                    ], opp.slice(0, 12)) : '<p class="empty">Aucune requête entre la 4e et la 20e place pour l\'instant.</p>'}
+                    <p class="muted">Entre la 4e et la 20e place avec au moins 3 impressions : un titre ou un paragraphe mieux ciblé peut les faire monter.</p></section>
+                <section class="card"><h2>${ic('sparkles')} Nouvelles requêtes de la période</h2>
+                    ${fresh.length ? table([{ h: 'Requête', v: (r) => esc(r.k) }, { h: 'Depuis', v: (r) => `<span class="nw">${day(r.first)}</span>` }, { h: 'Impr.', r: 1, v: (r) => n(r.impressions) }], fresh.slice(0, 12))
+                        : '<p class="empty">Aucune nouvelle requête sur la période.</p>'}</section>
+            </div><br>
+            <section class="card span-all"><header><h2>${ic('search')} Toutes les requêtes (${n(Q.length)})</h2>
+                <label class="ctl"><input id="s-filter" type="search" placeholder="Filtrer…" aria-label="Filtrer les requêtes"></label></header>
+                <p class="sub">Ce que les gens ont tapé dans Google avant de voir ton site. Position : moyenne de la place du site (1 = premier résultat).
+                    ${g.hidden.impressions ? `Google masque les requêtes trop rares pour protéger ceux qui les tapent : <b>${n(g.hidden.impressions)}</b> impressions (${pcs(g.hidden.impressions, totI)}) et <b>${n(g.hidden.clicks)}</b> clics ne sont attribués à aucune requête.` : ''}</p>
+                <div id="s-qtable" class="scroll-y">${table([
+                    { h: 'Requête', v: (r) => esc(r.k) },
+                    { h: 'Clics', r: 1, v: (r) => n(r.clicks) },
+                    { h: 'Impressions', r: 1, v: (r) => n(r.impressions) },
+                    { h: 'Taux de clic', r: 1, v: (r) => pcs(+r.clicks, +r.impressions) },
+                    { h: 'Position', r: 1, v: (r) => pos(r.position) },
+                    { h: 'Évolution', r: 1, v: (r) => posDelta(r.position, r.prev_position) },
+                    { h: 'Pages', r: 1, v: (r) => n(r.pages) },
+                    { h: '1re apparition', v: (r) => (r.first ? `<span class="nw">${day(r.first)}</span>` : '—') },
+                ], Q, { sort: true, empty: 'Aucune requête sur la période.' })}</div></section><br>
+            <section class="card span-all"><h2>${ic('layers')} Requête × page</h2><p class="sub">Quelle page Google montre pour chaque requête (400 premières paires).</p>
+                <div class="scroll-y">${table([
+                    { h: 'Requête', v: (r) => esc(r.query) }, { h: 'Page', v: (r) => pageCell(r.page) },
+                    { h: 'Clics', r: 1, v: (r) => n(r.clicks) }, { h: 'Impressions', r: 1, v: (r) => n(r.impressions) }, { h: 'Position', r: 1, v: (r) => pos(r.position) }, { h: 'Pays', r: 1, v: (r) => n(r.countries) },
+                ], g.pairs, { sort: true, empty: 'Rien sur la période.' })}</div></section>`;
+    }
+
+    /* ---------- Pages Google */
+    function sPages(d) {
+        const g = d.google;
+        const others = Object.entries(g.other).filter(([, v]) => v.pages.length || v.queries.length);
+        return `${noKeys(d, 'google')}
+            <section class="card span-all"><h2>${ic('folder-open')} Pages vues dans Google</h2>
+                <p class="sub">Chiffres de Google, puis ce que le site a mesuré des visiteurs arrivés depuis Google sur cette page (visites humaines seulement).</p>
+                ${table([
+                    { h: 'Page', v: (r) => pageCell(r.k) },
+                    { h: 'Clics', r: 1, v: (r) => n(r.clicks) },
+                    { h: 'Impressions', r: 1, v: (r) => n(r.impressions) },
+                    { h: 'Taux de clic', r: 1, v: (r) => pcs(+r.clicks, +r.impressions) },
+                    { h: 'Position', r: 1, v: (r) => pos(r.position) },
+                    { h: 'Requête principale', v: (r) => esc(r.top_query || '—') },
+                    { h: 'Visites mesurées', r: 1, v: (r) => n(r.own ? r.own.n : 0) },
+                    { h: 'Durée moyenne', r: 1, v: (r) => (r.own && r.own.avg_ms != null ? dur(+r.own.avg_ms) : '—') },
+                    { h: 'Puis une autre page', r: 1, v: (r) => n(r.own ? r.own.onward : 0) },
+                    { h: 'Messages', r: 1, v: (r) => n(r.own ? r.own.conv : 0) },
+                ], g.pages, { sort: true, empty: 'Aucune page affichée par Google sur la période.' })}</section><br>
+            ${others.length ? `<div class="grid g2">${others.map(([ty, v]) => `<section class="card"><h2>${esc(TYPE_NAME[ty])}</h2>
+                ${hbars(v.pages, { label: (r) => pageCell(r.k), value: (r) => +r.impressions, sub: (r) => `${n(r.clicks)} clics` })}
+                ${v.queries.length ? `<h2 class="section-title">Requêtes</h2>${hbars(v.queries, { label: (r) => esc(r.k), value: (r) => +r.impressions, sub: (r) => `${n(r.clicks)} clics` })}` : ''}</section>`).join('')}</div>`
+                : '<p class="muted">Aucune apparition dans Google Images, Vidéos, Actualités ou Discover sur la période.</p>'}`;
+    }
+
+    /* ---------- Pays, appareils, types */
+    function sAudience(d) {
+        const g = d.google, ia = g.types.ia.cur || {};
+        const types = Object.entries(g.types).map(([k, v]) => ({ k, ...(v.cur || {}), prev: v.prev || {} }));
+        const hours = g.hours.map((r) => ({ ...r, day: r.k }));
+        return `${noKeys(d, 'google')}
+            <section class="card span-all"><h2>${ic('layers')} Où le site apparaît dans Google</h2>
+                ${table([
+                    { h: 'Type de résultat', v: (r) => esc(TYPE_NAME[r.k] || r.k) },
+                    { h: 'Clics', r: 1, v: (r) => n(r.clicks || 0) },
+                    { h: 'Impressions', r: 1, v: (r) => n(r.impressions || 0) },
+                    { h: 'Évolution', r: 1, v: (r) => delta(+r.impressions || 0, r.prev.impressions == null ? null : +r.prev.impressions) },
+                    { h: 'Taux de clic', r: 1, v: (r) => pcs(+r.clicks || 0, +r.impressions || 0) },
+                    { h: 'Position', r: 1, v: (r) => pos(r.position) },
+                ], types)}
+                <p class="muted">« Aperçus et mode IA » : les réponses générées par l'IA de Google qui citent une page du site (chiffres séparés, depuis le 18/05/2026 ; pas de position).</p></section><br>
+            <div class="grid g3">
+                <section class="card"><h2>${ic('globe')} Pays</h2>${hbars(g.countries, { label: (r) => `${flag(r.k === '??' ? null : r.k)} ${esc(regionName(r.k))}`, value: (r) => +r.impressions, sub: (r) => `${n(r.clicks)} clics · pos. ${pos(r.position)}`, limit: 15, empty: 'Aucune donnée.' })}</section>
+                <section class="card"><h2>${ic('monitor')} Appareils</h2>${hbars(g.devices, { label: (r) => devIc(r.k), value: (r) => +r.impressions, sub: (r) => `${n(r.clicks)} clics · pos. ${pos(r.position)}`, empty: 'Aucune donnée.' })}
+                    <h2 class="section-title">Apparence dans les résultats</h2>${hbars(g.appearance, { label: (r) => esc(APPEAR[r.k] || r.k.toLowerCase().replace(/_/g, ' ')), value: (r) => +r.impressions, sub: (r) => `${n(r.clicks)} clics`, empty: 'Aucun résultat enrichi (30 derniers jours).' })}</section>
+                <section class="card"><h2>${ic('sparkles')} Aperçus et mode IA</h2>
+                    <p><b>${n(ia.impressions || 0)}</b> impressions · <b>${n(ia.clicks || 0)}</b> clics sur la période</p>
+                    <h2 class="section-title">Pages citées</h2>${hbars(g.ia.pages, { label: (r) => pageCell(r.k), value: (r) => +r.impressions, sub: (r) => `${n(r.clicks)} clics`, empty: 'Aucune page citée par l\'IA de Google.' })}
+                    <h2 class="section-title">Requêtes</h2>${hbars(g.ia.queries, { label: (r) => esc(r.k), value: (r) => +r.impressions, empty: 'Aucune.' })}</section>
+            </div><br>
+            <section class="card span-all"><h2>${ic('clock')} Heure par heure (10 derniers jours, heure de Paris)</h2>
+                ${hours.length ? bars(hours, { keys: ['impressions'], labels: ['Impressions'], line: 'clicks', lineLabel: 'Clics', fmtX: (k) => String(k).slice(8, 10) + '/' + String(k).slice(5, 7) + ' ' + String(k).slice(11, 13) + ' h', h: 140 })
+                    : '<p class="empty">Pas encore de données horaires (Google ne les garde que quelques jours).</p>'}</section>`;
+    }
+
+    /* ---------- Indexation */
+    function sIndex(d) {
+        const g = d.google, b = d.bing, I = g.inspect;
+        const cnt = (v) => I.filter((x) => x.verdict === v).length;
+        const J = (s) => { try { return JSON.parse(s || 'null'); } catch { return null; } };
+        const urlsB = Object.fromEntries(b.urls.map((u) => [u.url, u]));
+        return `${noKeys(d)}
+            <div class="kpis">
+                ${kpi('Indexées par Google', n(cnt('PASS')), `<span class="flat">sur ${n(I.length)} pages vérifiées</span>`, '', 'circle-check')}
+                ${kpi('Non indexées', n(cnt('NEUTRAL')), '<span class="flat">connues mais pas (encore) dans Google</span>', '', 'clock')}
+                ${kpi('En erreur', n(cnt('FAIL')), cnt('FAIL') ? '<span class="down">à corriger</span>' : '<span class="flat">aucune</span>', '', 'circle-x')}
+                ${kpi('Dans l\'index de Bing', b.crawl_last ? n(b.crawl_last.in_index) : '—', b.crawl_last ? `<span class="flat">au ${day(b.crawl_last.day)}</span>` : '<span class="flat">—</span>', '', 'layers')}
+            </div>
+            <section class="card span-all"><h2>${ic('list-filter')} Google : état de chaque page</h2>
+                <p class="sub">Inspection d'URL de la Search Console, refaite à chaque actualisation pour toutes les pages du plan du site.
+                    « Explorée, actuellement non indexée » ou « Détectée » est normal les premières semaines d'un site neuf.</p>
+                <div class="scroll-y">${table([
+                    { h: 'Page', v: (r) => pageCell(r.url) },
+                    { h: 'État', v: (r) => { const [l, c] = VERDICT[r.verdict] || [r.verdict || '—', '']; return `<span class="chip ${c}">${esc(l)}</span><br><span class="muted">${esc(r.coverage || '')}</span>`; } },
+                    { h: 'Dernière exploration', v: (r) => (r.last_crawl ? `<span class="nw" title="${esc(dt(r.last_crawl))}">${ago(r.last_crawl)}</span><br><span class="muted">robot ${esc({ MOBILE: 'mobile', DESKTOP: 'ordinateur' }[r.crawled_as] || '?')}</span>` : '—') },
+                    { h: 'Récupération', v: (r) => esc(FETCH[r.fetch_state] || r.fetch_state || '—') },
+                    { h: 'Indexation', v: (r) => esc(INDEXING[r.indexing] || r.indexing || '—') },
+                    { h: 'Canonique', v: (r) => (!r.google_canonical ? '—' : r.google_canonical === r.user_canonical ? '<span class="up">identique</span>' : `<span class="down" title="${esc(r.google_canonical)}">Google en choisit une autre</span>`) },
+                    { h: 'Résultats enrichis', v: (r) => { const x = J(r.rich); return x && x.items && x.items.length ? x.items.map((it) => `${esc(it.type)}${it.issues.length ? ` <span class="down">(${it.issues.length} pb)</span>` : ''}`).join(', ') : '—'; } },
+                    { h: 'Plan du site', v: (r) => ((J(r.sitemaps) || []).length ? 'oui' : '<span class="muted">non</span>') },
+                    { h: 'Bing', v: (r) => { const u = urlsB[r.url]; return u ? (u.last_crawled ? `<span class="nw">exploré ${ago(u.last_crawled)}</span>` : u.discovered ? 'découverte' : '—') : '—'; } },
+                    { h: '', v: (r) => (r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener" title="Ouvrir dans la Search Console">${ic('external-link')}</a>` : '') },
+                ], I, { sort: true, empty: 'Pas encore vérifié : connecte Google puis actualise.' })}</div></section><br>
+            <div class="grid g2">
+                <section class="card"><h2>${ic('history')} Changements d'état (Google)</h2>
+                    <div class="scroll-y">${table([{ h: 'Quand', v: (r) => `<span class="nw">${dt(r.at)}</span>` }, { h: 'Page', v: (r) => pageCell(r.url) },
+                        { h: 'État', v: (r) => { const [l, c] = VERDICT[r.verdict] || [r.verdict || '—', '']; return `<span class="chip ${c}">${esc(l)}</span> <span class="muted">${esc(r.coverage || '')}</span>`; } }],
+                        g.inspect_log, { empty: 'Aucun changement noté.' })}</div></section>
+                <section class="card"><h2>${ic('map-pin')} Plans du site</h2>
+                    <h2 class="section-title">Google</h2>
+                    ${table([{ h: 'Fichier', v: (r) => esc(short(r.path)) }, { h: 'Envoyé', v: (r) => dateOnly(r.last_submitted) }, { h: 'Lu par Google', v: (r) => (r.last_downloaded ? ago(r.last_downloaded) : '—') },
+                        { h: 'Pages', r: 1, v: (r) => n(((JSON.parse(r.contents || '[]') || []).find((c) => c.type === 'web') || {}).submitted || 0) },
+                        { h: 'État', v: (r) => (+r.errors ? `<span class="down">${r.errors} erreur(s)</span>` : +r.warnings ? `<span class="down">${r.warnings} avertissement(s)</span>` : +r.is_pending ? 'en attente' : '<span class="up">lu sans erreur</span>') }],
+                        g.sitemaps, { empty: 'Aucun plan du site déclaré.' })}
+                    <h2 class="section-title">Bing</h2>
+                    ${table([{ h: 'Fichier', v: (r) => esc(short(r.url)) }, { h: 'Envoyé', v: (r) => dateOnly(r.submitted) }, { h: 'Lu par Bing', v: (r) => (r.last_crawled ? ago(r.last_crawled) : '—') },
+                        { h: 'Pages', r: 1, v: (r) => n(r.url_count) }, { h: 'État', v: (r) => esc(r.status || '—') }], b.feeds, { empty: 'Aucun plan du site connu de Bing.' })}</section>
+            </div><br>
+            <section class="card span-all"><h2>${ic('compass')} Bing : chaque page</h2>
+                <div class="scroll-y">${table([
+                    { h: 'Page', v: (r) => pageCell(r.url) },
+                    { h: 'Code HTTP', r: 1, v: (r) => (r.http_status ? `<span class="${+r.http_status === 200 ? 'up' : 'down'}">${r.http_status}</span>` : '—') },
+                    { h: 'Découverte', v: (r) => dateOnly(r.discovered) },
+                    { h: 'Dernière exploration', v: (r) => (r.last_crawled ? `<span class="nw">${ago(r.last_crawled)}</span>` : '—') },
+                    { h: 'Taille', r: 1, v: (r) => (+r.size ? `${n(+r.size / 1024)} ko` : '—') },
+                    { h: 'Liens vers la page', r: 1, v: (r) => n(r.anchors) },
+                    { h: 'Clics', r: 1, v: (r) => n(r.clicks) }, { h: 'Impressions', r: 1, v: (r) => n(r.impressions) },
+                    { h: '', v: (r) => (r.error ? `<span class="down" title="${esc(r.error)}">erreur</span>` : '') },
+                ], b.urls, { sort: true, empty: 'Pas encore vérifié : connecte Bing puis actualise.' })}</div></section>`;
+    }
+
+    /* ---------- Bing */
+    function sBing(d) {
+        const b = d.bing, c = b.cur || {}, p = b.prev || {};
+        const days = fillDays(b.days, d.from, d.to, ['clicks', 'impressions']);
+        const kw = b.keywords;
+        return `${noKeys(d, 'bing')}
+            <div class="kpis">
+                ${kpi('Clics Bing', n(c.clicks || 0), delta(+c.clicks || 0, p.clicks == null ? null : +p.clicks), '', 'mouse-pointer-click')}
+                ${kpi('Impressions Bing', n(c.impressions || 0), delta(+c.impressions || 0, p.impressions == null ? null : +p.impressions), '', 'eye')}
+                ${kpi('Taux de clic', pcs(+c.clicks || 0, +c.impressions || 0), '<span class="flat">clics ÷ impressions</span>', '', 'zap')}
+                ${kpi('Requêtes différentes', n(b.queries.length), '<span class="flat">sur la période</span>', '', 'search')}
+            </div>
+            <section class="card span-all"><h2>${ic('compass')} Impressions et clics par jour</h2>${bars(days, { keys: ['impressions'], labels: ['Impressions'], line: 'clicks', lineLabel: 'Clics' })}
+                <p class="muted">Toutes les surfaces de Bing (web, chat Copilot, actualités, images, vidéos). ${runInfo(d, 'bing')}</p></section><br>
+            <div class="grid g2">
+                <section class="card"><h2>${ic('search')} Requêtes (${n(b.queries.length)})</h2>
+                    ${table([
+                        { h: 'Requête', v: (r) => esc(r.k) }, { h: 'Clics', r: 1, v: (r) => n(r.clicks) }, { h: 'Impr.', r: 1, v: (r) => n(r.impressions) },
+                        { h: 'Taux', r: 1, v: (r) => pcs(+r.clicks, +r.impressions) }, { h: 'Pos. affichage', r: 1, v: (r) => pos(r.position) }, { h: 'Pos. au clic', r: 1, v: (r) => pos(r.click_position) },
+                    ], b.queries, { sort: true, empty: 'Aucune requête sur la période (Bing les compte par semaine).' })}</section>
+                <section class="card"><h2>${ic('folder-open')} Pages (${n(b.pages.length)})</h2>
+                    ${table([
+                        { h: 'Page', v: (r) => pageCell(r.k) }, { h: 'Clics', r: 1, v: (r) => n(r.clicks) }, { h: 'Impr.', r: 1, v: (r) => n(r.impressions) }, { h: 'Pos.', r: 1, v: (r) => pos(r.position) },
+                    ], b.pages, { sort: true, empty: 'Aucune page sur la période.' })}</section>
+                <section class="card"><h2>${ic('layers')} Requête × page</h2>
+                    ${table([{ h: 'Requête', v: (r) => esc(r.query) }, { h: 'Page', v: (r) => pageCell(r.page) }, { h: 'Clics', r: 1, v: (r) => n(r.clicks) }, { h: 'Impr.', r: 1, v: (r) => n(r.impressions) }, { h: 'Pos.', r: 1, v: (r) => pos(r.position) }],
+                        b.query_pages, { sort: true, empty: 'Rien sur la période (calculé pour les 25 requêtes les plus vues).' })}</section>
+                <section class="card"><h2>${ic('bot')} Volume de recherche sur Bing</h2>
+                    <p class="sub">Combien de fois ces mots sont cherchés sur Bing en France chaque semaine, que le site apparaisse ou non (moyenne des 6 derniers mois). « Large » : avec d'autres mots autour.</p>
+                    ${table([{ h: 'Recherche', v: (r) => esc(r.k) }, { h: 'Par semaine', r: 1, v: (r) => n(r.impressions) }, { h: 'Large', r: 1, v: (r) => n(r.broad) }, { h: 'Semaines', r: 1, v: (r) => n(r.weeks) }],
+                        kw, { sort: true, empty: 'Pas encore de volume connu.' })}</section>
+            </div>`;
+    }
+
+    /* ---------- Exploration et liens (Bing) */
+    function sCrawl(d) {
+        const b = d.bing, C = b.crawl, last = b.crawl_last || {};
+        const flags = (v) => BING_FLAGS.filter(([f]) => +v & f).map(([, l]) => l).join(', ') || '—';
+        const codes = [['2xx (réussies)', 'code2xx'], ['301 (redirection définitive)', 'code301'], ['302 (redirection temporaire)', 'code302'], ['4xx (introuvables, interdites)', 'code4xx'],
+            ['5xx (erreur du serveur)', 'code5xx'], ['Bloquées par robots.txt', 'blocked_robots'], ['Délai dépassé', 'timeouts'], ['Erreur DNS', 'dns_failures'], ['Logiciel malveillant', 'malware'], ['Autres codes', 'other_codes']]
+            .map(([k, f]) => ({ k, n: sum(C, f) })).filter((r) => r.n);
+        const st = (d.meta.bing_settings || {});
+        return `${noKeys(d, 'bing')}
+            <div class="kpis">
+                ${kpi('Pages explorées par Bing', n(sum(C, 'crawled')), '<span class="flat">sur la période</span>', '', 'bot')}
+                ${kpi('Dans l\'index', last.in_index != null ? n(last.in_index) : '—', last.day ? `<span class="flat">au ${day(last.day)}</span>` : '', '', 'layers')}
+                ${kpi('Liens entrants', last.in_links != null ? n(last.in_links) : '—', '<span class="flat">selon Bing</span>', '', 'link')}
+                ${kpi('Erreurs d\'exploration', n(sum(C, 'errors')), sum(C, 'errors') ? '<span class="down">sur la période</span>' : '<span class="flat">aucune</span>', '', 'triangle-alert')}
+            </div>
+            <div class="grid g2">
+                <section class="card"><h2>${ic('bot')} Pages explorées par jour</h2>${bars(C, { keys: ['crawled'], labels: ['Explorées'], line: 'in_index', lineLabel: 'Dans l\'index' })}
+                    <p class="muted">Barres : pages lues par le robot de Bing · courbe : pages dans son index (6 derniers mois au plus).</p></section>
+                <section class="card"><h2>${ic('server')} Réponses du serveur au robot</h2>${hbars(codes, { label: (r) => esc(r.k), empty: 'Aucune exploration sur la période.' })}</section>
+                <section class="card"><h2>${ic('triangle-alert')} Problèmes relevés par Bing</h2>
+                    ${table([{ h: 'Adresse', v: (r) => `<span class="mono">${esc(r.url)}</span>` }, { h: 'Code', r: 1, v: (r) => esc(r.http_code) }, { h: 'Problème', v: (r) => esc(flags(r.issues)) }, { h: 'Liens', r: 1, v: (r) => n(r.in_links) }],
+                        b.issues, { empty: 'Aucun problème.' })}
+                    <p class="muted">Une redirection de l'ancienne adresse ou de http vers https est voulue.</p></section>
+                <section class="card"><h2>${ic('link')} Pages qui reçoivent des liens</h2>
+                    ${hbars(b.links, { label: (r) => pageCell(r.url), empty: 'Aucun lien entrant connu de Bing.' })}</section>
+            </div><br>
+            <section class="card span-all"><h2>${ic('link')} Liens entrants (sites qui pointent vers le tien)</h2>
+                ${table([{ h: 'Depuis', v: (r) => `<a href="${esc(r.source)}" target="_blank" rel="noopener noreferrer">${esc(r.source.replace(/^https?:\/\//, ''))}</a>` },
+                    { h: 'Texte du lien', v: (r) => esc(r.anchor || '—') }, { h: 'Vers', v: (r) => pageCell(r.target) }, { h: 'Vu la 1re fois', v: (r) => dateOnly(r.first_seen) }, { h: 'Dernière fois', v: (r) => dateOnly(r.last_seen) }],
+                    b.backlinks, { sort: true, empty: 'Aucun lien entrant connu de Bing.' })}
+                <p class="muted">Google ne donne pas ses liens par son API : ils sont seulement dans la Search Console (Liens).</p></section><br>
+            <section class="card span-all"><h2>${ic('settings')} Quotas et réglages Bing</h2>
+                <p>Envoi d'adresses (IndexNow, outil d'envoi) : <b>${st.url_quota ? `${n(st.url_quota.DailyQuota)} par jour, ${n(st.url_quota.MonthlyQuota)} par mois` : '—'}</b>
+                    · envoi de contenu : <b>${st.content_quota ? `${n(st.content_quota.DailyQuota)} par jour` : '—'}</b>
+                    · accélération de l'exploration : <b>${st.crawl_settings ? (st.crawl_settings.CrawlBoostEnabled ? 'activée' : st.crawl_settings.CrawlBoostAvailable ? 'disponible, non activée' : 'non disponible') : '—'}</b></p></section>`;
+    }
+
+    /* ---------- Connexions */
+    function sKeys(d) {
+        const k = d.keys, m = d.meta;
+        const run = (w) => {
+            const r = m['run_' + w];
+            if (!r) return '<p class="muted">Jamais actualisé.</p>';
+            const L = { rows: 'lignes de détail', dims: 'totaux', inspected: 'pages inspectées', trafic: 'jours de trafic', requetes: 'requêtes', pages: 'pages', requetes_pages: 'requête × page',
+                exploration: 'jours d\'exploration', problemes: 'problèmes', liens: 'liens', plans: 'plans du site', urls: 'pages vérifiées', mots_cles: 'volumes de recherche', reglages: 'réglages' };
+            const st = Object.entries(r.stored || {}).map(([a, b]) => `${n(b)} ${L[a] || a}`).join(' · ');
+            return `<p>${r.ok ? '<span class="chip chip--ok">dernier passage réussi</span>' : '<span class="chip chip--warn">dernier passage avec erreurs</span>'} ${dt(r.at)} · ${n(r.calls)} appels · ${String(r.seconds).replace('.', ',')} s</p>
+                <p class="muted">${esc(st)}</p>${(r.errors || []).length ? `<ul class="err-list">${r.errors.slice(0, 12).map((e) => `<li class="down">${esc(e)}</li>`).join('')}</ul>` : ''}`;
+        };
+        const site = m.gsc_site || {}, bsite = m.bing_site || {};
+        return `<p class="note">${ic('lock')} Les clés restent sur le serveur, dans un fichier lisible par lui seul. Le tableau de bord ne les affiche jamais. Accès en <b>lecture seule</b> : rien ne peut être modifié chez Google ni chez Bing.</p><br>
+            <div class="grid g2">
+                <section class="card"><h2>${ic('search')} Google Search Console</h2>
+                    ${k.google ? `<p><span class="chip chip--ok">connecté</span> compte de service <b class="mono">${esc(k.google.email)}</b></p>
+                        <p class="muted">Projet ${esc(k.google.project)} · enregistré ${ago(k.google.saved_at)}${site.permission ? ` · droit sur ${esc(d.site)} : ${esc({ siteOwner: 'propriétaire', siteFullUser: 'complet', siteRestrictedUser: 'restreint' }[site.permission] || site.permission)}` : ''}</p>`
+                        : '<p><span class="chip chip--warn">non connecté</span></p>'}
+                    ${run('google')}
+                    <details${k.google ? '' : ' open'}><summary>Comment connecter Google (5 minutes, gratuit)</summary><ol class="steps">
+                        <li>Sur <b>console.cloud.google.com</b>, crée un projet (par exemple « folio-recherche »). Aucune carte bancaire n'est demandée pour cette API.</li>
+                        <li>« API et services » → « Bibliothèque » → <b>Google Search Console API</b> → Activer.</li>
+                        <li>« IAM et administration » → « Comptes de service » → Créer (nom : folio-stats, aucun rôle à donner).</li>
+                        <li>Dans le compte créé : « Clés » → « Ajouter une clé » → « Créer une clé » → <b>JSON</b>. Un fichier se télécharge.</li>
+                        <li>Dans la <b>Search Console</b> (propriété ${esc(d.site)}) : Paramètres → Utilisateurs et autorisations → Ajouter un utilisateur → l'adresse du compte (…@…iam.gserviceaccount.com), autorisation <b>Complète</b>. Le serveur ne demande que la lecture.</li>
+                        <li>Choisis le fichier JSON ci-dessous, puis supprime-le de ton ordinateur.</li></ol></details>
+                    <form class="form" id="k-google"><div class="field"><label>Fichier JSON du compte de service</label><input type="file" name="file" accept=".json,application/json" required></div>
+                        <button class="btn btn--sm btn--blue">Enregistrer et tester</button> ${k.google ? '<button type="button" class="btn btn--sm btn--line" data-forget="google">Supprimer la clé</button>' : ''}
+                        <p class="err" id="k-google-msg"></p></form></section>
+                <section class="card"><h2>${ic('compass')} Bing Webmaster Tools</h2>
+                    ${k.bing ? `<p><span class="chip chip--ok">connecté</span> clé d'API terminant par <b class="mono">${esc(k.bing.end)}</b></p>
+                        <p class="muted">Enregistrée ${ago(k.bing.saved_at)}${bsite.site ? ` · site ${esc(bsite.site)}${bsite.verified ? ' (vérifié)' : ' (non vérifié)'}` : ''}</p>` : '<p><span class="chip chip--warn">non connecté</span></p>'}
+                    ${run('bing')}
+                    <details${k.bing ? '' : ' open'}><summary>Comment connecter Bing (1 minute)</summary><ol class="steps">
+                        <li>Sur <b>bing.com/webmasters</b> : roue des paramètres (en haut à droite) → <b>Accès API</b> → « Clé API » → Générer.</li>
+                        <li>Copie la clé et colle-la ci-dessous. Elle n'est pas réaffichée ensuite.</li></ol></details>
+                    <form class="form" id="k-bing"><div class="field"><label>Clé d'API Bing</label><input type="password" name="key" autocomplete="off" spellcheck="false" required minlength="16" maxlength="64"></div>
+                        <button class="btn btn--sm btn--blue">Enregistrer et tester</button> ${k.bing ? '<button type="button" class="btn btn--sm btn--line" data-forget="bing">Supprimer la clé</button>' : ''}
+                        <p class="err" id="k-bing-msg"></p></form></section>
+            </div><br>
+            <section class="card span-all"><h2>${ic('refresh-cw')} Actualisation</h2>
+                <p>Automatique chaque jour à 7 h 15 et 19 h 15 : les 10 derniers jours de Google (provisoires jusqu'à 3 jours), tout ce que Bing donne, et l'état de chaque page.</p><br>
+                <p class="row"><button class="btn btn--sm" data-refresh="1">${ic('refresh-cw')} Actualiser maintenant</button>
+                    <button class="btn btn--sm btn--line" data-refresh="full">Tout relire (16 mois de Google)</button></p>
+                ${k.google || k.bing ? '' : '<p class="muted">Connecte d\'abord Google ou Bing.</p>'}</section>`;
+    }
+
+    function bindKeys() {
+        const ERR = { not_service_account: 'Ce fichier n\'est pas une clé de compte de service Google (JSON).', email: 'Adresse du compte de service invalide.', private_key: 'Clé privée illisible dans ce fichier.',
+            bing_key: 'Clé Bing invalide (16 à 64 lettres et chiffres).', write: 'Le serveur ne peut pas écrire le fichier des clés.', refused: 'Clé refusée, rien n\'est changé' };
+        const msg = (err) => (err.message === 'refused' ? `${ERR.refused} : ${(err.data && err.data.detail) || ''}` : ERR[err.message] || 'Erreur : ' + err.message);
+        const done = (id, r) => {
+            const el = $(id);
+            const t = r.test || {};
+            el.className = t.ok ? 'ok' : 'err';
+            el.textContent = t.ok ? `Connexion réussie${t.permission ? ` (droit : ${t.permission})` : ''}${t.site ? ` (site ${t.site})` : ''}. Clique « Actualiser maintenant ».` : `Enregistrée, mais le test échoue : ${t.error || 'erreur inconnue'}`;
+            S.sData = null;
+        };
+        $('#k-google').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const f = e.target.file.files[0];
+            if (!f || f.size > 20000) { $('#k-google-msg').textContent = 'Choisis le fichier JSON (quelques ko).'; return; }
+            try { done('#k-google-msg', await api('search_keys', { body: { which: 'google', json: await f.text() } })); e.target.reset(); }
+            catch (err) { $('#k-google-msg').className = 'err'; $('#k-google-msg').textContent = msg(err); }
+        });
+        $('#k-bing').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try { done('#k-bing-msg', await api('search_keys', { body: { which: 'bing', key: e.target.key.value } })); e.target.reset(); }
+            catch (err) { $('#k-bing-msg').className = 'err'; $('#k-bing-msg').textContent = msg(err); }
+        });
+        $$('[data-forget]', view()).forEach((b) => b.addEventListener('click', async () => {
+            if (!confirm(`Supprimer la clé ${b.dataset.forget === 'google' ? 'Google' : 'Bing'} du serveur ? Les chiffres déjà récupérés restent.`)) return;
+            await api('search_forget', { body: { which: b.dataset.forget } });
+            toast('Clé supprimée'); S.sData = null; vSearch();
+        }));
+    }
+
     /* ------------------------------------------------------------ Routeur */
-    const VIEWS = { apercu: vOverview, direct: vLive, provenance: vSources, candidatures: vCampaigns, retours: vReturns, chaleur: vHeat, lecture: vReading, projets: vProjects,
+    const VIEWS = { apercu: vOverview, direct: vLive, provenance: vSources, recherche: vSearch, candidatures: vCampaigns, retours: vReturns, chaleur: vHeat, lecture: vReading, projets: vProjects,
         contact: vContact, clics: vClicks, frictions: vFrictions, vitesse: vPerf, secrets: vEggs, historique: vHistory, sante: vHealth, reglages: vSettings };
     async function route() {
         if (!S.me) return;
