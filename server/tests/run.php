@@ -166,5 +166,39 @@ foreach ($alts as $path => $a) {
     check("hreflang réciproques pour $path", $ok);
 }
 
+/* Recherche (Google, Bing) : outils de src/Search.php */
+require_once __DIR__ . '/../src/Search.php';
+check('base64url sans remplissage', Search::b64u("\xfb\xff\xfe") === '-__-' && Search::b64u('a') === 'YQ');
+check('date Bing avec décalage', Search::bingDate('/Date(1316156400000-0700)/') === '2011-09-16', (string)Search::bingDate('/Date(1316156400000-0700)/'));
+check('date Bing minuit heure du Pacifique', Search::bingDate('/Date(' . (strtotime('2026-12-20 00:00:00 America/Los_Angeles') * 1000) . '-0800)/') === '2026-12-20');
+check('date Bing absente', Search::bingDate(null) === null && Search::bingDate('n/a') === null);
+check('pays alpha-3 → alpha-2', Search::country('fra') === 'FR' && Search::country('USA') === 'US' && Search::country('che') === 'CH' && Search::country('xkk') === 'XK');
+check('pays inconnu', Search::country('zzz') === '??' && Search::country('ra') === '??');
+check('pays : pas de faux départ au milieu du code', Search::country('fgA') === '??');
+check('heure Google → Paris', Search::dt('2026-12-20T13:00:00-08:00') === '2026-12-20 22:00:00');
+check('clé refusée reconnue', Search::badKey(['ok' => false, 'error' => 'GetUserSites : HTTP 400 ERROR!!! InvalidApiKey']) && Search::badKey(['ok' => false, 'error' => 'jeton refusé (HTTP 400)']));
+check('propriété absente : clé gardée', !Search::badKey(['ok' => false, 'error' => 'propriété sc-domain:x introuvable']) && !Search::badKey(['ok' => true]));
+$pk = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA] + (is_file('C:/xampp/php/extras/openssl/openssl.cnf') ? ['config' => 'C:/xampp/php/extras/openssl/openssl.cnf'] : []));
+if ($pk) {
+    openssl_pkey_export($pk, $pem, null, is_file('C:/xampp/php/extras/openssl/openssl.cnf') ? ['config' => 'C:/xampp/php/extras/openssl/openssl.cnf'] : []);
+    $jwt = Search::jwt(['client_email' => 'a@b.iam.gserviceaccount.com', 'private_key' => $pem, 'private_key_id' => 'k1'], 1766400000, 'https://oauth2.googleapis.com/token');
+    [$h64, $c64, $s64] = explode('.', $jwt);
+    $dec = fn ($x) => base64_decode(strtr($x, '-_', '+/') . str_repeat('=', (4 - strlen($x) % 4) % 4));
+    $claims = json_decode($dec($c64), true);
+    check('JWT : signature RS256 valide', openssl_verify("$h64.$c64", $dec($s64), openssl_pkey_get_details($pk)['key'], OPENSSL_ALGO_SHA256) === 1);
+    check('JWT : en-tête', json_decode($dec($h64), true) === ['alg' => 'RS256', 'typ' => 'JWT', 'kid' => 'k1']);
+    check('JWT : lecture seule, 1 heure', $claims['scope'] === 'https://www.googleapis.com/auth/webmasters.readonly' && $claims['exp'] - $claims['iat'] === 3600 && $claims['aud'] === 'https://oauth2.googleapis.com/token');
+    check('JWT : aucun caractère hors base64url', preg_match('/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/', $jwt) === 1);
+} else check('clé RSA de test', false, (string)openssl_error_string());
+// Fichier JSON : seul un compte de service est accepté, et rien n'est écrit sinon
+foreach (['{"type":"authorized_user"}' => 'not_service_account', '{"type":"service_account","client_email":"x@gmail.com","private_key":"x"}' => 'email',
+    '{"type":"service_account","client_email":"a@p.iam.gserviceaccount.com","private_key":"pas une clé"}' => 'private_key', 'pas du json' => 'not_service_account'] as $json => $err) {
+    try { Search::saveGoogle($json); check("JSON refusé ($err)", false); } catch (InvalidArgumentException $e) { check("JSON refusé ($err)", $e->getMessage() === $err, $e->getMessage()); }
+}
+foreach (['court', 'avec espace dedans 1234567', str_repeat('a', 65), 'abc;def0123456789'] as $k) {
+    try { Search::saveBing($k); check('clé Bing refusée', false, $k); } catch (InvalidArgumentException) { check('clé Bing refusée', true); }
+}
+check('plan du site lu', count(Search::sitemapUrls()) >= 30, (string)count(Search::sitemapUrls()));
+
 echo "$pass réussis, $fail échoués\n";
 exit($fail ? 1 : 0);
