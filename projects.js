@@ -16,8 +16,9 @@
      stack    : [..]
      links    : [{ label, url }]
      video    : { src, poster } ou { embed } (facultatif)
-   Vidéo : déposer simplement assets/videos/<id>.mp4 (et <id>.jpg pour l'affiche),
-   la fiche la détecte toute seule. Voir assets/videos/LISEZMOI.md.
+   Vidéo : déposer assets/videos/<id>.mp4 (et .jpg pour l'affiche) puis ajouter la ligne video
+   au projet (chemins absolus : la fiche s'affiche aussi sous /en/ et /projets/). Les vidéos sont
+   tournées par script : tools/video/.
    ========================================================================== */
 
 const GH = 'https://github.com/MathisBernarde/';
@@ -71,6 +72,7 @@ const PROJECTS = [
         ],
         stack: ['JavaScript', 'Manifest V3', 'Web Crypto', 'WebAuthn', 'Service Worker', 'IndexedDB', 'Web Push', 'PHP 8.3', 'MariaDB', 'Docker', 'Playwright'],
         links: [{ label: 'Code de l\'extension (version publique)', url: GH + 'to-do-list-extention' }],
+        video: { src: '/assets/videos/todo-v3.mp4', poster: '/assets/videos/todo-v3.jpg' },
     },
 
     /* ------------------------------------------------------------------ HPB */
