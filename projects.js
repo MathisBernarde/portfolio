@@ -305,6 +305,7 @@ const PROJECTS = [
         ],
         stack: ['JavaScript', 'Manifest V3', 'Service Worker', 'CSP', 'ntfy', 'Userscript'],
         links: [],
+        video: { src: '/assets/videos/adp.mp4', poster: '/assets/videos/adp.jpg' },
     },
 
     /* ------------------------------------------------------------------ FINTRACK */
