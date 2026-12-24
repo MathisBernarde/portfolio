@@ -138,7 +138,7 @@ const PROJECTS = [
         role: 'Refonte complète, développement full-stack et hébergement, seul',
         metrics: [
             { n: '3 jours', l: 'pour passer d\'un outil local à un intranet en ligne' },
-            { n: '356', l: 'fiches de référence centralisées et à jour' },
+            { n: '352', l: 'fiches de référence centralisées et à jour' },
             { n: '100 %', l: 'des modifications tracées, avec l\'avant / après' },
         ],
         need: 'Les procédures, codes radio et textes de référence étaient dispersés entre un wiki externe et des consignes orales. Les nouveaux arrivants n\'avaient aucun parcours de formation, et les responsables aucune visibilité sur qui avait accès à quoi.',
@@ -175,6 +175,7 @@ const PROJECTS = [
         ],
         stack: ['PHP', 'MariaDB', 'JavaScript', 'AJAX', 'Python', 'Apache', 'Bash', 'Let\'s Encrypt'],
         links: [],
+        video: { src: '/assets/videos/sasp.mp4', poster: '/assets/videos/sasp.jpg' },
     },
 
     /* ------------------------------------------------------------------ BASE SAAS */
