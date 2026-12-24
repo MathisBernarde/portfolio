@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Généré par tools/build-seo.mjs : ne pas modifier à la main -->
-<!-- sources: caa650fa13603b94de173912f2a29a2af18e1e7e583cfedf7cc40b929691822e -->
+<!-- sources: ba26da3abdf9b474e517f4d025dc15a4b3ea7acbf9778b2b99d4ce0a7ff97256 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://mathis-bernarde.fr/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://mathis-bernarde.fr/en/</loc><lastmod>2026-12-24</lastmod></url>
@@ -14,8 +14,8 @@
   <url><loc>https://mathis-bernarde.fr/en/projects/saas/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://mathis-bernarde.fr/projets/park/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://mathis-bernarde.fr/en/projects/park/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/adp/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/adp/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/adp/</loc><lastmod>2026-12-24</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/adp/</loc><lastmod>2026-12-24</lastmod></url>
   <url><loc>https://mathis-bernarde.fr/projets/fin/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://mathis-bernarde.fr/en/projects/fin/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://mathis-bernarde.fr/projets/recipes/</loc><lastmod>2026-12-16</lastmod></url>
