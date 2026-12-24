@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Plateau duo</title>
+<link rel="stylesheet" href="stage.css">
+</head>
+<body>
+<!-- Plateau 1920 × 1080 « duo » : une application à la fois en grand (site ou Discord), ou deux fenêtres du site côte à côte.
+     Discord refuse de tourner dans un cadre : il tourne dans sa propre fenêtre, recopiée ici image par image (img.mirror). -->
+<div id="world">
+    <div id="win-a" class="win2"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="who" id="who-a"></span></div>
+        <div class="clip"><div class="scaler"><iframe id="frame-a" name="a" title="Site"></iframe></div></div></div>
+    <div id="win-b" class="win2"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="who" id="who-b"></span></div>
+        <div class="clip"><div class="scaler"><img id="mirror-b" class="mirror" alt=""></div></div></div>
+    <div id="win-c" class="win2"><div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="who" id="who-c"></span></div>
+        <div class="clip"><div class="scaler"><iframe id="frame-c" name="c" title="Site, second compte"></iframe></div></div></div>
+</div>
+<div id="rings"></div>
+<div id="taps"></div>
+<div id="cursor"><svg viewBox="0 0 28 28" width="34" height="34"><path d="M5 3 L5 22 L10 17.5 L13.5 25 L17 23.5 L13.6 16.2 L20 16 Z" fill="#0f1013" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+<div id="caption"><span class="kicker"></span><span class="line"></span></div>
+<div id="card"></div>
+<div id="curtain"></div>
+<div id="faceid" class="faceid" hidden></div>
+<script src="stage.js"></script>
+</body>
+</html>

@@ -41,13 +41,14 @@ async function recorder(page, dir) {
             this.t0 = Date.now() / 1000;
         },
         async stop(holdSeconds = 1) {
+            const end = Date.now() / 1000; // une image fixe à la fin (carte de fin) ne produit plus d'images : la garder jusqu'ici
             await cdp.send('Page.stopScreencast');
             on = false;
             const dur = frames.length ? frames[frames.length - 1].t - frames[0].t : 0;
             console.log(`  ${frames.length} images en ${dur.toFixed(1)} s (${(frames.length / dur).toFixed(1)} images/s)`);
             const lines = [];
             frames.forEach((f, i) => {
-                const d = i + 1 < frames.length ? frames[i + 1].t - f.t : holdSeconds;
+                const d = i + 1 < frames.length ? frames[i + 1].t - f.t : Math.max(holdSeconds, end - f.t);
                 lines.push(`file '${f.file}'`, `duration ${Math.max(0.001, d).toFixed(4)}`);
             });
             lines.push(`file '${frames[frames.length - 1].file}'`);
