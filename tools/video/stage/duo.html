@@ -18,6 +18,9 @@
 </div>
 <div id="rings"></div>
 <div id="taps"></div>
+<!-- Boîte de confirmation du navigateur (confirm()) : le vrai navigateur sans écran ne la dessine pas, le plateau la redessine
+     avec le texte exact de la page ; le clic sur OK l'accepte pour de vrai. -->
+<div id="dlg" hidden><p class="dlg-host"></p><p class="dlg-text"></p><div class="dlg-btns"><span class="dlg-ok">OK</span><span class="dlg-no">Annuler</span></div></div>
 <div id="cursor"><svg viewBox="0 0 28 28" width="34" height="34"><path d="M5 3 L5 22 L10 17.5 L13.5 25 L17 23.5 L13.6 16.2 L20 16 Z" fill="#0f1013" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
 <div id="caption"><span class="kicker"></span><span class="line"></span></div>
 <div id="card"></div>

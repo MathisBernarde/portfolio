@@ -210,6 +210,18 @@
         }
     };
     Object.assign(window.S, {
+        /** Boîte confirm() redessinée en haut au centre de la fenêtre id ; renvoie le rectangle du bouton OK. null = fermée. */
+        dialog(id, host, text) {
+            const d = document.getElementById('dlg');
+            if (!id) { d.hidden = true; return null; }
+            d.querySelector('.dlg-host').textContent = host;
+            d.querySelector('.dlg-text').textContent = text;
+            const w = el(id).getBoundingClientRect();
+            d.style.left = (w.x + w.width / 2 - 260) + 'px'; d.style.top = (w.y + 44 + 14) + 'px';
+            d.hidden = false;
+            const b = d.querySelector('.dlg-ok').getBoundingClientRect();
+            return { x: b.x, y: b.y, w: b.width, h: b.height };
+        },
         who(id, html) { document.getElementById('who-' + id).innerHTML = html; },
         /** Taille du contenu affiché (en pixels CSS de la page) et partie masquée à gauche (Discord : listes des serveurs et salons). */
         content(id, w, h, cropX = 0) { state[id] = { ...(state[id] || { slot: 'offR' }), w, h, cropX, punch: null }; apply(id, 0); },

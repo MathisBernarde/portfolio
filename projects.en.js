@@ -108,7 +108,7 @@ const PROJECTS_EN = {
         role: 'Complete rebuild, full-stack development and hosting, solo',
         metrics: [
             { n: '3 days', l: 'to turn a local tool into an online intranet' },
-            { n: '356', l: 'reference sheets, centralised and kept up to date' },
+            { n: '352', l: 'reference sheets, centralised and kept up to date' },
             { n: '100%', l: 'of changes tracked, with before / after' },
         ],
         need: 'Procedures, radio codes and reference texts were scattered between an external wiki and verbal instructions. Newcomers had no onboarding path, and managers had no visibility on who could access what.',
