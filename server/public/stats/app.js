@@ -326,8 +326,11 @@
     function shell() {
         app.className = 'shell';
         app.innerHTML = `
-            <aside class="side" id="side">
-                <a class="side__brand" href="#/apercu"><img src="/assets/img/favicon.svg" alt="">Statistiques</a>
+            <aside class="side" id="side" aria-label="Menu">
+                <div class="side__head">
+                    <a class="side__brand" href="#/apercu"><img src="/assets/img/favicon.svg" alt="">Statistiques</a>
+                    <button class="side__close" id="side-close" aria-label="Fermer le menu">${ic('x')}</button>
+                </div>
                 <nav class="side__nav">${ROUTES.map(([k, l, i]) => (k === '_' ? `<p class="side__group mono">${l}</p>`
                     : `<a href="#/${k}" data-r="${k}"><span>${ic(i)}${l}</span>${k === 'direct' ? '<span class="badge" id="live-badge" hidden>0</span>' : ''}</a>`)).join('')}</nav>
                 <div class="side__foot">
@@ -337,21 +340,67 @@
                     <button class="mono" id="logout">${ic('log-out')} Se déconnecter</button>
                 </div>
             </aside>
+            <div class="side-veil" id="side-veil"></div>
             <div class="main">
                 <div class="bar" id="bar"></div>
                 <div id="view"></div>
             </div>`;
         $('#logout').addEventListener('click', async () => { await api('logout', { body: {} }).catch(() => {}); S.me = null; renderLogin(); });
-        $('#side').addEventListener('click', (e) => { if (e.target.closest('a')) $('#side').classList.remove('is-open'); });
+        const side = $('#side');
+        side.addEventListener('click', (e) => { if (e.target.closest('a')) menu(false); });
+        $('#side-close').addEventListener('click', () => menu(false));
+        $('#side-veil').addEventListener('click', () => menu(false));
+        // Glisser le menu vers la gauche le referme
+        let x0 = null, y0 = 0;
+        side.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+        side.addEventListener('touchend', (e) => {
+            if (x0 === null) return;
+            const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+            x0 = null;
+            if (dx < -60 && Math.abs(dy) < Math.abs(dx)) menu(false);
+        }, { passive: true });
     }
+    /* Menu latéral sur petit écran (900 px ou moins) : ouvert par-dessus la page, fermé par la croix, le voile, Échap,
+       un glissement vers la gauche ou le choix d'une page. Sur grand écran il reste affiché et rien ne change. */
+    const SMALL = matchMedia('(max-width: 900px)');
+    function menu(open) {
+        const side = $('#side');
+        if (!side) return;
+        const was = side.classList.contains('is-open');
+        if (open === undefined) open = !was;
+        if (open === was) return;
+        side.classList.toggle('is-open', open);
+        document.documentElement.classList.toggle('menu-open', open);
+        const t = $('#side-toggle');
+        if (t) t.setAttribute('aria-expanded', String(open));
+        if (open) $('#side-close').focus({ preventScroll: true });
+        else if (t && side.contains(document.activeElement)) t.focus({ preventScroll: true });
+    }
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
+    SMALL.addEventListener('change', () => { if (!SMALL.matches) menu(false); });
+    /* Barre du haut sur petit écran : elle se cache quand on descend dans la page et revient dès qu'on remonte */
+    let lastY = 0, barTick = false;
+    addEventListener('scroll', () => {
+        if (barTick) return;
+        barTick = true;
+        requestAnimationFrame(() => {
+            barTick = false;
+            const bar = $('#bar'), y = scrollY;
+            if (!bar) return;
+            if (!SMALL.matches || y < bar.offsetHeight) { bar.classList.remove('is-hidden'); lastY = y; return; }
+            if (Math.abs(y - lastY) < 8) return;
+            bar.classList.toggle('is-hidden', y > lastY);
+            lastY = y;
+        });
+    }, { passive: true });
     /* periodOnly : seulement la période (onglet Recherche : appareils, candidatures et robots n'ont pas de sens pour Google et Bing) */
     function filterBar(title, { filters = true, periodOnly = false } = {}) {
         const [from, to] = range();
         const presets = [['today', 'Aujourd\'hui'], ['7', '7 j'], ['30', '30 j'], ['90', '90 j'], ['365', '12 mois'], ['all', 'Tout']];
         $('#bar').innerHTML = `
-            <button class="side__toggle" id="side-toggle" aria-label="Menu">${ic('menu')}</button>
+            <button class="side__toggle" id="side-toggle" aria-label="Ouvrir le menu" aria-controls="side" aria-expanded="false">${ic('menu')}</button>
             <h1>${title}</h1>
-            ${filters ? `
+            ${filters ? `<div class="bar__filters">
             <div class="seg" role="group" aria-label="Période">${presets.map(([k, l]) => `<button data-range="${k}" class="${S.f.range === k ? 'is-on' : ''}">${l}</button>`).join('')}</div>
             <label class="ctl ctl--dates">du <input type="date" id="f-from" value="${from}"> au <input type="date" id="f-to" value="${to}"></label>
             ${periodOnly ? '' : `<label class="ctl"><select id="f-device" aria-label="Appareil">
@@ -361,9 +410,10 @@
                 <option value="">Toutes les visites</option>
                 ${S.campaigns.map((c) => `<option value="${c.id}"${String(S.f.campaign) === String(c.id) ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}
             </select></label>
-            <label class="ctl"><input type="checkbox" id="f-bots"${S.f.bots ? ' checked' : ''}> robots</label>`}` : ''}
-            <a class="live-pill${S.live ? ' is-on' : ''}" href="#/direct"><i></i><span id="live-n">${S.live}</span> en ce moment</a>`;
-        $('#side-toggle').addEventListener('click', () => $('#side').classList.toggle('is-open'));
+            <label class="ctl"><input type="checkbox" id="f-bots"${S.f.bots ? ' checked' : ''}> robots</label>`}</div>` : ''}
+            <a class="live-pill${S.live ? ' is-on' : ''}" href="#/direct"><i></i><span id="live-n">${S.live}</span><span class="live-pill__l">en ce moment</span></a>`;
+        $('#side-toggle').addEventListener('click', () => menu());
+        $('#bar').classList.remove('is-hidden');
         if (!filters) return;
         const save = () => { sessionStorage.setItem('stats-f', JSON.stringify(S.f)); route(); };
         $$('[data-range]').forEach((b) => b.addEventListener('click', () => { S.f.range = b.dataset.range; save(); }));
@@ -1650,7 +1700,9 @@
                 <section class="card"><h2>${ic('sparkles')} Aperçus et mode IA</h2>
                     <p><b>${n(ia.impressions || 0)}</b> impressions · <b>${n(ia.clicks || 0)}</b> clics sur la période</p>
                     <h2 class="section-title">Pages citées</h2>${hbars(g.ia.pages, { label: (r) => pageCell(r.k), value: (r) => +r.impressions, sub: (r) => `${n(r.clicks)} clics`, empty: 'Aucune page citée par l\'IA de Google.' })}
-                    <h2 class="section-title">Requêtes</h2>${hbars(g.ia.queries, { label: (r) => esc(r.k), value: (r) => +r.impressions, empty: 'Aucune.' })}</section>
+                    <h2 class="section-title">Pays</h2>${hbars(g.ia.countries, { label: (r) => `${flag(r.k === '??' ? null : r.k)} ${esc(regionName(r.k))}`, value: (r) => +r.impressions, sub: (r) => `${n(r.clicks)} clics`, limit: 8, empty: 'Aucune donnée.' })}
+                    <h2 class="section-title">Appareils</h2>${hbars(g.ia.devices, { label: (r) => devIc(r.k), value: (r) => +r.impressions, sub: (r) => `${n(r.clicks)} clics`, empty: 'Aucune donnée.' })}
+                    <p class="muted">Google ne donne pas les requêtes qui mènent à ses réponses IA.</p></section>
             </div><br>
             <section class="card span-all"><h2>${ic('clock')} Heure par heure (10 derniers jours, heure de Paris)</h2>
                 ${hours.length ? bars(hours, { keys: ['impressions'], labels: ['Impressions'], line: 'clicks', lineLabel: 'Clics', fmtX: (k) => String(k).slice(8, 10) + '/' + String(k).slice(5, 7) + ' ' + String(k).slice(11, 13) + ' h', h: 140 })
@@ -1875,8 +1927,7 @@
             return;
         }
         $$('.side__nav a').forEach((a) => a.classList.toggle('is-on', a.dataset.r === name));
-        const side = $('#side');
-        if (side) side.classList.remove('is-open');
+        menu(false);
         try {
             if (name === 'candidatures' && /^\d+$/.test(arg || '')) await vCampaign(arg);
             else await (VIEWS[name] || vOverview)();

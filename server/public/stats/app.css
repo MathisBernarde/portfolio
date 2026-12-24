@@ -202,6 +202,9 @@ details.visit[open] summary::before { transform: rotate(90deg); }
 
 /* ---------------- Mobile */
 .side__toggle { display: none; }
+.side__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.side__close, .side-veil { display: none; }
+.bar__filters { display: contents; }
 
 /* ---------------- Icônes Lucide (sprite icons.svg) : le trait suit la couleur du texte */
 .i { width: 1.05em; height: 1.05em; flex: none; vertical-align: -.17em; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -264,8 +267,27 @@ details.visit[open] summary::before { transform: rotate(90deg); }
 @media (max-width: 1180px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
     .shell { grid-template-columns: 1fr; }
-    .side { position: fixed; inset: 0 auto 0 0; z-index: 20; width: 260px; transform: translateX(-100%); transition: transform .35s var(--ease); }
-    .side.is-open { transform: none; box-shadow: 40px 0 80px rgba(0, 0, 0, .4); }
+    /* Menu par-dessus la page, refermable (croix, voile, Échap, glissement), invisible et hors du clavier une fois fermé */
+    .side {
+        position: fixed; inset: 0 auto 0 0; z-index: 30; width: min(280px, 86vw); overscroll-behavior: contain;
+        transform: translateX(-100%); visibility: hidden; transition: transform .35s var(--ease), visibility 0s .35s;
+    }
+    .side.is-open { transform: none; visibility: visible; transition: transform .35s var(--ease); box-shadow: 40px 0 80px rgba(0, 0, 0, .4); }
+    .side__close { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: rgba(238, 238, 233, .08); color: var(--paper); }
+    .side__close:hover, .side__close:focus-visible { background: rgba(238, 238, 233, .18); }
+    .side__close .i { width: 20px; height: 20px; }
+    .side-veil { display: block; position: fixed; inset: 0; z-index: 29; background: rgba(15, 16, 19, .5); opacity: 0; pointer-events: none; transition: opacity .3s; }
+    .side.is-open ~ .side-veil { opacity: 1; pointer-events: auto; }
+    html.menu-open { overflow: hidden; }
+    /* Barre du haut : titre et bouton du menu sur une ligne, filtres sur une seule ligne qui défile ; cachée en descendant */
+    .bar { transition: transform .3s var(--ease); }
+    .bar.is-hidden { transform: translateY(calc(-100% - 2px)); }
+    .bar h1 { flex: 1; min-width: 0; margin-right: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar .live-pill { order: 2; }
+    .bar__filters { order: 3; display: flex; align-items: center; gap: 8px; width: calc(100% + 28px); margin: 0 -14px; padding: 2px 14px; overflow-x: auto; scrollbar-width: none; }
+    .bar__filters::-webkit-scrollbar { display: none; }
+    .bar__filters > * { flex: none; }
+    .bar .bar__filters .seg { overflow: visible; max-width: none; }
     .side__toggle { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: var(--paper); }
     .main { padding: 0 14px 50px; }
     .bar { margin: 0 -14px 18px; padding: 12px 14px; }
@@ -276,7 +298,7 @@ details.visit[open] summary::before { transform: rotate(90deg); }
     .fun__row .fun__bar { grid-column: 1 / -1; grid-row: 2; }
     .form .two { grid-template-columns: 1fr; }
 }
-@media (max-width: 560px) { .ctl--dates { display: none; } .bar .seg { overflow-x: auto; max-width: 100%; } .kpis, .g4 { grid-template-columns: 1fr 1fr; } .kpi__v { font-size: 1.6rem; } .ctl input[type="date"] { width: 118px; } }
+@media (max-width: 560px) { .live-pill__l { display: none; } .ctl--dates { display: none; } .bar .seg { overflow-x: auto; max-width: 100%; } .kpis, .g4 { grid-template-columns: 1fr 1fr; } .kpi__v { font-size: 1.6rem; } .ctl input[type="date"] { width: 118px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 /* Réseaux des visiteurs, phrases prêtes à coller */

@@ -51,6 +51,7 @@ if (preg_match('~^/webmasters/v3/sites/([^/]+)/searchAnalytics/query$~', $path, 
     $dims = $q['dimensions'] ?? [];
     $ia = ($q['scope'] ?? 'overall') === 'generativeAi';
     if (in_array($type, ['discover', 'googleNews'], true) && array_intersect($dims, ['query'])) $out(['error' => ['code' => 400, 'message' => 'Dimension query is not supported for this search type']], 400);
+    if ($ia && in_array('query', $dims, true)) $out(['error' => ['code' => 400, 'message' => 'Request for scope GENERATIVE_AI cannot be grouped by QUERY']], 400);
     if (in_array('searchAppearance', $dims, true) && count($dims) > 1) $out(['error' => ['code' => 400, 'message' => 'searchAppearance cannot be grouped with other dimensions']], 400);
     if ($type === 'news' || $type === 'googleNews') $out(['rows' => [], 'responseAggregationType' => 'byProperty']);
     $start = max(strtotime($q['startDate']), strtotime('-40 days'));

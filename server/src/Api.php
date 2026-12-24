@@ -980,7 +980,7 @@ final class Api
             'branded' => $dims('web', 'branded'),
             'branded_days' => $this->all("SELECT day, val, clicks, impressions FROM gsc_dims WHERE type = 'web' AND dim = 'branded' AND day BETWEEN ? AND ? ORDER BY day", [$f, $t]),
             'hours' => $this->all("SELECT val k, clicks, impressions FROM gsc_dims WHERE type = 'web' AND dim = 'hour' AND day >= CURDATE() - INTERVAL 10 DAY ORDER BY val"),
-            'ia' => ['pages' => $dims('ia', 'page', 100), 'queries' => $dims('ia', 'query', 200), 'countries' => $dims('ia', 'country', 50)],
+            'ia' => ['pages' => $dims('ia', 'page', 100), 'countries' => $dims('ia', 'country', 50), 'devices' => $dims('ia', 'device', 5)],
             'other' => array_combine(['image', 'video', 'news', 'discover', 'googleNews'], array_map(fn ($ty) => ['pages' => $dims($ty, 'page', 50), 'queries' => $dims($ty, 'query', 50)],
                 ['image', 'video', 'news', 'discover', 'googleNews'])),
             // Requêtes masquées par Google (trop rares, protégées) : écart entre le total et la somme des requêtes

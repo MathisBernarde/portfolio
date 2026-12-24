@@ -184,6 +184,60 @@ final class Search
         return [$code, $raw === false ? '' : $raw];
     }
 
+    /**
+     * Plusieurs requêtes en même temps. Google met 6,5 s à répondre à chaque inspection d'adresse (mesuré le 24/12/2026) :
+     * 38 pages l'une après l'autre prenaient 249 s. Le serveur n'a pas l'extension curl : sockets non bloquants, HTTP/1.0
+     * (réponse sans découpage en morceaux, connexion fermée par le serveur à la fin).
+     * @param array<int, array{0:string,1:string,2:?string,3:array}> $reqs [méthode, adresse, corps, en-têtes]
+     * @return array<int, array{0:int,1:string}> [code HTTP, corps], dans l'ordre des requêtes
+     */
+    private function httpMany(array $reqs, int $timeout = 40): array
+    {
+        $out = [];
+        if (self::$transport) {
+            foreach ($reqs as $i => [$m, $u, $b, $h]) $out[$i] = $this->http($m, $u, $b, $h);
+            return $out;
+        }
+        $socks = $buf = [];
+        foreach ($reqs as $i => [$method, $url, $body, $headers]) {
+            $this->calls++;
+            $out[$i] = [0, ''];
+            $p = parse_url($url);
+            $tls = ($p['scheme'] ?? '') === 'https';
+            $host = (string)($p['host'] ?? '');
+            $port = (int)($p['port'] ?? ($tls ? 443 : 80));
+            $sock = @stream_socket_client(($tls ? 'tls://' : 'tcp://') . "$host:$port", $errno, $errstr, 15, STREAM_CLIENT_CONNECT,
+                stream_context_create(['ssl' => ['peer_name' => $host, 'verify_peer' => true, 'verify_peer_name' => true]]));
+            if (!$sock) continue;
+            $body ??= '';
+            $path = ($p['path'] ?? '/') . (isset($p['query']) ? '?' . $p['query'] : '');
+            fwrite($sock, "$method $path HTTP/1.0\r\nHost: $host\r\n"
+                . implode("\r\n", array_merge(['User-Agent: folio-recherche', 'Accept: application/json', 'Content-Length: ' . strlen($body)], $headers))
+                . "\r\n\r\n" . $body);
+            stream_set_blocking($sock, false);
+            $socks[$i] = $sock;
+            $buf[$i] = '';
+        }
+        $end = microtime(true) + $timeout;
+        while ($socks && microtime(true) < $end) {
+            $r = array_values($socks);
+            $w = $e = null;
+            if (@stream_select($r, $w, $e, 1) === false) break;
+            // Tous relus à chaque tour : avec TLS, des octets peuvent attendre dans le tampon sans que select le signale
+            foreach ($socks as $i => $sock) {
+                $chunk = fread($sock, 65536);
+                if ($chunk !== false && $chunk !== '') $buf[$i] .= $chunk;
+                if (feof($sock)) { fclose($sock); unset($socks[$i]); }
+            }
+        }
+        foreach ($socks as $i => $sock) { fclose($sock); unset($buf[$i]); }   // trop long : code 0
+        foreach ($buf as $i => $raw) {
+            [$head, $body] = array_pad(explode("\r\n\r\n", $raw, 2), 2, '');
+            $out[$i] = [preg_match('~^HTTP/\S+ (\d{3})~', $head, $m) ? (int)$m[1] : 0, $body];
+        }
+        return $out;
+    }
+
     /** Erreur notée (jamais l'adresse complète : elle porte la clé de Bing) */
     private function fail(string $where, Throwable|string $e): void
     {
@@ -295,9 +349,12 @@ final class Search
     private function gType(string $type, array $range, string $as, array $extra = []): array
     {
         $base = $range + ($type === 'web' ? [] : ['type' => $type]) + $extra;
+        // Aperçus et mode IA (scope generativeAi) : Google refuse tout regroupement par requête
+        // (« Request for scope GENERATIVE_AI cannot be grouped by QUERY », relevé le 24/12/2026)
+        $withQuery = in_array($type, self::WITH_QUERY, true) && empty($extra['scope']);
         $dims = [];
         $sets = ['total' => [], 'country' => ['country'], 'device' => ['device'], 'page' => ['page']];
-        if (in_array($type, self::WITH_QUERY, true)) $sets['query'] = ['query'];
+        if ($withQuery) $sets['query'] = ['query'];
         foreach ($sets as $dim => $d) {
             try {
                 foreach ($this->gQuery($base + ['dimensions' => array_merge(['date'], $d)]) as $r) {
@@ -313,7 +370,7 @@ final class Search
             }
         }
         $rows = [];
-        if (in_array($type, self::WITH_QUERY, true) && $dims) {
+        if ($withQuery && $dims) {
             try {
                 foreach ($this->gQuery($base + ['dimensions' => ['date', 'query', 'page', 'country', 'device']]) as $r) $rows[] = $r;
             } catch (Throwable $e) { $this->fail("Google $as/détail", $e); }
@@ -325,7 +382,7 @@ final class Search
             $ins = $this->db->prepare('INSERT INTO gsc_dims (day, type, dim, val, clicks, impressions, position) VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE clicks = clicks + VALUES(clicks), impressions = impressions + VALUES(impressions), position = VALUES(position)');
             foreach ($dims as [$day, $t, $dim, $val, $r]) $ins->execute([$day, $t, $dim, $val, (int)$r['clicks'], (int)$r['impressions'], isset($r['position']) ? round((float)$r['position'], 2) : null]);
-            if ($rows || in_array($type, self::WITH_QUERY, true)) {
+            if ($rows || $withQuery) {
                 $this->db->prepare('DELETE FROM gsc_rows WHERE type = ? AND day BETWEEN ? AND ?')->execute([$as, $range['startDate'], $range['endDate']]);
                 $insR = $this->db->prepare('INSERT INTO gsc_rows (day, type, k, query, page, country, device, clicks, impressions, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON DUPLICATE KEY UPDATE clicks = clicks + VALUES(clicks), impressions = impressions + VALUES(impressions)');
@@ -402,31 +459,40 @@ final class Search
             sitemaps, referring, rich, link, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $log = $this->db->prepare('INSERT IGNORE INTO gsc_inspect_log (url, at, verdict, coverage) VALUES (?, ?, ?, ?)');
         $n = 0;
-        foreach ($urls as $u) {
-            try {
-                $r = $this->gCall('POST', $this->gUrl('inspect'), ['inspectionUrl' => $u, 'siteUrl' => self::gSite(), 'languageCode' => 'fr-FR'])['inspectionResult'] ?? [];
-            } catch (Throwable $e) {
-                $this->fail('Google inspection ' . $u, $e);
-                if (str_contains($e->getMessage(), 'HTTP 429') || str_contains($e->getMessage(), 'HTTP 403')) break;
-                continue;
+        // Par lots de 8 en même temps (quota de Google : 600 inspections par minute, 2000 par jour et par propriété)
+        foreach (array_chunk($urls, 8) as $batch) {
+            $reqs = [];
+            foreach ($batch as $u) $reqs[] = ['POST', $this->gUrl('inspect'), json_encode(['inspectionUrl' => $u, 'siteUrl' => self::gSite(), 'languageCode' => 'fr-FR'], JSON_UNESCAPED_SLASHES),
+                ['Authorization: Bearer ' . $this->gToken(), 'Content-Type: application/json']];
+            $stop = false;
+            foreach ($this->httpMany($reqs) as $j => [$code, $raw]) {
+                $u = $batch[$j];
+                $res = json_decode($raw, true);
+                if ($code !== 200) {
+                    $this->fail('Google inspection ' . $u, 'HTTP ' . $code . ' ' . self::cut($res['error']['message'] ?? ($code ? $raw : 'pas de réponse'), 200));
+                    if ($code === 429 || $code === 403) $stop = true;
+                    continue;
+                }
+                $r = $res['inspectionResult'] ?? [];
+                $s = $r['indexStatusResult'] ?? [];
+                $rich = [];
+                foreach ($r['richResultsResult']['detectedItems'] ?? [] as $d) {
+                    $issues = [];
+                    foreach ($d['items'] ?? [] as $it) foreach ($it['issues'] ?? [] as $is) $issues[] = [$is['severity'] ?? '', $is['issueMessage'] ?? ''];
+                    $rich[] = ['type' => $d['richResultType'] ?? '?', 'items' => count($d['items'] ?? []), 'issues' => $issues];
+                }
+                $verdict = $s['verdict'] ?? null;
+                $coverage = self::cut($s['coverageState'] ?? null, 120);
+                $up->execute([self::cut($u, 255), now(), $verdict, $coverage, $s['robotsTxtState'] ?? null, $s['indexingState'] ?? null, $s['pageFetchState'] ?? null,
+                    self::dt($s['lastCrawlTime'] ?? null), $s['crawledAs'] ?? null, self::cut($s['googleCanonical'] ?? null, 255) ?: null, self::cut($s['userCanonical'] ?? null, 255) ?: null,
+                    json_encode($s['sitemap'] ?? [], JSON_UNESCAPED_SLASHES), json_encode(array_slice($s['referringUrls'] ?? [], 0, 20), JSON_UNESCAPED_SLASHES),
+                    json_encode(['verdict' => $r['richResultsResult']['verdict'] ?? null, 'items' => $rich], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                    self::cut($r['inspectionResultLink'] ?? null, 500) ?: null, null]);
+                $old = $prev[$u] ?? null;
+                if (!$old || $old['verdict'] !== $verdict || $old['coverage'] !== $coverage) $log->execute([self::cut($u, 255), now(), $verdict, $coverage]);
+                $n++;
             }
-            $s = $r['indexStatusResult'] ?? [];
-            $rich = [];
-            foreach ($r['richResultsResult']['detectedItems'] ?? [] as $d) {
-                $issues = [];
-                foreach ($d['items'] ?? [] as $it) foreach ($it['issues'] ?? [] as $is) $issues[] = [$is['severity'] ?? '', $is['issueMessage'] ?? ''];
-                $rich[] = ['type' => $d['richResultType'] ?? '?', 'items' => count($d['items'] ?? []), 'issues' => $issues];
-            }
-            $verdict = $s['verdict'] ?? null;
-            $coverage = self::cut($s['coverageState'] ?? null, 120);
-            $up->execute([self::cut($u, 255), now(), $verdict, $coverage, $s['robotsTxtState'] ?? null, $s['indexingState'] ?? null, $s['pageFetchState'] ?? null,
-                self::dt($s['lastCrawlTime'] ?? null), $s['crawledAs'] ?? null, self::cut($s['googleCanonical'] ?? null, 255) ?: null, self::cut($s['userCanonical'] ?? null, 255) ?: null,
-                json_encode($s['sitemap'] ?? [], JSON_UNESCAPED_SLASHES), json_encode(array_slice($s['referringUrls'] ?? [], 0, 20), JSON_UNESCAPED_SLASHES),
-                json_encode(['verdict' => $r['richResultsResult']['verdict'] ?? null, 'items' => $rich], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-                self::cut($r['inspectionResultLink'] ?? null, 500) ?: null, null]);
-            $old = $prev[$u] ?? null;
-            if (!$old || $old['verdict'] !== $verdict || $old['coverage'] !== $coverage) $log->execute([self::cut($u, 255), now(), $verdict, $coverage]);
-            $n++;
+            if ($stop) break;
         }
         return $n;
     }
