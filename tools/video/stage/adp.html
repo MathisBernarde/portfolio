@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Plateau ADP</title>
+<link rel="stylesheet" href="stage.css">
+</head>
+<body class="adp">
+<!-- Plateau « ADP » : un navigateur (l'onglet réel du portail simulé avec l'extension, recopié image par image)
+     et un téléphone dont l'écran verrouillé est dessiné ; la notification y affiche le message réellement envoyé à ntfy. -->
+<div id="world">
+    <div id="abrowser" class="abrowser">
+        <div class="browser-bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="tab" id="atab">Fiche de présence</span>
+            <span class="url"></span>
+            <span class="ext-slot"><img id="ext-icon" alt=""></span>
+        </div>
+        <div class="browser-page"><img id="mirror" alt=""></div>
+    </div>
+    <div id="aphone" class="phone aphone">
+        <div class="phone-screen lock">
+            <div class="phone-status"><span class="clock" id="lock-status"></span><span class="island"></span><span class="bars"></span></div>
+            <div class="lock-date" id="lock-date"></div>
+            <div class="lock-time" id="lock-time"></div>
+            <div class="lock-notifs" id="lock-notifs"></div>
+            <div class="home-bar"></div>
+        </div>
+    </div>
+</div>
+
+<div id="rings"></div>
+<div id="taps"></div>
+<div id="cursor"><svg viewBox="0 0 28 28" width="34" height="34"><path d="M5 3 L5 22 L10 17.5 L13.5 25 L17 23.5 L13.6 16.2 L20 16 Z" fill="#0f1013" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+
+<div id="caption"><span class="kicker"></span><span class="line"></span></div>
+<div id="card"></div>
+<div id="curtain"></div>
+<script src="stage.js"></script>
+</body>
+</html>

@@ -210,6 +210,16 @@
         }
     };
     Object.assign(window.S, {
+        /** Écran verrouillé du téléphone (plateau ADP) : heure et date affichées. */
+        lock(time, date) { document.getElementById('lock-time').textContent = time; document.getElementById('lock-status').textContent = time; document.getElementById('lock-date').textContent = date; },
+        /** Notification sur l'écran verrouillé, avec le titre et le texte réellement envoyés. */
+        notif(app, title, body) {
+            const n = document.createElement('div'); n.className = 'lnotif';
+            n.innerHTML = '<span class="ic"></span><b></b><small>maintenant</small><p></p>';
+            n.querySelector('.ic').textContent = app; n.querySelector('b').textContent = title; n.querySelector('p').textContent = body;
+            document.getElementById('lock-notifs').prepend(n);
+            const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height };
+        },
         /** Boîte confirm() redessinée en haut au centre de la fenêtre id ; renvoie le rectangle du bouton OK. null = fermée. */
         dialog(id, host, text) {
             const d = document.getElementById('dlg');
