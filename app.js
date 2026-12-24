@@ -467,7 +467,7 @@ function videoHTML(p) {
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
     } else if (v && v.src) {
         const type = v.src.endsWith('.webm') ? 'video/webm' : 'video/mp4';
-        screen = `<video controls playsinline preload="metadata"${v.poster ? ` poster="${esc(v.poster)}"` : ''} aria-label="${esc(tt.videoLabel(p.name))}">
+        screen = `<video controls muted playsinline preload="metadata"${v.poster ? ` poster="${esc(v.poster)}"` : ''} aria-label="${esc(tt.videoLabel(p.name))}">
             <source src="${esc(v.src)}" type="${type}"></video>`;
     } else {
         screen = `<div class="vid__ph" style="--c-bg:${p.cover.bg};--c-fg:${p.cover.fg}">
@@ -552,7 +552,11 @@ function openSheet(id, src = 'other') {
     if (sheetId !== id) { track('sheet_open', id, null, src); sheetOpenedAt = performance.now(); sheetRead = 0; }
     sheetId = id;
     $$('.vid__ph', sheetBody).forEach((ph) => ph.addEventListener('click', () => track('video', id, null, 'placeholder')));
-    $$('video', sheetBody).forEach((v) => v.addEventListener('play', () => track('video', id, null, 'play'), { once: true }));
+    $$('video', sheetBody).forEach((v) => {
+        // Seul un lancement par le visiteur compte (pas le démarrage automatique ni la reprise après défilement)
+        v.addEventListener('play', () => { if (v.dataset.auto) delete v.dataset.auto; else track('video', id, null, 'play'); });
+        autoPlay(v);
+    });
     if (!sheet.open) {
         const root = document.documentElement;
         root.style.setProperty('--sbw', (window.innerWidth - root.clientWidth) + 'px');
@@ -567,11 +571,30 @@ function openSheet(id, src = 'other') {
 }
 function closeSheet() { sheet.close(); }
 
+/* Vidéo de la fiche : démarre seule, sans son, dès l'ouverture. Jamais si le visiteur demande moins d'animations
+   ou d'économiser ses données (ou en 2G) : il garde l'affiche et le bouton lecture. Elle se met en pause quand on
+   la fait défiler hors de vue et reprend en revenant, sauf si le visiteur l'a mise en pause lui-même. */
+let videoIO = null;
+function autoPlay(v) {
+    const c = navigator.connection;
+    if (reduceMotion || (c && (c.saveData || /2g/.test(c.effectiveType || '')))) return;
+    const start = () => { v.dataset.auto = '1'; v.play().catch(() => delete v.dataset.auto); };
+    v.preload = 'auto';
+    start();
+    if (videoIO) videoIO.disconnect();
+    videoIO = new IntersectionObserver(([e]) => {
+        if (!e.isIntersecting && !v.paused) { v.dataset.away = '1'; v.pause(); }
+        else if (e.isIntersecting && v.dataset.away) { delete v.dataset.away; if (!v.ended) start(); }
+    }, { root: sheet, threshold: 0.25 });
+    videoIO.observe(v);
+}
+
 sheet.addEventListener('close', () => {
     sheetDone();
     sheet.classList.remove('no-slide');
     document.documentElement.classList.remove('is-locked');
     $$('video', sheetBody).forEach((v) => v.pause());
+    if (videoIO) { videoIO.disconnect(); videoIO = null; }
     sheetId = null;
     history.replaceState(null, '', location.pathname + location.search);
     // Vider la fiche (des centaines de nœuds) après l'affichage : la fermeture reste instantanée
