@@ -212,6 +212,13 @@
     Object.assign(window.S, {
         /** Écran verrouillé du téléphone (plateau ADP) : heure et date affichées. */
         lock(time, date) { document.getElementById('lock-time').textContent = time; document.getElementById('lock-status').textContent = time; document.getElementById('lock-date').textContent = date; },
+        /** Notification Windows dessinée en bas à droite du navigateur (texte réellement passé au système par l'extension). */
+        toast(title, body) {
+            const t = document.getElementById('toast');
+            document.getElementById('toast-icon').src = document.getElementById('ext-icon').src;
+            document.getElementById('toast-title').textContent = title; document.getElementById('toast-body').textContent = body;
+            t.hidden = false;
+        },
         /** Notification sur l'écran verrouillé, avec le titre et le texte réellement envoyés. */
         notif(app, title, body) {
             const n = document.createElement('div'); n.className = 'lnotif';

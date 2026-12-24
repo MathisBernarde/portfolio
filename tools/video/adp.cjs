@@ -46,6 +46,7 @@ function buildDays(today, todayPunches) {
         if (PLAN[d] !== 'Entreprise' || C.weekday(d) >= 5) continue;
         const a = 8 * 60 + rnd(48, 86), l1 = 12 * 60 + rnd(0, 40), pause = rnd(38, 62), worked = EXPECTED + rnd(-14, 18);
         const l2 = l1 + pause, out = a + worked + pause;
+        if (d === '2026-12-15') { days.push({ date: d, punches: [a, l1, l2], worked: l1 - a, balance: l1 - a - EXPECTED }); continue; } // sortie oubliée : l'extension la signale
         days.push({ date: d, punches: [a, l1, l2, out], worked, balance: worked - EXPECTED });
     }
     return days;
@@ -115,6 +116,8 @@ header small{opacity:.7;font-size:13px} h1{font-size:20px;margin:22px 28px 6px} 
         headless: false, locale: 'fr-FR', timezoneId: ZONE, viewport: null, colorScheme: 'light',
         args: ['--headless=new', '--window-size=1280,800', '--force-device-scale-factor=1.5', `--remote-debugging-port=${PORT}`, `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--hide-scrollbars', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'],
     });
+    const pageNtfy = []; // un rappel peut aussi partir du script de contenu : ntfy simulé là aussi
+    await ctx.route('https://ntfy.sh/**', route => { const r = route.request(); pageNtfy.push({ method: r.method(), body: r.postData() || '', at: Date.now() }); route.fulfill({ status: 200, contentType: 'application/json', body: '{"id":"demo","event":"message"}' }); });
     await ctx.route('https://mon.adp.com/**', async route => {
         const req = route.request();
         requests.push({ method: req.method(), path: new URL(req.url()).pathname, t: Date.now() });
@@ -222,6 +225,15 @@ header small{opacity:.7;font-size:13px} h1{font-size:20px;margin:22px 28px 6px} 
     const toScreen = async b => { const m = await page.evaluate(() => { const r = document.getElementById('mirror').getBoundingClientRect(); return { x: r.x, y: r.y, s: r.width / 1280 }; }); return { x: m.x + b.x * m.s, y: m.y + b.y * m.s, w: b.width * m.s, h: b.height * m.s }; };
     const boxOf = async loc => { await loc.waitFor({ timeout: 15000 }); let a = await loc.boundingBox(); for (let i = 0; i < 30; i++) { await wait(80); const b = await loc.boundingBox(); if (Math.abs(a.x - b.x) < .5 && Math.abs(a.y - b.y) < .5) return b; a = b; } return a; };
     const click = async (loc, what) => {
+        await loc.waitFor({ timeout: 15000 });
+        // Dans le panneau (qui défile), l'élément est d'abord amené à l'écran, en douceur.
+        const moved = await loc.evaluate(e => {
+            const p = e.closest('.panel'); if (!p) return false;
+            const r = e.getBoundingClientRect(), pr = p.getBoundingClientRect();
+            if (r.top >= pr.top + 8 && r.bottom <= pr.bottom - 8) return false;
+            p.scrollTo({ top: p.scrollTop + r.top - pr.top - 60, behavior: 'smooth' }); return true;
+        });
+        if (moved) await wait(750);
         const b = await boxOf(loc);
         const s = await toScreen(b), cx = s.x + s.w / 2, cy = s.y + s.h / 2;
         if (cy > 925) throw new Error('Action sous la bande des titres : ' + what);
@@ -262,8 +274,8 @@ header small{opacity:.7;font-size:13px} h1{font-size:20px;margin:22px 28px 6px} 
         mirrorOn = false; clearInterval(lockTimer); await ctx.close(); await stageBrowser.close(); process.exit(0);
     }
 
-    // Les scènes 1 à 3 durent ~20 s, puis ~3 s de compte à rebours : le tournage démarre pour que le rappel tombe pendant la scène 4.
-    const SCENES_MS = 23000;
+    // Les scènes 1 à 6 durent ~42 s : le tournage démarre pour que le rappel tombe pendant la scène 4.
+    const SCENES_MS = 52000;
     const lead = canLeave - Date.now() - SCENES_MS;
     if (lead < 0) throw new Error(`Préparation trop longue (${Math.round(-lead / 1000)} s de retard) : relancer`);
     await wait(lead);
@@ -275,62 +287,128 @@ header small{opacity:.7;font-size:13px} h1{font-size:20px;margin:22px 28px 6px} 
     console.log('Tournage…');
     const step = n => console.log('  étape :', n, `(${((Date.now() - t0) / 1000).toFixed(1)} s)`);
 
+    const scrollPanel = (to, smooth = true) => panel.evaluate((p, [t, sm]) => p.scrollTo({ top: t === 'bottom' ? p.scrollHeight : t, behavior: sm ? 'smooth' : 'auto' }), [to, smooth]);
+    const panelTop = (loc, off = 12) => loc.evaluate((e, o) => { const p = e.closest('.panel'); p.scrollTo({ top: p.scrollTop + e.getBoundingClientRect().top - p.getBoundingClientRect().top - o, behavior: 'smooth' }); }, off);
+    const panel = host.locator('.panel');
+
     // ---- 1. Accroche : la pastille donne le temps restant, à la seconde.
     step('1');
     await S('curtain', false);
     await S('caption', 'Le portail RH donne les heures, <em>jamais l\'heure de départ</em>.', '1 · Le constat');
-    await wait(1500);
+    await wait(1300);
     await zoomOn(host.locator('.pill'), 30, 1000, .55);
     await S('caption', 'La pastille, elle, compte le temps qui reste.', '1 · ADP Assistant');
-    await wait(2200);
-    await S('zoom', null, 900);
+    await wait(1700);
+    await S('zoom', null, 800);
 
-    // ---- 2. Le panneau : heures de départ calculées.
+    // ---- 2. Aujourd'hui : départs calculés, simulateur.
     step('2');
     await click(host.locator('.pill'), 'pastille');
-    const panel = host.locator('.panel');
     await panel.waitFor();
-    await wait(900);
-    await S('cursorShow', false);
-    await S('caption', 'Heure de départ, pause, balance : <em>tout est calculé</em>, à la seconde.', '2 · Aujourd\'hui');
-    await zoomOn(panel, 20, 1000, .95);
-    await wait(2600);
-
-    // ---- 3. Simulateur.
-    step('3');
-    const sim = host.locator('[data-in=sim]');
-    await sim.scrollIntoViewIfNeeded();
     await wait(500);
-    await S('caption', '« Et si je pars à 18 h 30 ? »', '3 · Simulateur');
-    await click(sim, 'heure du simulateur');
-    await tab.keyboard.press('ArrowLeft'); await tab.keyboard.press('ArrowLeft'); // case des heures
-    await tab.keyboard.type('1830', { delay: 120 });
-    if (await sim.inputValue() !== '18:30') throw new Error('Simulateur : ' + await sim.inputValue());
-    await sim.evaluate(e => e.blur()); // sans déplacer le focus sur un bouton (pas de contour parasite)
+    await click(host.locator('[data-aact=wide]'), 'agrandir le panneau');
     await wait(700);
     await S('cursorShow', false);
-    await ring(sim.locator('xpath=ancestor::*[.//text()[contains(., "Travail :")]][1]'), 6);
-    await wait(2400);
-
-    // ---- 4. Le rappel : la minute de départ arrive, la notification part sur le téléphone.
-    step('4');
-    await sim.evaluate(e => e.closest('.panel-body, .body, .panel').scrollTo({ top: 0, behavior: 'smooth' })).catch(() => {});
-    // Gros plan sur le compte à rebours, puis plan large juste avant l'heure : le téléphone est dans le champ.
-    {   const pb = toStage(await boxOf(panel));
-        await S('zoom', { x: pb.x - 20, y: pb.y - 10, w: pb.w + 40, h: 260 }, 900, .9);
+    await S('caption', 'Heures de départ, pause, balance : <em>tout est calculé</em>, à la seconde.', '2 · Aujourd\'hui');
+    {   // Gros plan sur le panneau, cadré pour que le bord droit tombe entre le navigateur et le téléphone (rien de coupé)
+        const pb = toStage(await boxOf(panel)), h = pb.h + 24, w = 1920 * h / 920;
+        await S('zoom', { x: 1352 - w, y: pb.y - 12, w, h }, 1000, 1);
     }
-    await S('caption', 'À l\'heure dite, le rappel arrive, <em>jusque sur l\'iPhone</em>.', '4 · Rappels');
-    await wait(Math.max(0, canLeave - Date.now() - 1300));
+    await wait(1600);
+    const plus = host.locator('[data-sim]', { hasText: '+00:15' }).first();
+    await panelTop(host.locator('[data-in=sim]'), 120);
+    await wait(700);
+    await S('caption', 'Et si je reste un quart d\'heure de plus ?', '2 · Simulateur');
+    await click(plus, 'simulateur +00:15');
+    await wait(500);
+    await S('cursorShow', false);
+    await ring(host.locator('[data-in=sim]').locator('xpath=ancestor::*[.//text()[contains(., "Travail :")]][1]'), 6);
+    await wait(1700);
+
+    // ---- 3. Objectifs : un objectif d'heures sup, ce qu'il faut faire chaque jour.
+    step('3');
+    await click(host.locator('[data-tab=obj]'), 'onglet Objectifs');
+    await scrollPanel(0, false);
+    await wait(500);
+    await S('caption', 'Un objectif d\'heures sup ? <em>Combien par jour</em>, et à quelle heure partir.', '3 · Objectifs');
+    await click(host.locator('[data-aact=addgoal]'), 'Ajouter l\'objectif');
+    await wait(900);
+    await S('cursorShow', false);
+    await wait(1800);
+
+    // ---- 4. Anomalies : la sortie oubliée.
+    step('4');
+    await click(host.locator('[data-tab=ano]'), 'onglet Anomalies');
+    await scrollPanel(0, false);
+    await wait(400);
+    await S('cursorShow', false);
+    await S('caption', 'Un pointage oublié ? <em>Repéré tout seul</em>, avec la balance corrigée.', '4 · Anomalies');
+    {   const odd = host.getByText('15/12', { exact: false }).first();
+        if (await odd.count()) await ring(odd.locator('xpath=ancestor::tr[1]'), 6).catch(() => {});
+    }
+    await wait(2300);
+
+    // ---- 5. Statistiques : la page la plus riche, parcourue de haut en bas.
+    step('5');
+    await click(host.locator('[data-tab=stats]'), 'onglet Stats');
+    await scrollPanel(0, false);
+    await wait(500);
+    await S('cursorShow', false);
+    await S('caption', 'Toutes les journées en chiffres : moyennes, records, <em>courbes</em>.', '5 · Statistiques');
+    await wait(1500);
+    for (const [label, off] of [['BALANCE CUMULÉE', 40], ['HEURES D\'ARRIVÉE', 40], ['CARTE DE PRÉSENCE', 40]]) {
+        const h = host.getByText(label, { exact: false }).first();
+        if (!(await h.count())) continue;
+        await panelTop(h, off);
+        await wait(1500);
+    }
+    await S('caption', 'Même la <em>carte de présence</em>, demi-heure par demi-heure.', '5 · Statistiques');
+    await wait(1200);
+
+    // ---- 6. Réglages des rappels : PC ou téléphone, texte avec variables, aperçu en direct.
+    step('6');
+    await click(host.locator('[data-tab=set]'), 'onglet Réglages');
+    await scrollPanel(0, false);
+    await wait(400);
+    await click(host.locator('[data-setsearch]'), 'recherche des réglages');
+    await tab.keyboard.type('partir', { delay: 70 });
+    await wait(600);
+    const txt = await panel.innerText();
+    if (/G2S|Groupama/i.test(txt)) throw new Error('Nom de l\'employeur visible dans les réglages filtrés');
+    await S('caption', 'Chaque rappel se règle : <em>PC, téléphone</em>, priorité, texte avec 101 variables.', '6 · Rappels');
+    const sec = host.locator('details[data-sec=rappels]');
+    if (!(await sec.evaluate(d => d.open))) await click(sec.locator('summary').first(), 'section Rappels');
+    const item = host.locator('details[data-tpl=canLeave]');
+    await click(item.locator('summary .grow'), 'rappel « Tu peux partir »');
+    await wait(600);
+    const title = item.locator('[data-f=title]');
+    await panelTop(item, 10);
+    await wait(600);
+    await click(title, 'titre du rappel');
+    await tab.keyboard.press('End');
+    await tab.keyboard.type(' à {depart}', { delay: 80 });
+    await wait(700);
+    await S('cursorShow', false);
+    await S('caption', 'Aperçu en direct, calculé avec les données du jour.', '6 · Rappels');
+    await ring(item.locator('[data-preview]'), 6);
+    await wait(1600);
+
+    // ---- 7. Le rappel tombe, sur le PC et sur l'iPhone, même dans une autre page du panneau.
+    step('7');
     await S('zoom', null, 900);
+    await S('caption', 'À l\'heure dite, le rappel part : <em>sur le PC et sur l\'iPhone</em>.', '7 · Le moment');
     let sent = null;
-    for (let i = 0; i < 300 && !sent; i++) {
-        const n = await sw.evaluate(() => self.__ntfy.filter(x => x.method === 'POST'));
+    for (let i = 0; i < 400 && !sent; i++) {
+        const n = await sw.evaluate(() => self.__ntfy.filter(x => x.method === 'POST')).catch(() => []);
         if (n.length) sent = n[0];
+        else if (pageNtfy.length) sent = pageNtfy[0];
         else await wait(100);
     }
     if (!sent) throw new Error('Aucun message ntfy envoyé par l\'extension');
     const msg = JSON.parse(sent.body);
-    console.log(`  ntfy : « ${msg.title} » · ${msg.message} (${sent.at - canLeave} ms après l'heure prévue)`);
+    const pc = (await sw.evaluate(() => self.__notifs).catch(() => []))[0];
+    console.log(`  ntfy : « ${msg.title} » · ${msg.message} (${sent.at - canLeave} ms après l'heure prévue) · PC : ${pc ? pc.title : 'aucune'}`);
+    if (pc) await S('toast', pc.title, pc.message);
     await S('notif', 'ntfy', msg.title, msg.message);
     await wait(700);
     const nb = await S('rect', '.lnotif');
@@ -338,8 +416,8 @@ header small{opacity:.7;font-size:13px} h1{font-size:20px;margin:22px 28px 6px} 
     posterAt = (Date.now() - t0) / 1000;
     await wait(3200);
 
-    // ---- 5. Preuve : ce que l'extension a demandé au portail RH pendant toute la prise.
-    step('5');
+    // ---- 8. Preuve : ce que l'extension a demandé au portail RH pendant toute la prise.
+    step('8');
     const all = requests.slice();
     const gets = all.filter(r => r.method === 'GET').length;
     const paths = [...new Set(all.filter(r => !r.path.startsWith('/static/')).map(r => r.path.replace(AOID, '…').replace(/\/\d{4}-\d{2}.*$/, '')))];
@@ -353,8 +431,8 @@ header small{opacity:.7;font-size:13px} h1{font-size:20px;margin:22px 28px 6px} 
         <p class="p-foot">Méthode GET codée en dur : l'extension est <b>incapable</b> de modifier quoi que ce soit dans le portail RH.</p>`, '', await S('rect', '#abrowser'));
     await wait(4200);
 
-    // ---- 6. Fin.
-    step('6');
+    // ---- 9. Fin.
+    step('9');
     await S('card', `<p class="c-kicker">ADP Assistant · usage personnel</p>
         <h2 class="c-title">Des heures brutes<br><em>aux bonnes décisions.</em></h2>
         <div class="end-stats">
