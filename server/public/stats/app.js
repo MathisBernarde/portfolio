@@ -1700,7 +1700,9 @@
                 <section class="card"><h2>${ic('sparkles')} Aperçus et mode IA</h2>
                     <p><b>${n(ia.impressions || 0)}</b> impressions · <b>${n(ia.clicks || 0)}</b> clics sur la période</p>
                     <h2 class="section-title">Pages citées</h2>${hbars(g.ia.pages, { label: (r) => pageCell(r.k), value: (r) => +r.impressions, sub: (r) => `${n(r.clicks)} clics`, empty: 'Aucune page citée par l\'IA de Google.' })}
-                    <h2 class="section-title">Requêtes</h2>${hbars(g.ia.queries, { label: (r) => esc(r.k), value: (r) => +r.impressions, empty: 'Aucune.' })}</section>
+                    <h2 class="section-title">Pays</h2>${hbars(g.ia.countries, { label: (r) => `${flag(r.k === '??' ? null : r.k)} ${esc(regionName(r.k))}`, value: (r) => +r.impressions, sub: (r) => `${n(r.clicks)} clics`, limit: 8, empty: 'Aucune donnée.' })}
+                    <h2 class="section-title">Appareils</h2>${hbars(g.ia.devices, { label: (r) => devIc(r.k), value: (r) => +r.impressions, sub: (r) => `${n(r.clicks)} clics`, empty: 'Aucune donnée.' })}
+                    <p class="muted">Google ne donne pas les requêtes qui mènent à ses réponses IA.</p></section>
             </div><br>
             <section class="card span-all"><h2>${ic('clock')} Heure par heure (10 derniers jours, heure de Paris)</h2>
                 ${hours.length ? bars(hours, { keys: ['impressions'], labels: ['Impressions'], line: 'clicks', lineLabel: 'Clics', fmtX: (k) => String(k).slice(8, 10) + '/' + String(k).slice(5, 7) + ' ' + String(k).slice(11, 13) + ' h', h: 140 })

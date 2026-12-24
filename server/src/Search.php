@@ -295,9 +295,12 @@ final class Search
     private function gType(string $type, array $range, string $as, array $extra = []): array
     {
         $base = $range + ($type === 'web' ? [] : ['type' => $type]) + $extra;
+        // Aperçus et mode IA (scope generativeAi) : Google refuse tout regroupement par requête
+        // (« Request for scope GENERATIVE_AI cannot be grouped by QUERY », relevé le 24/12/2026)
+        $withQuery = in_array($type, self::WITH_QUERY, true) && empty($extra['scope']);
         $dims = [];
         $sets = ['total' => [], 'country' => ['country'], 'device' => ['device'], 'page' => ['page']];
-        if (in_array($type, self::WITH_QUERY, true)) $sets['query'] = ['query'];
+        if ($withQuery) $sets['query'] = ['query'];
         foreach ($sets as $dim => $d) {
             try {
                 foreach ($this->gQuery($base + ['dimensions' => array_merge(['date'], $d)]) as $r) {
@@ -313,7 +316,7 @@ final class Search
             }
         }
         $rows = [];
-        if (in_array($type, self::WITH_QUERY, true) && $dims) {
+        if ($withQuery && $dims) {
             try {
                 foreach ($this->gQuery($base + ['dimensions' => ['date', 'query', 'page', 'country', 'device']]) as $r) $rows[] = $r;
             } catch (Throwable $e) { $this->fail("Google $as/détail", $e); }
@@ -325,7 +328,7 @@ final class Search
             $ins = $this->db->prepare('INSERT INTO gsc_dims (day, type, dim, val, clicks, impressions, position) VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE clicks = clicks + VALUES(clicks), impressions = impressions + VALUES(impressions), position = VALUES(position)');
             foreach ($dims as [$day, $t, $dim, $val, $r]) $ins->execute([$day, $t, $dim, $val, (int)$r['clicks'], (int)$r['impressions'], isset($r['position']) ? round((float)$r['position'], 2) : null]);
-            if ($rows || in_array($type, self::WITH_QUERY, true)) {
+            if ($rows || $withQuery) {
                 $this->db->prepare('DELETE FROM gsc_rows WHERE type = ? AND day BETWEEN ? AND ?')->execute([$as, $range['startDate'], $range['endDate']]);
                 $insR = $this->db->prepare('INSERT INTO gsc_rows (day, type, k, query, page, country, device, clicks, impressions, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON DUPLICATE KEY UPDATE clicks = clicks + VALUES(clicks), impressions = impressions + VALUES(impressions)');
