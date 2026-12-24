@@ -54,12 +54,12 @@ const PROJECTS_EN = {
     hpb: {
         name: 'HPB — Intranet',
         status: { label: 'In production' },
-        pitch: 'Operations intranet for an organisation (GTA RP community), wired to its Discord server in real time through a bot. Framework-free PHP, ~23,000 lines.',
+        pitch: 'Operations intranet for an organisation (GTA RP community), wired to its Discord server in real time through a bot. Framework-free PHP, ~26,000 lines.',
         tagline: 'A complete operations platform for an organisation: members, hierarchy, stock, logistics, map and votes, wired in real time to its Discord server.',
         role: 'Specification, architecture, full-stack development, bot and deployment, solo',
         metrics: [
             { n: '48 h', l: 'from specification to production' },
-            { n: '~23,000', l: 'lines of code, written and shipped solo' },
+            { n: '~26,000', l: 'lines of code, written and shipped solo' },
             { n: '0', l: 'framework: the whole foundation is custom' },
             { n: '⇄', l: 'website and Discord synced in real time' },
         ],

@@ -30,7 +30,7 @@ const EN = {
     crypto_foot: 'Key derived with PBKDF2 (600,000 iterations) and encryption performed <strong>in your browser</strong>. Same principle as my <a href="#phare">to-do list</a> sync: the server never sees the content.',
 
     proofs_label: 'Key figures',
-    proof1: 'from specification to production, for an intranet of ~23,000 lines',
+    proof1: 'from specification to production, for an intranet of ~26,000 lines',
     proof2: 'production applications on a server I run alone, for €0 a month',
     proof3: 'automated tests locking down a single project',
     proof4: 'end-to-end encryption between browser and iPhone',
@@ -79,7 +79,7 @@ const EN = {
         + '<li><span class="mono">Audit log</span>Every significant action is logged with its author.</li>'
         + '<li><span class="mono">Security</span>Strict CSP, CSRF, origin checks, and every route guarded, enforced by tests.</li>',
     hpb_figures: '<div><dt class="mono">from spec to production</dt><dd>48 h</dd></div>'
-        + '<div><dt class="mono">lines of code</dt><dd>~23k</dd></div>'
+        + '<div><dt class="mono">lines of code</dt><dd>~26k</dd></div>'
         + '<div><dt class="mono">framework</dt><dd>0</dd></div>'
         + '<div><dt class="mono">Discord bot in service</dt><dd>24/7</dd></div>',
     hpb_demo: 'Private code · request a demo →',

@@ -7,6 +7,8 @@
     if (params.get('phone')) $('phone-app').src = params.get('phone');
     if (params.get('icon')) $('ext-icon').src = params.get('icon');
     const wait = ms => new Promise(r => setTimeout(r, ms));
+    // Filet de sécurité : le plateau ne doit jamais défiler.
+    addEventListener('scroll', () => { if (scrollX || scrollY) scrollTo(0, 0); }, { passive: true });
     const cur = { x: 960, y: 1200 };
     const SAFE_H = 920; // au-dessous : bande des titres
     const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -111,21 +113,27 @@
             }
             c.className = cls;
             c.innerHTML = `<div class="c-wrap c-in">${html}</div>`;
+            // Carte sombre : elle s'ouvre en fondu en plus, pour ne jamais montrer un rectangle vide à la place d'une fenêtre.
+            const fade = !cls.includes('blue');
             c.style.transition = 'none';
             c.style.clipPath = clip(from || { x: 0, y: 1080, w: 1920, h: 0, round: 0 });
+            c.style.opacity = fade ? '0' : '1';
             c.style.visibility = 'visible';
             void c.offsetWidth;
-            c.style.transition = `clip-path ${ms}ms cubic-bezier(.7,0,.2,1)`;
+            c.style.transition = `clip-path ${ms}ms cubic-bezier(.7,0,.2,1), opacity ${ms}ms ease`;
             c.style.clipPath = clip(null);
+            c.style.opacity = '1';
             return wait(ms);
         },
         /** Ferme la carte en la refermant sur un rectangle (to) : on « entre » dans l'élément suivant. */
         cardOff(to = null, ms = 750) {
             const c = $('card');
             const wrap = c.querySelector('.c-wrap'); if (wrap) wrap.style.opacity = '0';
+            const fade = !c.classList.contains('blue');
             return wait(200).then(() => {
-                c.style.transition = `clip-path ${ms}ms cubic-bezier(.7,0,.2,1)`;
+                c.style.transition = `clip-path ${ms}ms cubic-bezier(.7,0,.2,1), opacity ${ms}ms ease`;
                 c.style.clipPath = clip(to || { x: 0, y: 0, w: 1920, h: 0, round: 0 });
+                if (fade) c.style.opacity = '0';
                 return wait(ms);
             }).then(() => { c.style.visibility = 'hidden'; });
         },
@@ -167,4 +175,45 @@
         },
         stepOn(sel) { document.querySelector(sel).classList.add('on'); },
     };
+})();
+
+// Plateau duo : emplacements des fenêtres, taille du contenu, et caméra intérieure à chaque fenêtre.
+(function () {
+    const SLOTS = {
+        solo: { x: 224, y: 2, scale: 1.15 },      // 1280 × 760 → 1472 × 874 (+ barre 44) : bas à 920
+        left: { x: 104, y: 60, scale: 1.1 },       // 760 × 700 → 836 × 770
+        right: { x: 980, y: 60, scale: 1.1 },
+        offL: { x: -1900, y: 2, scale: 1.15 },
+        offR: { x: 2100, y: 2, scale: 1.15 },
+    };
+    const state = {}; // par fenêtre : contenu (w, h), recadrage à gauche, emplacement
+    const el = id => document.getElementById('win-' + id);
+    const content = id => el(id).querySelector('iframe, img');
+    const apply = (id, ms) => {
+        const st = state[id], slot = SLOTS[st.slot], w = el(id);
+        const s = slot.scale;
+        w.style.transitionDuration = ms + 'ms';
+        Object.assign(w.style, { left: slot.x + 'px', top: slot.y + 'px', width: st.w * s + 'px', height: 44 + st.h * s + 'px' });
+        const c = content(id);
+        c.style.width = (st.w + st.cropX) + 'px'; c.style.height = st.h + 'px';
+        c.style.marginLeft = -st.cropX + 'px';
+        const sc = w.querySelector('.scaler');
+        sc.style.transitionDuration = ms + 'ms';
+        const p = st.punch;
+        if (!p) sc.style.transform = `scale(${s})`;
+        else {
+            // Gros plan à l'intérieur de la fenêtre : le rectangle remplit la fenêtre, sans jamais montrer de vide autour.
+            const z = Math.max(s, Math.min(st.w * s / p.w, st.h * s / p.h) * (p.fill || .92));
+            let tx = st.w * s / 2 - z * (p.x + p.w / 2), ty = st.h * s / 2 - z * (p.y + p.h / 2);
+            tx = Math.min(0, Math.max(st.w * s - st.w * z, tx)); ty = Math.min(0, Math.max(st.h * s - st.h * z, ty));
+            sc.style.transform = `translate(${tx}px, ${ty}px) scale(${z})`;
+        }
+    };
+    Object.assign(window.S, {
+        who(id, html) { document.getElementById('who-' + id).innerHTML = html; },
+        /** Taille du contenu affiché (en pixels CSS de la page) et partie masquée à gauche (Discord : listes des serveurs et salons). */
+        content(id, w, h, cropX = 0) { state[id] = { ...(state[id] || { slot: 'offR' }), w, h, cropX, punch: null }; apply(id, 0); },
+        place(id, slot, ms = 850, keepPunch = false) { if (ms > 0) document.getElementById('rings').innerHTML = ''; state[id].slot = slot; if (!keepPunch) state[id].punch = null; apply(id, ms); return new Promise(r => setTimeout(r, ms + 30)); },
+        punch(id, rect, ms = 900, fill = .9) { state[id].punch = rect ? { ...rect, fill } : null; apply(id, ms); return new Promise(r => setTimeout(r, ms + 30)); },
+    });
 })();
