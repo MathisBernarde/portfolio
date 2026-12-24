@@ -80,12 +80,12 @@ const PROJECTS = [
         id: 'hpb', name: 'HPB — Intranet', short: 'HPB', cat: 'web', year: '2026', wide: true,
         status: { kind: 'live', label: 'En production' },
         cover: { sig: 'SITE ⇄ DISCORD', bg: '#ff5b2e', fg: '#0f1013' },
-        pitch: 'Intranet de pilotage d\'une organisation (communauté GTA RP), relié en temps réel à son serveur Discord par un bot. PHP sans framework, ~23 000 lignes.',
+        pitch: 'Intranet de pilotage d\'une organisation (communauté GTA RP), relié en temps réel à son serveur Discord par un bot. PHP sans framework, ~26 000 lignes.',
         tagline: 'L\'outil de pilotage complet d\'une organisation : membres, hiérarchie, stocks, logistique, carte et votes, branché en temps réel sur son serveur Discord.',
         role: 'Cahier des charges, architecture, développement full-stack, bot et déploiement, seul',
         metrics: [
             { n: '48 h', l: 'du cahier des charges à la mise en production' },
-            { n: '~23 000', l: 'lignes de code, écrites et livrées seul' },
+            { n: '~26 000', l: 'lignes de code, écrites et livrées seul' },
             { n: '0', l: 'framework : tout le socle est maison' },
             { n: '⇄', l: 'site et Discord synchronisés en temps réel' },
         ],
@@ -125,6 +125,7 @@ const PROJECTS = [
         ],
         stack: ['PHP 8.5', 'MariaDB', 'JavaScript', 'Python', 'discord.py', 'Leaflet', 'PHP-FPM', 'systemd', 'Apache'],
         links: [],
+        video: { src: '/assets/videos/hpb-v3.mp4', poster: '/assets/videos/hpb-v3.jpg' },
     },
 
     /* ------------------------------------------------------------------ SASP */
