@@ -59,12 +59,12 @@ async function recorder(page, dir) {
 }
 
 /** Assemble les images en MP4 : une version maître (haute qualité) et une version web (< 20 Mo) + affiche. */
-function encode(dir, outBase, { posterAt = 3 } = {}) {
+function encode(dir, outBase, { posterAt = 3, crf = 24 } = {}) {
     const ff = (...a) => execFileSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...a], { stdio: 'inherit' });
     const master = path.join(dir, '..', path.basename(outBase) + '-maitre.mp4'); // hors du dépôt
     ff('-f', 'concat', '-safe', '0', '-i', path.join(dir, 'list.txt'),
         '-vf', 'fps=30,format=yuv420p', '-c:v', 'libx264', '-crf', '14', '-preset', 'slow', master);
-    ff('-i', master, '-c:v', 'libx264', '-crf', '24', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', outBase + '.mp4');
+    ff('-i', master, '-c:v', 'libx264', '-crf', String(crf), '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', outBase + '.mp4');
     ff('-ss', String(posterAt), '-i', master, '-frames:v', '1', '-vf', 'scale=1600:-2', '-q:v', '3', outBase + '.jpg');
     const mb = f => (fs.statSync(f).size / 1048576).toFixed(1) + ' Mo';
     console.log(`  ${outBase}.mp4 : ${mb(outBase + '.mp4')} · maître ${mb(master)}`);

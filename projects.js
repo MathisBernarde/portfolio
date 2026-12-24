@@ -413,6 +413,7 @@ const PROJECTS = [
         ],
         stack: ['Python', 'Playwright', 'asyncio', 'CustomTkinter', 'Leaflet', 'thefuzz'],
         links: [{ label: 'Code source', url: GH + 'GMapScraper' }],
+        video: { src: '/assets/videos/gmap.mp4', poster: '/assets/videos/gmap.jpg' },
     },
 
     /* ------------------------------------------------------------------ JOBTRACKER */
