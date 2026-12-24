@@ -420,7 +420,7 @@ final class Api
         $rows = $this->all("SELECT e.target id,
                 SUM(e.type = 'sheet_open') opens, COUNT(DISTINCT CASE WHEN e.type = 'sheet_open' THEN e.visit_id END) visits,
                 SUM(CASE WHEN e.type = 'sheet_close' THEN e.value END) read_ms, SUM(e.type = 'sheet_close') closes,
-                SUM(e.type = 'video') video, SUM(e.type = 'sheet_close' AND e.x >= 90) read_full
+                SUM(e.type = 'video' AND (e.meta IS NULL OR e.meta <> 'watch')) video, SUM(e.type = 'sheet_close' AND e.x >= 90) read_full
             FROM events e JOIN visits v ON v.id = e.visit_id
             WHERE $w AND e.type IN ('sheet_open','sheet_close','video') AND e.target IS NOT NULL GROUP BY e.target", $p);
         // Médianes de lecture par projet
@@ -429,9 +429,19 @@ final class Api
             $reads[$r['target']]['ms'][] = (int)$r['value'];
             $reads[$r['target']]['pct'][] = (int)$r['x'];
         }
+        // Visionnage des vidéos, additionné par visite : « regardée » à partir de 15 s ou de 90 % atteints.
+        $watch = [];
+        foreach ($this->all("SELECT e.target, e.visit_id, SUM(e.value) s, MAX(e.x) p FROM events e JOIN visits v ON v.id = e.visit_id
+            WHERE $w AND e.type = 'video' AND e.meta = 'watch' AND e.target IS NOT NULL GROUP BY e.target, e.visit_id", $p) as $r) {
+            $watch[$r['target']][] = ['s' => (int)$r['s'], 'p' => (int)$r['p']];
+        }
         foreach ($rows as &$r) {
             $r['median_ms'] = self::median($reads[$r['id']]['ms'] ?? []);
             $r['median_pct'] = self::median($reads[$r['id']]['pct'] ?? []);
+            $ws = $watch[$r['id']] ?? [];
+            $r['video_views'] = count(array_filter($ws, fn($x) => $x['s'] >= 15 || $x['p'] >= 90));
+            $r['video_watch_s'] = self::median(array_column($ws, 's'));
+            $r['video_watch_pct'] = self::median(array_column($ws, 'p'));
         }
         unset($r);
         $ctas = $this->all("SELECT e.target kind, e.meta id, COUNT(*) n FROM events e JOIN visits v ON v.id = e.visit_id

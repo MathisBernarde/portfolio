@@ -248,7 +248,7 @@
     }
     function table(cols, rows, { empty = 'Rien sur cette période.', rowAttr = () => '', sort = null } = {}) {
         if (!rows.length) return `<p class="empty">${empty}</p>`;
-        return `<div class="table-wrap"><table><thead><tr>${cols.map((c, i) => `<th class="${c.r ? 'r' : ''}${sort ? ' sortable' : ''}" data-col="${i}">${c.h}</th>`).join('')}</tr></thead>
+        return `<div class="table-wrap"><table><thead><tr>${cols.map((c, i) => `<th class="${c.r ? 'r' : ''}${sort ? ' sortable' : ''}" data-col="${i}"${c.title ? ` title="${esc(c.title)}"` : ''}>${c.h}</th>`).join('')}</tr></thead>
             <tbody>${rows.map((r) => `<tr ${rowAttr(r)}>${cols.map((c) => `<td class="${c.r ? 'r' : ''}">${c.v(r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     }
     /* Tri des tableaux au clic sur l'en-tête */
@@ -523,7 +523,9 @@
             case 'filter': return `filtre : ${esc(filterName(e.target || ''))}`;
             case 'out': return `lien sortant : ${esc(e.target)}`;
             case 'timeline': return `frise : ${esc(e.target)}`;
-            case 'video': return `essaie de lancer la vidéo de ${esc(pname(e.target))}`;
+            case 'video': return e.meta === 'watch'
+                ? `regarde la vidéo de ${esc(pname(e.target))} : ${dur((+e.value || 0) * 1000)}${e.x != null ? ' (jusqu\'à ' + e.x + ' %)' : ''}`
+                : e.meta === 'play' ? `lance la vidéo de ${esc(pname(e.target))}` : `essaie de lancer la vidéo de ${esc(pname(e.target))}`;
             case 'scroll': return `descend à ${v} % de la page`;
             case 'dwell': return `${dur(v)} sur « ${sname(e.section)} »${e.target ? ' (' + esc(pname(e.target)) + ')' : ''}`;
             case 'err': return `<span class="down">erreur JavaScript</span> : ${esc(e.meta)}`;
@@ -950,7 +952,9 @@
                     { h: 'Lecture médiane', r: 1, v: (r) => dur(r.median_ms) },
                     { h: 'Lu (médiane)', r: 1, v: (r) => (r.median_pct == null ? '—' : r.median_pct + ' %') },
                     { h: 'Lues à 90 %+', r: 1, v: (r) => n(r.read_full) },
-                    { h: 'Vidéo tentée', r: 1, v: (r) => n(r.video) },
+                    { h: 'Vidéo regardée', r: 1, v: (r) => n(r.video_views || 0), title: '15 s de visionnage ou 90 % de la vidéo atteints, dans une même visite' },
+                    { h: 'Visionnage médian', r: 1, v: (r) => (r.video_watch_s == null ? '—' : dur(r.video_watch_s * 1000) + ' · ' + r.video_watch_pct + ' %') },
+                    { h: 'Vidéo lancée / tentée', r: 1, v: (r) => n(r.video) },
                     { h: '« Parler du projet »', r: 1, v: (r) => n((cta[r.id] || {}).talk || 0) },
                     { h: 'Démo demandée', r: 1, v: (r) => n((cta[r.id] || {}).demo || 0) },
                 ], rows, { empty: 'Aucune fiche ouverte sur cette période.', sort: true })}</section><br>
