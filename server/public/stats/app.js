@@ -952,7 +952,7 @@
                     { h: 'Lecture médiane', r: 1, v: (r) => dur(r.median_ms) },
                     { h: 'Lu (médiane)', r: 1, v: (r) => (r.median_pct == null ? '—' : r.median_pct + ' %') },
                     { h: 'Lues à 90 %+', r: 1, v: (r) => n(r.read_full) },
-                    { h: 'Vidéo regardée', r: 1, v: (r) => n(r.video_views || 0), title: '15 s de visionnage ou 90 % de la vidéo atteints, dans une même visite' },
+                    { h: 'Vidéo regardée', r: 1, v: (r) => n(r.video_views || 0), title: '15 s distinctes de visionnage ou 90 % de la vidéo atteints, dans une même visite' },
                     { h: 'Visionnage médian', r: 1, v: (r) => (r.video_watch_s == null ? '—' : dur(r.video_watch_s * 1000) + ' · ' + r.video_watch_pct + ' %') },
                     { h: 'Vidéo lancée / tentée', r: 1, v: (r) => n(r.video) },
                     { h: '« Parler du projet »', r: 1, v: (r) => n((cta[r.id] || {}).talk || 0) },
