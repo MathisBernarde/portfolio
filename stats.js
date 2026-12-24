@@ -442,11 +442,33 @@
     addEventListener('error', (e) => { if (e.message) err(e.message, e.filename, e.lineno); });
     addEventListener('unhandledrejection', (e) => err('promesse : ' + (e.reason && e.reason.message || e.reason), '', 0));
 
+    /* ------------------------------------------------------------ Vidéo d'une page projet (/projets/<id>/, arrivée depuis un moteur)
+       Même mesure que dans la fiche de l'accueil (app.js) : secondes distinctes réellement lues, point le plus loin. */
+    const pm = /^\/(?:projets|en\/projects)\/([\w-]+)\/?$/.exec(location.pathname);
+    const pv = pm && !D.getElementById('sheet') && D.querySelector('.vid video');
+    let pvFlush = () => {};
+    if (pv) {
+        const seen = new Set();
+        let fresh = 0, pct = 0, last = null;
+        pv.addEventListener('timeupdate', () => {
+            const t = pv.currentTime;
+            if (last !== null && !pv.paused && !D.hidden && t > last && t - last < 1.5) {
+                for (let s = Math.floor(last); s < Math.floor(t); s++) if (!seen.has(s)) { seen.add(s); fresh++; }
+            }
+            last = t;
+            if (pv.duration) pct = Math.max(pct, Math.min(100, Math.round(t / pv.duration * 100)));
+        });
+        pv.addEventListener('seeking', () => { last = null; });
+        pv.addEventListener('ended', () => { pct = 100; });
+        pv.addEventListener('play', () => ev('video', pm[1], '#sheet', null, null, null, 'play'), { once: true });
+        pvFlush = () => { if (fresh >= 1) { ev('video', pm[1], '#sheet', pct, null, fresh, 'watch'); fresh = 0; } };
+    }
+
     /* ------------------------------------------------------------ Rythme des envois */
     D.addEventListener('visibilitychange', () => {
-        if (D.hidden) { tick(); visible = false; flush(); } else { visible = true; lastTick = now(); }
+        if (D.hidden) { pvFlush(); tick(); visible = false; flush(); } else { visible = true; lastTick = now(); }
     });
-    addEventListener('pagehide', () => { if (visible) { tick(); flush(); } });
+    addEventListener('pagehide', () => { pvFlush(); if (visible) { tick(); flush(); } });
     setTimeout(flush, 2000);                                     // la visite apparaît tout de suite dans « En direct »
     setInterval(() => { if (queue.length && Date.now() - lastSent > 14000) flush(); }, 15000);
 })();

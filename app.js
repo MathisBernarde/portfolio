@@ -544,8 +544,7 @@ function renderSheet(id, { animate = true } = {}) {
 let sheetOpenedAt = 0, sheetRead = 0;
 function sheetDone() {
     if (!sheetId) return;
-    flushWatch();
-    watch.clear();
+    flushWatch(); // la mémoire des secondes vues reste : rouvrir la fiche ne recompte pas
     track('sheet_close', sheetId, Math.round(performance.now() - sheetOpenedAt), null, Math.round(sheetRead * 100));
 }
 function openSheet(id, src = 'other') {
@@ -579,20 +578,20 @@ function closeSheet() { sheet.close(); }
    la fait défiler hors de vue et reprend en revenant, sauf si le visiteur l'a mise en pause lui-même. */
 let videoIO = null;
 
-/* Temps de visionnage : seules les secondes réellement lues, vidéo visible et onglet au premier plan, comptent
-   (pas de saut en avant). Envoyé en morceaux (fermeture de la fiche, onglet caché, départ) : value = secondes lues
-   depuis l'envoi précédent, x = point le plus loin atteint (%). Le tableau de bord additionne par visite : une vidéo
-   est « regardée » à partir de 15 s de visionnage ou de 90 % atteints. */
+/* Temps de visionnage : seules les secondes réellement lues (vidéo qui joue, visible, onglet au premier plan,
+   sans saut en avant), et chacune une seule fois : revoir le début après avoir refermé puis rouvert la fiche
+   n'ajoute rien. Envoyé en morceaux (fermeture de la fiche, onglet caché, départ) : value = secondes nouvelles
+   depuis l'envoi précédent, x = point le plus loin atteint (%). Le tableau de bord additionne par visite : une
+   vidéo est « regardée » à partir de 15 s distinctes ou de 90 % atteints. Mémoire de la page seulement. */
 const watch = new Map();
 function watchVideo(v, id) {
-    const w = watch.get(id) || { sec: 0, pct: 0 };
+    const w = watch.get(id) || { seen: new Set(), fresh: 0, pct: 0 };
     watch.set(id, w);
     let last = null;
     v.addEventListener('timeupdate', () => {
         const t = v.currentTime;
-        if (last !== null && !v.paused && document.visibilityState === 'visible') {
-            const d = t - last;
-            if (d > 0 && d < 1.5) w.sec += d;
+        if (last !== null && !v.paused && document.visibilityState === 'visible' && t > last && t - last < 1.5) {
+            for (let s = Math.floor(last); s < Math.floor(t); s++) if (!w.seen.has(s)) { w.seen.add(s); w.fresh++; }
         }
         last = t;
         if (v.duration) w.pct = Math.max(w.pct, Math.min(100, Math.round(t / v.duration * 100)));
@@ -602,7 +601,7 @@ function watchVideo(v, id) {
 }
 function flushWatch() {
     for (const [id, w] of watch) {
-        if (w.sec >= 1) { track('video', id, Math.round(w.sec), 'watch', w.pct); w.sec = 0; }
+        if (w.fresh >= 1) { track('video', id, w.fresh, 'watch', w.pct); w.fresh = 0; }
     }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushWatch(); });
