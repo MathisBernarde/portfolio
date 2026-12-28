@@ -18,6 +18,9 @@ say "Source : $SRC ($(git -C "$SRC" log -1 --format='%h %s'))"
 # 1. Fichiers : le site + les points d'entrée PHP dans public/, le reste hors de la racine web
 STAGE=$(mktemp -d)
 cp "$SRC"/index.html "$SRC"/style.css "$SRC"/404.html "$SRC"/404.js "$STAGE"/
+# Icône demandée d'office par navigateurs et robots (sinon 404), contact sécurité (RFC 9116)
+cp "$SRC"/favicon.ico "$STAGE"/
+rsync -a "$SRC"/.well-known "$STAGE"/
 for f in app.js i18n.js projects.js projects.en.js tsunami.js gravity.js stats.js robots.txt sitemap.xml; do cp "$SRC/$f" "$STAGE/"; done
 # Référencement : pages générées par tools/build-seo.mjs, clé IndexNow (<clé>.txt), fichiers de validation
 # de la Search Console (google*.html) et de Bing (BingSiteAuth.xml) s'ils sont présents
