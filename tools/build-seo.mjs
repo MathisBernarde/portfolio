@@ -33,7 +33,10 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }); // AAAA-MM-JJ
 
 /* ------------------------------------------------------------ Données du site */
-const SOURCES = ['index.html', 'i18n.js', 'projects.js', 'projects.en.js', 'tools/build-seo.mjs'];
+// Articles : tools/articles/<adresse>.fr.html et .en.html (en-tête title, description, date, read, puis le corps HTML)
+const ART_DIR = 'tools/articles';
+const ART_FILES = existsSync(join(ROOT, ART_DIR)) ? readdirSync(join(ROOT, ART_DIR)).filter((f) => /^[a-z0-9-]{2,26}\.(fr|en)\.html$/.test(f)).sort() : [];
+const SOURCES = ['index.html', 'i18n.js', 'projects.js', 'projects.en.js', 'tools/build-seo.mjs', ...ART_FILES.map((f) => `${ART_DIR}/${f}`)];
 const ctx = vm.createContext({});
 vm.runInContext(['projects.js', 'projects.en.js', 'i18n.js'].map(read).join('\n;\n')
     + '\n;globalThis.__D = { PROJECTS, CATS, CATS_EN, PROJECTS_EN, SKILLS, SKILLS_EN, EN, T };', ctx);
@@ -56,6 +59,8 @@ function loc(p, lang) {
 
 const URLS = {
     home: { fr: '/', en: '/en/' },
+    articles: { fr: '/articles/', en: '/en/articles/' },
+    article: (slug) => ({ fr: `/articles/${slug}/`, en: `/en/articles/${slug}/` }),
     project: (id) => ({ fr: `/projets/${id}/`, en: `/en/projects/${id}/` }),
 };
 const OG = {
@@ -68,14 +73,20 @@ const UI = {
         locale: 'fr_FR', inLang: 'fr-FR', other: 'en', otherLabel: 'Read in English', otherShort: 'EN',
         job: 'Développeur full-stack', skip: 'Aller au contenu', home: 'Accueil', all: '← Tous les projets',
         crumbs: 'Fil d\'Ariane', projects: 'Projets', open: 'Ouvrir dans le portfolio →', contact: 'Me contacter',
-        footer: 'Sans framework, sans template.', privacy: 'Confidentialité', legal: 'Mentions légales', ogHome: 'Mathis Bernardé, développeur full-stack',
+        footer: 'Sans framework, sans template.', privacy: 'Confidentialité', legal: 'Mentions légales',
+        articles: 'Articles', allArticles: '← Tous les articles', minutes: (n) => `${n} min de lecture`, dateLocale: 'fr-FR',
+        articlesTitle: 'Articles · Mathis Bernardé', articlesH1: 'Ce que j\'apprends en construisant',
+        articlesDesc: 'Articles de Mathis Bernardé, développeur full-stack : serveur, sécurité, mesure d\'audience. Des chiffres mesurés sur ses propres projets.', ogHome: 'Mathis Bernardé, développeur full-stack',
         ogProject: (n) => `${n}, un projet de Mathis Bernardé`, school: 'ESILV',
     },
     en: {
         locale: 'en_GB', inLang: 'en', other: 'fr', otherLabel: 'Lire en français', otherShort: 'FR',
         job: 'Full-stack developer', skip: 'Skip to content', home: 'Home', all: '← All projects',
         crumbs: 'Breadcrumb', projects: 'Projects', open: 'Open in the portfolio →', contact: 'Get in touch',
-        footer: 'No framework, no template.', privacy: 'Privacy', legal: 'Legal notice', ogHome: 'Mathis Bernardé, full-stack developer',
+        footer: 'No framework, no template.', privacy: 'Privacy', legal: 'Legal notice',
+        articles: 'Articles', allArticles: '← All articles', minutes: (n) => `${n} min read`, dateLocale: 'en-GB',
+        articlesTitle: 'Articles · Mathis Bernardé', articlesH1: 'What I learn by building',
+        articlesDesc: 'Articles by Mathis Bernardé, full-stack developer: servers, security, analytics. Figures measured on his own projects.', ogHome: 'Mathis Bernardé, full-stack developer',
         ogProject: (n) => `${n}, a project by Mathis Bernardé`, school: 'ESILV',
     },
 };
@@ -191,6 +202,8 @@ function homeEn(indexHtml) {
     html = head + translate(body);
     // Chemins relatifs → absolus : la page vit dans /en/ (et la CSP interdit <base>)
     html = html.replace(/(\s(?:src|href|poster)=")(?!https?:|\/|#|mailto:|data:|tel:)([^"]+")/g, '$1/$2');
+    // Les articles ont leur version anglaise
+    html = html.replace(/href="\/articles\//g, 'href="/en/articles/');
     return html.replace('<body', '<!-- Page générée par tools/build-seo.mjs depuis index.html et i18n.js : ne pas modifier à la main -->\n<body');
 }
 
@@ -322,14 +335,128 @@ function projectPage(raw, i, lang) {
         </article>
     </main>
 
-    <footer class="footer mono" data-theme="ink">
-        <span>© ${today.slice(0, 4)} ${NAME}</span>
-        <span>${u.footer}</span>
-        <span class="footer__links"><a href="${GITHUB}" target="_blank" rel="noopener noreferrer">GitHub ↗</a> <a href="${LINKEDIN}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a> <a href="${home}#contact">${u.contact}</a> <a href="${home}#confidentialite">${u.privacy}</a> <a href="${home}#mentions-legales">${u.legal}</a></span>
-    </footer>
+    ${footer(lang)}
 </body>
 </html>
 `;
+}
+
+/* Pied de page des pages générées (fiches et articles) */
+function footer(lang) {
+    const u = UI[lang], home = URLS.home[lang];
+    return `<footer class="footer mono" data-theme="ink">
+        <span>© ${today.slice(0, 4)} ${NAME}</span>
+        <span>${u.footer}</span>
+        <span class="footer__links"><a href="${GITHUB}" target="_blank" rel="noopener noreferrer">GitHub ↗</a> <a href="${LINKEDIN}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a> <a href="${URLS.articles[lang]}">${u.articles}</a> <a href="${home}#contact">${u.contact}</a> <a href="${home}#confidentialite">${u.privacy}</a> <a href="${home}#mentions-legales">${u.legal}</a></span>
+    </footer>`;
+}
+
+/* ------------------------------------------------------------ Articles */
+function parseArticle(f) {
+    const raw = read(`${ART_DIR}/${f}`);
+    const m = raw.match(/^<!--\n([\s\S]*?)\n-->\n/);
+    if (!m) throw new Error(`${f} : en-tête <!-- title, description, date, read --> introuvable`);
+    const meta = Object.fromEntries(m[1].split('\n').filter((l) => l.includes(':')).map((l) => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]));
+    for (const k of ['title', 'description', 'date', 'read']) if (!meta[k]) throw new Error(`${f} : « ${k} » manquant`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.date)) throw new Error(`${f} : date au format AAAA-MM-JJ`);
+    return { ...meta, body: raw.slice(m[0].length).trim() };
+}
+const ARTICLES = [...new Set(ART_FILES.map((f) => f.split('.')[0]))].map((slug) => {
+    if (!ART_FILES.includes(`${slug}.fr.html`) || !ART_FILES.includes(`${slug}.en.html`)) throw new Error(`article ${slug} : il faut ${slug}.fr.html et ${slug}.en.html`);
+    return { slug, fr: parseArticle(`${slug}.fr.html`), en: parseArticle(`${slug}.en.html`) };
+}).sort((a, b) => b.fr.date.localeCompare(a.fr.date) || a.slug.localeCompare(b.slug));
+
+const longDate = (d, lang) => new Date(d + 'T12:00:00Z').toLocaleDateString(UI[lang].dateLocale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+function pageShell(lang, { path, alt, title, desc, ld, back, type = 'article' }, main) {
+    const u = UI[lang];
+    return `<!DOCTYPE html>
+<!-- Page générée par tools/build-seo.mjs depuis tools/articles : ne pas modifier à la main -->
+<html lang="${lang === 'en' ? 'en' : 'fr'}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    ${headMeta({ lang, path, alt, title, desc, image: OG.home(lang), imageAlt: u.ogHome, type, ld })}
+    <meta name="theme-color" content="#2430E6">
+    <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+    <link rel="alternate icon" href="/assets/img/favicon-32.png" type="image/png">
+    <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+    <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/assets/css/fiche.css">
+    <link rel="stylesheet" href="/assets/css/article.css">
+    <script src="/stats.js" defer></script>
+</head>
+<body class="fiche-page">
+    <a class="skip" href="#article">${u.skip}</a>
+    <header class="fbar">
+        <a class="brand" href="${URLS.home[lang]}">${NAME}</a>
+        <nav class="fbar__nav mono" aria-label="${esc(u.articles)}">
+            <a href="${back[0]}">${back[1]}</a>
+            <a class="fbar__lang" href="${alt}" hreflang="${u.other}" lang="${u.other}" title="${esc(u.otherLabel)}">${u.otherShort}</a>
+        </nav>
+    </header>
+    <main id="article">
+${main}
+    </main>
+    ${footer(lang)}
+</body>
+</html>
+`;
+}
+
+function articlePage(a, lang) {
+    const u = UI[lang], x = a[lang], urls = URLS.article(a.slug), path = urls[lang];
+    const ld = {
+        '@context': 'https://schema.org',
+        '@graph': [
+            {
+                '@type': 'BlogPosting', '@id': `${SITE}${path}#article`, headline: x.title, description: x.description, url: `${SITE}${path}`,
+                inLanguage: u.inLang, datePublished: x.date, dateModified: '__LASTMOD__', image: `${SITE}${OG.home(lang)}`,
+                author: { '@id': `${SITE}/#mathis` }, publisher: { '@id': `${SITE}/#mathis` }, mainEntityOfPage: { '@id': `${SITE}${path}` },
+            },
+            { '@type': 'WebPage', '@id': `${SITE}${path}`, url: `${SITE}${path}`, name: x.title, inLanguage: u.inLang, isPartOf: { '@id': `${SITE}/#site` } },
+            { '@type': 'Person', '@id': `${SITE}/#mathis`, name: NAME, url: `${SITE}/`, sameAs: [GITHUB, LINKEDIN] },
+        ],
+    };
+    return pageShell(lang, { path, alt: urls[u.other], title: `${x.title} · ${NAME}`, desc: clip(x.description), ld, back: [URLS.articles[lang], u.allArticles] },
+        `        <article class="post">
+            <p class="post__meta mono">${u.articles} · <time datetime="${x.date}">${longDate(x.date, lang)}</time> · ${u.minutes(x.read)}</p>
+            <h1>${esc(x.title)}</h1>
+${x.body}
+        </article>`);
+}
+
+function articlesIndex(lang) {
+    const u = UI[lang], path = URLS.articles[lang];
+    const ld = {
+        '@context': 'https://schema.org',
+        '@graph': [
+            {
+                '@type': 'Blog', '@id': `${SITE}${path}#blog`, name: u.articlesTitle, description: u.articlesDesc, url: `${SITE}${path}`, inLanguage: u.inLang,
+                author: { '@id': `${SITE}/#mathis` }, dateModified: '__LASTMOD__',
+                blogPost: ARTICLES.map((a) => ({ '@type': 'BlogPosting', headline: a[lang].title, url: `${SITE}${URLS.article(a.slug)[lang]}`, datePublished: a[lang].date })),
+            },
+            { '@type': 'Person', '@id': `${SITE}/#mathis`, name: NAME, url: `${SITE}/`, sameAs: [GITHUB, LINKEDIN] },
+        ],
+    };
+    const items = ARTICLES.map((a) => {
+        const x = a[lang];
+        return `                <li><a href="${URLS.article(a.slug)[lang]}">
+                    <span class="post__meta mono"><time datetime="${x.date}">${longDate(x.date, lang)}</time> · ${u.minutes(x.read)}</span>
+                    <strong>${esc(x.title)}</strong>
+                    <span class="alist__desc">${esc(x.description)}</span>
+                </a></li>`;
+    }).join('\n');
+    return pageShell(lang, { path, alt: URLS.articles[u.other], title: u.articlesTitle, desc: clip(u.articlesDesc), ld, back: [URLS.home[lang], `← ${u.home}`], type: 'website' },
+        `        <section class="post">
+            <p class="post__meta mono">${u.articles}</p>
+            <h1>${esc(u.articlesH1)}</h1>
+            <ul class="alist">
+${items}
+            </ul>
+        </section>`);
 }
 
 /* ------------------------------------------------------------ Assemblage */
@@ -371,6 +498,24 @@ PROJECTS.forEach((p, i) => {
         pages.push(path);
     }
 });
+
+// Articles (les dossiers d'articles disparus sont supprimés)
+for (const dir of ['articles', 'en/articles']) {
+    if (!existsSync(join(ROOT, dir))) continue;
+    for (const slug of readdirSync(join(ROOT, dir))) if (slug !== 'index.html' && !ARTICLES.some((a) => a.slug === slug)) rmSync(join(ROOT, dir, slug), { recursive: true });
+}
+if (ARTICLES.length) {
+    for (const lang of ['fr', 'en']) {
+        const path = URLS.articles[lang];
+        write(path.slice(1) + 'index.html', stamp(path, articlesIndex(lang)));
+        pages.push(path);
+    }
+    for (const a of ARTICLES) for (const lang of ['fr', 'en']) {
+        const path = URLS.article(a.slug)[lang];
+        write(path.slice(1) + 'index.html', stamp(path, articlePage(a, lang)));
+        pages.push(path);
+    }
+}
 
 // Plan du site
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>

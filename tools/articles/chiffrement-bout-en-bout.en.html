@@ -1,0 +1,36 @@
+<!--
+title: A to-do list even my own server cannot read
+description: Sync between browser and iPhone, end-to-end encrypted: one password, two keys, and a server that only stores unreadable blobs.
+date: 2026-12-28
+read: 5
+-->
+<p class="lede">My to-do list syncs between the browser extension and the iPhone through my server. That server cannot read a single task: it only receives encrypted blobs, and never the password. Here is how, and the one exception I accepted.</p>
+
+<h2>The problem</h2>
+<p>A synced to-do app usually keeps everything in plain text at its publisher: medical appointments, shopping lists, ideas. I wanted sync without handing that content to anyone, including myself as the server's administrator.</p>
+
+<h2>One password, two keys</h2>
+<p>The password never leaves the device. The browser derives 512 bits from it with PBKDF2-SHA256, 600,000 iterations and a per-account salt, then splits the result in two.</p>
+<pre>password ── PBKDF2-SHA256, 600,000 iterations ──► 512 bits
+                             ├─ 256 bits: authentication key (sent)
+                             └─ 256 bits: key-encryption key (never sent)</pre>
+<p>The authentication key is used to log in. The server only keeps an Argon2id hash of it: even with its database, you get back neither the key nor the password. The other half never leaves.</p>
+
+<h2>A data key that can be re-wrapped</h2>
+<p>Tasks are not encrypted with the password directly. A random 256-bit data key encrypts everything with AES-256-GCM. That key is stored on the server twice, wrapped: once by the key derived from the password, once by a 51-character recovery key (about 255 bits), shown only once so it can be printed.</p>
+<p>In practice, changing the password re-encrypts no task: only the data key is re-wrapped. Forgot the password? The recovery key unlocks it. Lost both: the data is unreadable, to me as well.</p>
+
+<h2>What the server sees</h2>
+<p>For each task and folder: an opaque blob, its identifier, its type and a revision number. Nothing else. The demo at the top of this site's home page runs exactly this computation in your browser: it shows the sentence in clear, then what the server receives.</p>
+
+<h2>Offline, and two devices editing the same task</h2>
+<p>Each device keeps its data and works without a network. When two devices change the same task offline, the merge happens on the device, field by field: each field carries a clock (milliseconds, counter, device) that keeps increasing even if the phone's time goes backwards. The latest change of each field wins. Ticking a task on the iPhone and renaming it on the computer keeps both changes.</p>
+<p>Accepted limit: the subtasks of a task form a single field. Two simultaneous subtask edits on two devices: the latest wins.</p>
+
+<h2>The exception I chose</h2>
+<p>For an alarm to ring in the iPhone Clock app, a Shortcut has to know its title. For tasks with an alarm only, and only if the user installs that Shortcut, the title is sent in plain text. It is the only content the server can read, and it is written down plainly in the project's documentation. An exception stated openly seems more honest to me than an absolute promise quietly bent.</p>
+
+<h2>How I know it holds</h2>
+<p>169 Playwright tests run on a fresh Chromium every time: encryption and decryption, key wrapping, recovery, conflict merging, and one test for each flaw found in the project's security audit.</p>
+
+<p class="end">The extension's code (public version) is on GitHub: <a href="https://github.com/MathisBernarde/to-do-list-extention">github.com/MathisBernarde/to-do-list-extention</a>. Project page: <a href="/en/projects/todo/">To-Do List</a>.</p>

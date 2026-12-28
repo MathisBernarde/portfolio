@@ -1,0 +1,45 @@
+<!--
+title: Un portfolio rapide sur un serveur gratuit de 1 Go
+description: Cinq corrections faites sur le serveur, chacune mesurée : sur une 4G lente, l'écran vide d'une première visite passe de 1,97 à 1,45 s, sans framework ni CDN.
+date: 2026-12-28
+read: 5
+-->
+<p class="lede">Ce site tourne sur un serveur gratuit de 1&nbsp;Go de mémoire, sans framework ni CDN. Pour qu'il s'affiche vite quand même, j'ai fait cinq corrections sur le serveur et mesuré chacune. La plus visible&nbsp;: sur une 4G lente, l'écran vide d'une première visite est passé de 1,97 à 1,45&nbsp;s.</p>
+
+<h2>La machine</h2>
+<p>Le site tourne sur une instance Oracle Cloud gratuite&nbsp;: un cœur, 1&nbsp;Go de mémoire. Elle héberge aussi trois autres applications que j'ai écrites (deux intranets et l'API de ma to-do list), sous Apache et PHP&nbsp;8.3, avec MariaDB.</p>
+<p>Avec si peu de mémoire, la tentation est d'ajouter une couche devant (un CDN, un cache). J'ai préféré regarder ce que le serveur faisait de travers.</p>
+<p>Pour mesurer, je ralentis vraiment le réseau du serveur (<code>tc</code>, profil 4G lente) au lieu d'utiliser l'émulation de Chrome, qui ignore HTTP/2. Chaque chiffre est la médiane de 9 essais, versions avant et après lancées en alternance.</p>
+
+<h2>1. HTTP/2 demandait de quitter mod_php</h2>
+<p>Avec mod_php, Apache tourne en <code>prefork</code>&nbsp;: un processus par connexion, une requête à la fois. HTTP/2, qui envoie tous les fichiers d'une page sur une seule connexion, y perd son intérêt. Je suis passé à <code>MPM event</code> et PHP-FPM, avec un groupe de processus par site, chacun avec son plafond&nbsp;: un site très demandé ne peut plus prendre toute la mémoire des trois autres.</p>
+
+<h2>2. Compresser une fois, pas à chaque visite</h2>
+<p>Apache compressait chaque fichier à la volée. Sur ce processeur, c'est 40&nbsp;ms par fichier. Quand une première visite demande ses fichiers en même temps, ils attendent leur tour&nbsp;: le sixième arrivait 0,56&nbsp;s plus tard.</p>
+<p>Le script de déploiement compresse maintenant chaque fichier texte une seule fois (Brotli niveau 11, gzip niveau 9) et Apache sert le fichier déjà compressé, sans calcul.</p>
+<pre>find "$STAGE" -name '*.js' -size +1k \
+    -exec brotli -q 11 -f {} + -exec gzip -9 -k -f -n {} +</pre>
+
+<h2>3. La feuille de style dans la page</h2>
+<p>Le navigateur n'affiche rien tant qu'il n'a pas la feuille de style. Sur une 4G lente, c'est un aller-retour de plus avant le premier pixel. Au déploiement, le CSS est copié dans chaque page. Le dépôt garde ses <code>&lt;link&gt;</code>, seul le dossier publié est réécrit.</p>
+<table>
+    <thead><tr><th>Écran vide, 4G lente</th><th>Avant</th><th>Après</th></tr></thead>
+    <tbody>
+        <tr><td>Médiane</td><td>1,97 s</td><td>1,45 s</td></tr>
+        <tr><td>10 % les plus lents</td><td>2,37 s</td><td>1,66 s</td></tr>
+    </tbody>
+</table>
+
+<h2>4. L'ETag qu'Apache ne reconnaissait pas</h2>
+<p>En revenant sur le site, le navigateur aurait dû recevoir des réponses <code>304</code>&nbsp;: «&nbsp;rien n'a changé, garde ta copie&nbsp;». Il recevait des <code>200</code> et retéléchargeait les 13 fichiers, 119&nbsp;Kio.</p>
+<p>La cause&nbsp;: Apache ajoute <code>-gzip</code> à l'ETag d'une réponse compressée, puis ne reconnaît plus cet ETag quand le navigateur le renvoie. <code>FileETag None</code> règle le problème&nbsp;: la date de modification suffit.</p>
+<p>Pour les scripts, j'ai été plus loin. Le déploiement ajoute le numéro de commit à leur adresse (<code>app.js?v=ff44f69</code>) et Apache les déclare valables un an. Le navigateur ne les redemande plus du tout, et une nouvelle version change d'adresse.</p>
+
+<h2>5. Les polices chez moi</h2>
+<p>Les polices venaient de Google Fonts&nbsp;: deux domaines de plus à joindre avant d'afficher le texte, et un texte qui sautait quand la police arrivait. Hébergées sur le serveur et préchargées, le décalage de mise en page est passé de 0,093 à 0,008 sur un écran de 1&nbsp;600&nbsp;px.</p>
+
+<h2>Ce que je retiens</h2>
+<p>Lighthouse annonce 3,2&nbsp;s pour l'affichage principal sur mobile. C'est une simulation. Les visites réelles, mesurées par le site lui-même, tournent entre 1,4 et 1,7&nbsp;s. Je règle d'après les secondes. La note ne compte pas.</p>
+<p>Aucun de ces réglages n'a demandé de matériel en plus. Chacun corrige quelque chose que le serveur faisait mal.</p>
+
+<p class="end">Le script de déploiement et la configuration d'Apache sont publics&nbsp;: <a href="https://github.com/MathisBernarde/portfolio">github.com/MathisBernarde/portfolio</a>.</p>

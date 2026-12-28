@@ -124,6 +124,8 @@ check('raisons annulées par une action humaine', Collect::REVERSIBLE === ['data
 
 /* Page de la visite : seules les adresses du site sont gardées */
 foreach (['/' => '/', '/en/' => '/en/', '/projets/todo/' => '/projets/todo/', '/en/projects/srv/' => '/en/projects/srv/',
+    '/articles/' => '/articles/', '/articles/serveur-1-go/' => '/articles/serveur-1-go/', '/en/articles/' => '/en/articles/',
+    '/en/articles/robots-sans-cookie/' => '/en/articles/robots-sans-cookie/', '/articles/x/' => null, '/articles/../' => null, '/articles/Serveur/' => null,
     '/projets/' => null, '/stats/' => null, '/projets/todo' => null, '/projets/../etc/' => null, '/en/projets/todo/' => null, '/projects/todo/' => null,
     '/projets/<script>/' => null, 42 => null, '' => null] as $in => $out) {
     $v = is_int($in) ? $in : (string) $in;
@@ -134,7 +136,9 @@ foreach (['/' => '/', '/en/' => '/en/', '/projets/todo/' => '/projets/todo/', '/
 $root = dirname(__DIR__, 2);
 $rd = fn (string $f): string => str_replace("\r\n", "\n", (string) @file_get_contents("$root/$f"));
 $src = [];
-foreach (['index.html', 'i18n.js', 'projects.js', 'projects.en.js', 'tools/build-seo.mjs'] as $f) {
+$arts = array_map(fn ($f) => 'tools/articles/' . basename($f), array_filter(glob("$root/tools/articles/*.html") ?: [], fn ($f) => preg_match('/^[a-z0-9-]{2,26}\.(fr|en)\.html$/', basename($f))));
+sort($arts, SORT_STRING);
+foreach (['index.html', 'i18n.js', 'projects.js', 'projects.en.js', 'tools/build-seo.mjs', ...$arts] as $f) {
     $s = $rd($f);
     $src[] = $f === 'index.html' ? preg_replace('/<!-- seo:debut -->[\s\S]*?<!-- seo:fin -->/', '', $s, 1) : $s;
 }
@@ -147,6 +151,10 @@ $keys = array_filter(glob("$root/*.txt") ?: [], fn ($f) => preg_match('/^[0-9a-f
 check('clé IndexNow présente', count($keys) === 1);
 preg_match_all('~<loc>https://mathis-bernarde\.fr(/[^<]*)</loc>~', $sitemap, $locs);
 check('plan du site : 2 accueils + 2 pages par projet', count($locs[1]) >= 4 && count($locs[1]) % 2 === 0, (string) count($locs[1]));
+check('plan du site : liste des articles et chaque article, en français et en anglais',
+    in_array('/articles/', $locs[1], true) && in_array('/en/articles/', $locs[1], true)
+    && count(preg_grep('~^/articles/[a-z0-9-]+/$~', $locs[1])) === count($arts) / 2 && count(preg_grep('~^/en/articles/[a-z0-9-]+/$~', $locs[1])) === count($arts) / 2,
+    (string) count($arts));
 $alts = [];
 foreach ($locs[1] as $path) {
     $html = $rd(ltrim($path, '/') . 'index.html');

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<!-- Page générée par tools/build-seo.mjs depuis tools/articles : ne pas modifier à la main -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- seo:debut -->
+    <!-- Généré par tools/build-seo.mjs : ne pas modifier à la main -->
+    <title>126 visits, 106 bots: spotting them without cookies · Mathis Bernardé</title>
+    <meta name="description" content="My home-made analytics separates bots from humans with no cookie and no stored IP address, under one rule: only classify a bot on proof.">
+    <link rel="canonical" href="https://mathis-bernarde.fr/en/articles/robots-sans-cookie/">
+    <link rel="alternate" hreflang="fr" href="https://mathis-bernarde.fr/articles/robots-sans-cookie/">
+    <link rel="alternate" hreflang="en" href="https://mathis-bernarde.fr/en/articles/robots-sans-cookie/">
+    <link rel="alternate" hreflang="x-default" href="https://mathis-bernarde.fr/articles/robots-sans-cookie/">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Mathis Bernardé">
+    <meta property="og:locale" content="en_GB">
+    <meta property="og:locale:alternate" content="fr_FR">
+    <meta property="og:url" content="https://mathis-bernarde.fr/en/articles/robots-sans-cookie/">
+    <meta property="og:title" content="126 visits, 106 bots: spotting them without cookies · Mathis Bernardé">
+    <meta property="og:description" content="My home-made analytics separates bots from humans with no cookie and no stored IP address, under one rule: only classify a bot on proof.">
+    <meta property="og:image" content="https://mathis-bernarde.fr/assets/img/og/accueil-en.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Mathis Bernardé, full-stack developer">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BlogPosting","@id":"https://mathis-bernarde.fr/en/articles/robots-sans-cookie/#article","headline":"126 visits, 106 bots: spotting them without cookies","description":"My home-made analytics separates bots from humans with no cookie and no stored IP address, under one rule: only classify a bot on proof.","url":"https://mathis-bernarde.fr/en/articles/robots-sans-cookie/","inLanguage":"en","datePublished":"2026-12-28","dateModified":"2026-12-28","image":"https://mathis-bernarde.fr/assets/img/og/accueil-en.png","author":{"@id":"https://mathis-bernarde.fr/#mathis"},"publisher":{"@id":"https://mathis-bernarde.fr/#mathis"},"mainEntityOfPage":{"@id":"https://mathis-bernarde.fr/en/articles/robots-sans-cookie/"}},{"@type":"WebPage","@id":"https://mathis-bernarde.fr/en/articles/robots-sans-cookie/","url":"https://mathis-bernarde.fr/en/articles/robots-sans-cookie/","name":"126 visits, 106 bots: spotting them without cookies","inLanguage":"en","isPartOf":{"@id":"https://mathis-bernarde.fr/#site"}},{"@type":"Person","@id":"https://mathis-bernarde.fr/#mathis","name":"Mathis Bernardé","url":"https://mathis-bernarde.fr/","sameAs":["https://github.com/MathisBernarde","https://www.linkedin.com/in/mathis-bernard%C3%A9-97b712354/"]}]}</script>
+    <!-- seo:fin -->
+    <meta name="theme-color" content="#2430E6">
+    <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+    <link rel="alternate icon" href="/assets/img/favicon-32.png" type="image/png">
+    <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+    <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/assets/css/fiche.css">
+    <link rel="stylesheet" href="/assets/css/article.css">
+    <script src="/stats.js" defer></script>
+</head>
+<body class="fiche-page">
+    <a class="skip" href="#article">Skip to content</a>
+    <header class="fbar">
+        <a class="brand" href="/en/">Mathis Bernardé</a>
+        <nav class="fbar__nav mono" aria-label="Articles">
+            <a href="/en/articles/">← All articles</a>
+            <a class="fbar__lang" href="/articles/robots-sans-cookie/" hreflang="fr" lang="fr" title="Lire en français">FR</a>
+        </nav>
+    </header>
+    <main id="article">
+        <article class="post">
+            <p class="post__meta mono">Articles · <time datetime="2026-12-28">28 December 2026</time> · 5 min read</p>
+            <h1>126 visits, 106 bots: spotting them without cookies</h1>
+<p class="lede">From 12 to 27 December 2026, this site's analytics saw 126 visits that run JavaScript. 106 were bots. I spot them with no cookie and without keeping any IP address, under a single rule: only classify a visit as a bot on proof.</p>
+
+<h2>Why there are so many</h2>
+<p>Every HTTPS certificate is written into public logs. Minutes after a new address goes live, programs come to visit it. The simplest ones do not run JavaScript and are never counted. The others drive a real headless browser: to a naive analytics tool, they are visitors.</p>
+
+<h2>What counts as proof</h2>
+<p>No suspicion, no score: every reason is a checkable fact. Here is what sorted the 106 bots.</p>
+<table>
+    <thead><tr><th>Proof</th><th>Visits</th></tr></thead>
+    <tbody>
+        <tr><td>Hosting network (AWS, Google Cloud, OVH…), with no human action at all</td><td>32</td></tr>
+        <tr><td>800 × 600 screen, the default size of headless Chrome</td><td>25</td></tr>
+        <tr><td>Declares itself a bot (HeadlessChrome, bot, crawler…)</td><td>14</td></tr>
+        <tr><td>Automated browser (<code>navigator.webdriver</code>)</td><td>13</td></tr>
+        <tr><td>Exact same device, 3 times, from 2 different hosting providers</td><td>10</td></tr>
+        <tr><td>Page cut off right after its first 2 seconds</td><td>6</td></tr>
+        <tr><td>Scrolled to the bottom with no wheel or touch</td><td>2</td></tr>
+        <tr><td>Other inconsistencies (engine, screen, page never shown)</td><td>4</td></tr>
+    </tbody>
+</table>
+<p>The network is worked out from the IP address during the visit (DB-IP database), then the address is forgotten: it is written neither to the database nor to the server log.</p>
+
+<h2>A proof can be cancelled</h2>
+<p>A human behind a VPN also comes from a hosting provider. That proof, like an inconsistent screen or engine, is therefore reversible: a real human gesture (click, touch, keyboard, wheel, mouse path) moves the visit back to the humans. A single isolated mouse move is not enough; a program can fake it.</p>
+<p>Some proofs wait for the visit to end: behaviour is checked 30 minutes later, once the visit is over. And a visit I reclassify by hand is never touched again by the automatic sorting.</p>
+
+<h2>What I do not do</h2>
+<p>No cookie, no fingerprint following someone from one day to the next, no stored IP address. "Do Not Track", "Global Privacy Control" and the "Do not measure me" button stop all sending. That is what lets the site do without a consent banner, under the exemption the French data protection authority (CNIL) provides for audience measurement.</p>
+
+<h2>What is left</h2>
+<p>20 human visits out of 126. Few, but real: it is the only figure I care about. Without this sorting, I would have believed in 126 visitors, with click and reading statistics skewed by programs.</p>
+
+<p class="end">The collection and sorting code is public: <a href="https://github.com/MathisBernarde/portfolio">github.com/MathisBernarde/portfolio</a> (<code>server/src/Collect.php</code>). What this site measures: <a href="/en/#confidentialite">Privacy</a> window.</p>
+        </article>
+    </main>
+    <footer class="footer mono" data-theme="ink">
+        <span>© 2026 Mathis Bernardé</span>
+        <span>No framework, no template.</span>
+        <span class="footer__links"><a href="https://github.com/MathisBernarde" target="_blank" rel="noopener noreferrer">GitHub ↗</a> <a href="https://www.linkedin.com/in/mathis-bernard%C3%A9-97b712354/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a> <a href="/en/articles/">Articles</a> <a href="/en/#contact">Get in touch</a> <a href="/en/#confidentialite">Privacy</a> <a href="/en/#mentions-legales">Legal notice</a></span>
+    </footer>
+</body>
+</html>

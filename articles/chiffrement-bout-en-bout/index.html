@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<!-- Page générée par tools/build-seo.mjs depuis tools/articles : ne pas modifier à la main -->
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- seo:debut -->
+    <!-- Généré par tools/build-seo.mjs : ne pas modifier à la main -->
+    <title>Une to-do list que même mon serveur ne peut pas lire · Mathis Bernardé</title>
+    <meta name="description" content="Synchronisation entre navigateur et iPhone, chiffrée de bout en bout : un mot de passe, deux clés, et un serveur qui ne stocke que des blocs illisibles.">
+    <link rel="canonical" href="https://mathis-bernarde.fr/articles/chiffrement-bout-en-bout/">
+    <link rel="alternate" hreflang="fr" href="https://mathis-bernarde.fr/articles/chiffrement-bout-en-bout/">
+    <link rel="alternate" hreflang="en" href="https://mathis-bernarde.fr/en/articles/chiffrement-bout-en-bout/">
+    <link rel="alternate" hreflang="x-default" href="https://mathis-bernarde.fr/articles/chiffrement-bout-en-bout/">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Mathis Bernardé">
+    <meta property="og:locale" content="fr_FR">
+    <meta property="og:locale:alternate" content="en_GB">
+    <meta property="og:url" content="https://mathis-bernarde.fr/articles/chiffrement-bout-en-bout/">
+    <meta property="og:title" content="Une to-do list que même mon serveur ne peut pas lire · Mathis Bernardé">
+    <meta property="og:description" content="Synchronisation entre navigateur et iPhone, chiffrée de bout en bout : un mot de passe, deux clés, et un serveur qui ne stocke que des blocs illisibles.">
+    <meta property="og:image" content="https://mathis-bernarde.fr/assets/img/og/accueil-fr.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Mathis Bernardé, développeur full-stack">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BlogPosting","@id":"https://mathis-bernarde.fr/articles/chiffrement-bout-en-bout/#article","headline":"Une to-do list que même mon serveur ne peut pas lire","description":"Synchronisation entre navigateur et iPhone, chiffrée de bout en bout : un mot de passe, deux clés, et un serveur qui ne stocke que des blocs illisibles.","url":"https://mathis-bernarde.fr/articles/chiffrement-bout-en-bout/","inLanguage":"fr-FR","datePublished":"2026-12-28","dateModified":"2026-12-28","image":"https://mathis-bernarde.fr/assets/img/og/accueil-fr.png","author":{"@id":"https://mathis-bernarde.fr/#mathis"},"publisher":{"@id":"https://mathis-bernarde.fr/#mathis"},"mainEntityOfPage":{"@id":"https://mathis-bernarde.fr/articles/chiffrement-bout-en-bout/"}},{"@type":"WebPage","@id":"https://mathis-bernarde.fr/articles/chiffrement-bout-en-bout/","url":"https://mathis-bernarde.fr/articles/chiffrement-bout-en-bout/","name":"Une to-do list que même mon serveur ne peut pas lire","inLanguage":"fr-FR","isPartOf":{"@id":"https://mathis-bernarde.fr/#site"}},{"@type":"Person","@id":"https://mathis-bernarde.fr/#mathis","name":"Mathis Bernardé","url":"https://mathis-bernarde.fr/","sameAs":["https://github.com/MathisBernarde","https://www.linkedin.com/in/mathis-bernard%C3%A9-97b712354/"]}]}</script>
+    <!-- seo:fin -->
+    <meta name="theme-color" content="#2430E6">
+    <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+    <link rel="alternate icon" href="/assets/img/favicon-32.png" type="image/png">
+    <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+    <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/assets/css/fiche.css">
+    <link rel="stylesheet" href="/assets/css/article.css">
+    <script src="/stats.js" defer></script>
+</head>
+<body class="fiche-page">
+    <a class="skip" href="#article">Aller au contenu</a>
+    <header class="fbar">
+        <a class="brand" href="/">Mathis Bernardé</a>
+        <nav class="fbar__nav mono" aria-label="Articles">
+            <a href="/articles/">← Tous les articles</a>
+            <a class="fbar__lang" href="/en/articles/chiffrement-bout-en-bout/" hreflang="en" lang="en" title="Read in English">EN</a>
+        </nav>
+    </header>
+    <main id="article">
+        <article class="post">
+            <p class="post__meta mono">Articles · <time datetime="2026-12-28">28 décembre 2026</time> · 5 min de lecture</p>
+            <h1>Une to-do list que même mon serveur ne peut pas lire</h1>
+<p class="lede">Ma to-do list se synchronise entre l'extension du navigateur et l'iPhone en passant par mon serveur. Ce serveur ne peut pas lire une seule tâche&nbsp;: il ne reçoit que des blocs chiffrés, et jamais le mot de passe. Voici comment, et la seule exception que j'ai acceptée.</p>
+
+<h2>Le problème</h2>
+<p>Une application de tâches synchronisée garde d'habitude tout en clair chez son éditeur&nbsp;: rendez-vous médicaux, listes de courses, idées. Je voulais la synchronisation sans confier ce contenu à qui que ce soit, moi compris en tant qu'administrateur du serveur.</p>
+
+<h2>Un mot de passe, deux clés</h2>
+<p>Le mot de passe ne quitte jamais l'appareil. Le navigateur en tire 512 bits avec PBKDF2-SHA256, 600&nbsp;000 itérations et un sel propre au compte, puis coupe le résultat en deux.</p>
+<pre>mot de passe ── PBKDF2-SHA256, 600 000 itérations ──► 512 bits
+                                 ├─ 256 bits : clé d'authentification (envoyée)
+                                 └─ 256 bits : clé de chiffrement de clé (jamais envoyée)</pre>
+<p>La clé d'authentification sert à se connecter. Le serveur n'en garde qu'un hachage Argon2id&nbsp;: même avec sa base, on ne retrouve ni la clé, ni le mot de passe. La seconde moitié ne part jamais.</p>
+
+<h2>Une clé de données qu'on peut ré-envelopper</h2>
+<p>Les tâches ne sont pas chiffrées directement avec le mot de passe. Une clé de données de 256&nbsp;bits, tirée au hasard, chiffre tout en AES-256-GCM. Cette clé est stockée sur le serveur deux fois, enveloppée&nbsp;: une fois par la clé tirée du mot de passe, une fois par une clé de récupération de 51 caractères (environ 255 bits), affichée une seule fois pour être imprimée.</p>
+<p>Conséquence pratique&nbsp;: changer de mot de passe ne réchiffre aucune tâche, on ré-enveloppe seulement la clé de données. Mot de passe oublié&nbsp;? La clé de récupération la déverrouille. Les deux perdus&nbsp;: les données sont illisibles, pour moi aussi.</p>
+
+<h2>Ce que voit le serveur</h2>
+<p>Pour chaque tâche et chaque dossier&nbsp;: un bloc opaque, son identifiant, son type et un numéro de révision. Rien d'autre. La démonstration en haut de l'accueil de ce site fait exactement ce calcul dans votre navigateur&nbsp;: elle affiche la phrase en clair, puis ce que le serveur reçoit.</p>
+
+<h2>Hors ligne, et deux appareils qui modifient la même tâche</h2>
+<p>Chaque appareil garde ses données et marche sans réseau. Quand deux appareils modifient la même tâche hors ligne, la fusion se fait sur l'appareil, champ par champ&nbsp;: chaque champ porte une horloge (millisecondes, compteur, appareil) qui reste croissante même si l'heure du téléphone recule. La modification la plus récente de chaque champ gagne. Cocher une tâche sur l'iPhone et la renommer sur l'ordinateur garde donc les deux changements.</p>
+<p>Limite assumée&nbsp;: les sous-tâches d'une tâche forment un seul champ. Deux modifications simultanées de sous-tâches sur deux appareils&nbsp;: la plus récente gagne.</p>
+
+<h2>L'exception que j'ai choisie</h2>
+<p>Pour qu'une alarme sonne dans l'application Horloge de l'iPhone, un Raccourci doit connaître son titre. Pour les seules tâches avec alarme, et seulement si l'utilisateur installe ce Raccourci, ce titre part en clair. C'est le seul contenu que le serveur peut lire, et c'est écrit noir sur blanc dans la documentation du projet. Une exception assumée me paraît plus honnête qu'une promesse absolue qu'on contourne en silence.</p>
+
+<h2>Comment je sais que ça tient</h2>
+<p>169 tests Playwright tournent sur un Chromium neuf à chaque fois&nbsp;: chiffrement et déchiffrement, enveloppe de la clé, récupération, fusion des conflits, et un test pour chaque faille trouvée lors de l'audit de sécurité du projet.</p>
+
+<p class="end">Le code de l'extension (version publique) est sur GitHub&nbsp;: <a href="https://github.com/MathisBernarde/to-do-list-extention">github.com/MathisBernarde/to-do-list-extention</a>. Fiche du projet&nbsp;: <a href="/projets/todo/">To-Do List</a>.</p>
+        </article>
+    </main>
+    <footer class="footer mono" data-theme="ink">
+        <span>© 2026 Mathis Bernardé</span>
+        <span>Sans framework, sans template.</span>
+        <span class="footer__links"><a href="https://github.com/MathisBernarde" target="_blank" rel="noopener noreferrer">GitHub ↗</a> <a href="https://www.linkedin.com/in/mathis-bernard%C3%A9-97b712354/" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a> <a href="/articles/">Articles</a> <a href="/#contact">Me contacter</a> <a href="/#confidentialite">Confidentialité</a> <a href="/#mentions-legales">Mentions légales</a></span>
+    </footer>
+</body>
+</html>

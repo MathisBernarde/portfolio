@@ -88,6 +88,8 @@ function setLangButtons(lang) {
 const nextPaint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 
 const langHooks = []; // fonctions à rappeler après un changement de langue
+// Liens « Articles » : la version de la langue affichée
+langHooks.push(() => $$('a[href$="articles/"]').forEach((a) => a.setAttribute('href', LANG === 'en' ? '/en/articles/' : '/articles/')));
 
 function applyLang(lang) {
     LANG = lang;

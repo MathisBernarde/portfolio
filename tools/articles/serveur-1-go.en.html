@@ -1,0 +1,45 @@
+<!--
+title: A fast portfolio on a free 1 GB server
+description: Five fixes on the server, each one measured: on slow 4G, the blank screen of a first visit went from 1.97 to 1.45 s, with no framework and no CDN.
+date: 2026-12-28
+read: 5
+-->
+<p class="lede">This site runs on a free server with 1&nbsp;GB of memory, with no framework and no CDN. To make it load fast anyway, I made five fixes on the server and measured each one. The most visible: on slow 4G, the blank screen of a first visit went from 1.97 to 1.45&nbsp;s.</p>
+
+<h2>The machine</h2>
+<p>The site runs on a free Oracle Cloud instance: one core, 1&nbsp;GB of memory. It also hosts three other applications I wrote (two intranets and the API of my to-do list), on Apache and PHP&nbsp;8.3, with MariaDB.</p>
+<p>With so little memory, the temptation is to put a layer in front (a CDN, a cache). I chose to look at what the server was doing wrong.</p>
+<p>To measure, I really slow down the server's network (<code>tc</code>, slow 4G profile) instead of using Chrome's emulation, which ignores HTTP/2. Every figure is the median of 9 runs, with the before and after versions alternating.</p>
+
+<h2>1. HTTP/2 meant leaving mod_php</h2>
+<p>With mod_php, Apache runs in <code>prefork</code> mode: one process per connection, one request at a time. HTTP/2, which sends every file of a page over a single connection, loses its point there. I moved to <code>MPM event</code> and PHP-FPM, with one process pool per site, each with its own cap: a busy site can no longer take all the memory from the other three.</p>
+
+<h2>2. Compress once, not on every visit</h2>
+<p>Apache compressed each file on the fly. On this processor, that is 40&nbsp;ms per file. When a first visit asks for its files at the same time, they wait in line: the sixth one arrived 0.56&nbsp;s later.</p>
+<p>The deployment script now compresses every text file once (Brotli level 11, gzip level 9) and Apache serves the compressed file as is, with no computation.</p>
+<pre>find "$STAGE" -name '*.js' -size +1k \
+    -exec brotli -q 11 -f {} + -exec gzip -9 -k -f -n {} +</pre>
+
+<h2>3. The stylesheet inside the page</h2>
+<p>The browser shows nothing until it has the stylesheet. On slow 4G, that is one more round trip before the first pixel. At deployment, the CSS is copied into each page. The repository keeps its <code>&lt;link&gt;</code> tags; only the published folder is rewritten.</p>
+<table>
+    <thead><tr><th>Blank screen, slow 4G</th><th>Before</th><th>After</th></tr></thead>
+    <tbody>
+        <tr><td>Median</td><td>1.97 s</td><td>1.45 s</td></tr>
+        <tr><td>Slowest 10%</td><td>2.37 s</td><td>1.66 s</td></tr>
+    </tbody>
+</table>
+
+<h2>4. The ETag Apache did not recognise</h2>
+<p>On a return visit, the browser should have received <code>304</code> responses: "nothing changed, keep your copy". It received <code>200</code> responses and downloaded the 13 files again, 119&nbsp;KiB.</p>
+<p>The cause: Apache adds <code>-gzip</code> to the ETag of a compressed response, then no longer recognises that ETag when the browser sends it back. <code>FileETag None</code> fixes it: the modification date is enough.</p>
+<p>For scripts, I went further. Deployment adds the commit number to their address (<code>app.js?v=ff44f69</code>) and Apache declares them valid for a year. The browser never asks for them again, and a new version gets a new address.</p>
+
+<h2>5. Fonts on my own server</h2>
+<p>The fonts came from Google Fonts: two more domains to reach before showing text, and text that jumped when the font arrived. Hosted on the server and preloaded, the layout shift went from 0.093 to 0.008 on a 1,600&nbsp;px screen.</p>
+
+<h2>What I take away</h2>
+<p>Lighthouse reports 3.2&nbsp;s for the main paint on mobile. That is a simulation. Real visits, measured by the site itself, sit between 1.4 and 1.7&nbsp;s. I tune for the seconds. The score does not count.</p>
+<p>None of these fixes needed more hardware. Each one corrects something the server was doing badly.</p>
+
+<p class="end">The deployment script and the Apache configuration are public: <a href="https://github.com/MathisBernarde/portfolio">github.com/MathisBernarde/portfolio</a>.</p>
