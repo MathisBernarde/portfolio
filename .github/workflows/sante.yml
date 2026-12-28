@@ -1,0 +1,32 @@
+# Santé du site, vérifiée de l'extérieur chaque heure : si une étape échoue, GitHub envoie un e-mail.
+#   1. les pages publiques répondent (serveur, Apache, DNS, certificat) ;
+#   2. /sante répond « ok » : tâche de nuit, Google et Bing, sauvegarde et sa copie sur le PC,
+#      certificats des sites du serveur, disque, échéance de security.txt (server/public/sante.php).
+# GitHub met en pause les tâches planifiées d'un dépôt public sans activité depuis 60 jours :
+# un commit (ou « Enable workflow » dans l'onglet Actions) les relance.
+name: Santé du site
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Pages publiques
+        run: |
+          for u in / /en/ /projets/todo/ /favicon.ico /.well-known/security.txt; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 20 --retry-all-errors --max-time 20 "https://mathis-bernarde.fr$u")
+            echo "$u : $code"
+            [ "$code" = 200 ] || exit 1
+          done
+      - name: Serveur (/sante)
+        run: |
+          r=$(curl -s --retry 3 --retry-delay 20 --max-time 20 https://mathis-bernarde.fr/sante || true)
+          echo "$r"
+          [ "$r" = ok ]

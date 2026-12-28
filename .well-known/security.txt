@@ -1,0 +1,6 @@
+# Signaler une faille sur mathis-bernarde.fr ou l'un de mes projets : par le formulaire de contact.
+# Report a vulnerability in mathis-bernarde.fr or one of my projects: through the contact form.
+Contact: https://mathis-bernarde.fr/#contact
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: fr, en
+Canonical: https://mathis-bernarde.fr/.well-known/security.txt

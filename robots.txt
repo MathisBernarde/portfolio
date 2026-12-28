@@ -4,5 +4,6 @@
 User-agent: *
 Disallow: /collect
 Disallow: /stats/api/
+Disallow: /sante
 
 Sitemap: https://mathis-bernarde.fr/sitemap.xml

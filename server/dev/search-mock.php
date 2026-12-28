@@ -112,6 +112,12 @@ if (preg_match('~^/webmasters/v3/sites/[^/]+/sitemaps$~', $path)) {
 if ($path === '/inspect') {
     $q = json_decode($body, true);
     $u = (string)$q['inspectionUrl'];
+    // Erreur passagère de Google, une seule fois par adresse (MOCK_FLAKY=resto : pages dont l'adresse contient « resto »)
+    $flaky = getenv('MOCK_FLAKY');
+    if ($flaky && str_contains($u, $flaky)) {
+        $mark = sys_get_temp_dir() . '/search-mock-flaky-' . md5($u);
+        if (!is_file($mark)) { touch($mark); $out(['error' => ['code' => 500, 'message' => 'Internal error encountered.', 'status' => 'INTERNAL']], 500); }
+    }
     $x = $h($u) % 4;
     $ok = $x < 2 || $u === 'https://mathis-bernarde.fr/';
     $res = ['inspectionResultLink' => 'https://search.google.com/search-console/inspect?resource_id=sc-domain%3Amathis-bernarde.fr&id=' . md5($u),
