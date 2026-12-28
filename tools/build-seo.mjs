@@ -295,7 +295,7 @@ function projectPage(raw, i, lang) {
         <div class="sheet__inner">
             ${videoHTML(p, tt)}
             ${p.metrics ? `<dl class="sheet__metrics">${p.metrics.map((m) => `<div><dt class="mono">${esc(m.l)}</dt><dd>${esc(m.n)}</dd></div>`).join('')}</dl>` : ''}
-            ${p.role ? `<p class="sheet__role"><span class="mono">${tt.role}</span><span>${esc(p.role)}</span></p>` : ''}
+            ${p.role ? `<p class="sheet__role"><span class="mono">${tt.role}</span><span>${esc(p.role)}</span></p>` : ''}${p.quote ? `<figure class="sheet__quote"><blockquote><p>${esc(p.quote.text)}</p></blockquote><figcaption class="mono">${esc(p.quote.who)}</figcaption></figure>` : ''}
             <div class="sheet__duo">
                 <section><h2 class="mono">${tt.need}</h2><p>${esc(p.need)}</p></section>
                 <section><h2 class="mono">${tt.delivered}</h2><p>${esc(p.delivered)}</p></section>

@@ -16,6 +16,7 @@
      stack    : [..]
      links    : [{ label, url }]
      video    : { src, poster } ou { embed } (facultatif)
+     quote    : { text, who } (facultatif) : recommandation, seulement avec l'accord écrit de la personne citée
    Vidéo : déposer assets/videos/<id>.mp4 (et .jpg pour l'affiche) puis ajouter la ligne video
    au projet (chemins absolus : la fiche s'affiche aussi sous /en/ et /projets/). Les vidéos sont
    tournées par script : tools/video/.

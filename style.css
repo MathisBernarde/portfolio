@@ -556,6 +556,12 @@ html.is-locked .topbar { padding-right: calc(var(--pad) + var(--sbw, 0px)); }
 
 .sheet__role { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; padding: 16px 20px; border-radius: 12px; background: var(--paper-2); }
 .sheet__role .mono { color: var(--blue); }
+/* Recommandation (fiche d'un projet) : mot écrit et validé par la personne citée, jamais reformulé */
+.sheet__quote { position: relative; padding: 4px 0 4px 22px; border-left: 3px solid var(--signal); }
+.sheet__quote p { font-family: var(--f-display); font-weight: 650; font-variation-settings: 'wdth' 104; font-size: 1.18rem; line-height: 1.45; letter-spacing: -.01em; }
+.sheet__quote p::before { content: '« '; } .sheet__quote p::after { content: ' »'; }
+:lang(en) .sheet__quote p::before { content: '“'; } :lang(en) .sheet__quote p::after { content: '”'; }
+.sheet__quote figcaption { margin-top: 10px; font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 
 .sheet__duo { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(22px, 3vw, 44px); }
 .sheet__duo p { font-size: 1.02rem; line-height: 1.68; }
