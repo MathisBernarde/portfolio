@@ -1,0 +1,36 @@
+<!--
+title: Une to-do list que même mon serveur ne peut pas lire
+description: Synchronisation entre navigateur et iPhone, chiffrée de bout en bout : un mot de passe, deux clés, et un serveur qui ne stocke que des blocs illisibles.
+date: 2026-12-28
+read: 5
+-->
+<p class="lede">Ma to-do list se synchronise entre l'extension du navigateur et l'iPhone en passant par mon serveur. Ce serveur ne peut pas lire une seule tâche&nbsp;: il ne reçoit que des blocs chiffrés, et jamais le mot de passe. Voici comment, et la seule exception que j'ai acceptée.</p>
+
+<h2>Le problème</h2>
+<p>Une application de tâches synchronisée garde d'habitude tout en clair chez son éditeur&nbsp;: rendez-vous médicaux, listes de courses, idées. Je voulais la synchronisation sans confier ce contenu à qui que ce soit, moi compris en tant qu'administrateur du serveur.</p>
+
+<h2>Un mot de passe, deux clés</h2>
+<p>Le mot de passe ne quitte jamais l'appareil. Le navigateur en tire 512 bits avec PBKDF2-SHA256, 600&nbsp;000 itérations et un sel propre au compte, puis coupe le résultat en deux.</p>
+<pre>mot de passe ── PBKDF2-SHA256, 600 000 itérations ──► 512 bits
+                                 ├─ 256 bits : clé d'authentification (envoyée)
+                                 └─ 256 bits : clé de chiffrement de clé (jamais envoyée)</pre>
+<p>La clé d'authentification sert à se connecter. Le serveur n'en garde qu'un hachage Argon2id&nbsp;: même avec sa base, on ne retrouve ni la clé, ni le mot de passe. La seconde moitié ne part jamais.</p>
+
+<h2>Une clé de données qu'on peut ré-envelopper</h2>
+<p>Les tâches ne sont pas chiffrées directement avec le mot de passe. Une clé de données de 256&nbsp;bits, tirée au hasard, chiffre tout en AES-256-GCM. Cette clé est stockée sur le serveur deux fois, enveloppée&nbsp;: une fois par la clé tirée du mot de passe, une fois par une clé de récupération de 51 caractères (environ 255 bits), affichée une seule fois pour être imprimée.</p>
+<p>Conséquence pratique&nbsp;: changer de mot de passe ne réchiffre aucune tâche, on ré-enveloppe seulement la clé de données. Mot de passe oublié&nbsp;? La clé de récupération la déverrouille. Les deux perdus&nbsp;: les données sont illisibles, pour moi aussi.</p>
+
+<h2>Ce que voit le serveur</h2>
+<p>Pour chaque tâche et chaque dossier&nbsp;: un bloc opaque, son identifiant, son type et un numéro de révision. Rien d'autre. La démonstration en haut de l'accueil de ce site fait exactement ce calcul dans votre navigateur&nbsp;: elle affiche la phrase en clair, puis ce que le serveur reçoit.</p>
+
+<h2>Hors ligne, et deux appareils qui modifient la même tâche</h2>
+<p>Chaque appareil garde ses données et marche sans réseau. Quand deux appareils modifient la même tâche hors ligne, la fusion se fait sur l'appareil, champ par champ&nbsp;: chaque champ porte une horloge (millisecondes, compteur, appareil) qui reste croissante même si l'heure du téléphone recule. La modification la plus récente de chaque champ gagne. Cocher une tâche sur l'iPhone et la renommer sur l'ordinateur garde donc les deux changements.</p>
+<p>Limite assumée&nbsp;: les sous-tâches d'une tâche forment un seul champ. Deux modifications simultanées de sous-tâches sur deux appareils&nbsp;: la plus récente gagne.</p>
+
+<h2>L'exception que j'ai choisie</h2>
+<p>Pour qu'une alarme sonne dans l'application Horloge de l'iPhone, un Raccourci doit connaître son titre. Pour les seules tâches avec alarme, et seulement si l'utilisateur installe ce Raccourci, ce titre part en clair. C'est le seul contenu que le serveur peut lire, et c'est écrit noir sur blanc dans la documentation du projet. Une exception assumée me paraît plus honnête qu'une promesse absolue qu'on contourne en silence.</p>
+
+<h2>Comment je sais que ça tient</h2>
+<p>169 tests Playwright tournent sur un Chromium neuf à chaque fois&nbsp;: chiffrement et déchiffrement, enveloppe de la clé, récupération, fusion des conflits, et un test pour chaque faille trouvée lors de l'audit de sécurité du projet.</p>
+
+<p class="end">Le code de l'extension (version publique) est sur GitHub&nbsp;: <a href="https://github.com/MathisBernarde/to-do-list-extention">github.com/MathisBernarde/to-do-list-extention</a>. Fiche du projet&nbsp;: <a href="/projets/todo/">To-Do List</a>.</p>

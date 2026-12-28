@@ -1,0 +1,39 @@
+<!--
+title: 126 visits, 106 bots: spotting them without cookies
+description: My home-made analytics separates bots from humans with no cookie and no stored IP address, under one rule: only classify a bot on proof.
+date: 2026-12-28
+read: 5
+-->
+<p class="lede">From 12 to 27 December 2026, this site's analytics saw 126 visits that run JavaScript. 106 were bots. I spot them with no cookie and without keeping any IP address, under a single rule: only classify a visit as a bot on proof.</p>
+
+<h2>Why there are so many</h2>
+<p>Every HTTPS certificate is written into public logs. Minutes after a new address goes live, programs come to visit it. The simplest ones do not run JavaScript and are never counted. The others drive a real headless browser: to a naive analytics tool, they are visitors.</p>
+
+<h2>What counts as proof</h2>
+<p>No suspicion, no score: every reason is a checkable fact. Here is what sorted the 106 bots.</p>
+<table>
+    <thead><tr><th>Proof</th><th>Visits</th></tr></thead>
+    <tbody>
+        <tr><td>Hosting network (AWS, Google Cloud, OVH…), with no human action at all</td><td>32</td></tr>
+        <tr><td>800 × 600 screen, the default size of headless Chrome</td><td>25</td></tr>
+        <tr><td>Declares itself a bot (HeadlessChrome, bot, crawler…)</td><td>14</td></tr>
+        <tr><td>Automated browser (<code>navigator.webdriver</code>)</td><td>13</td></tr>
+        <tr><td>Exact same device, 3 times, from 2 different hosting providers</td><td>10</td></tr>
+        <tr><td>Page cut off right after its first 2 seconds</td><td>6</td></tr>
+        <tr><td>Scrolled to the bottom with no wheel or touch</td><td>2</td></tr>
+        <tr><td>Other inconsistencies (engine, screen, page never shown)</td><td>4</td></tr>
+    </tbody>
+</table>
+<p>The network is worked out from the IP address during the visit (DB-IP database), then the address is forgotten: it is written neither to the database nor to the server log.</p>
+
+<h2>A proof can be cancelled</h2>
+<p>A human behind a VPN also comes from a hosting provider. That proof, like an inconsistent screen or engine, is therefore reversible: a real human gesture (click, touch, keyboard, wheel, mouse path) moves the visit back to the humans. A single isolated mouse move is not enough; a program can fake it.</p>
+<p>Some proofs wait for the visit to end: behaviour is checked 30 minutes later, once the visit is over. And a visit I reclassify by hand is never touched again by the automatic sorting.</p>
+
+<h2>What I do not do</h2>
+<p>No cookie, no fingerprint following someone from one day to the next, no stored IP address. "Do Not Track", "Global Privacy Control" and the "Do not measure me" button stop all sending. That is what lets the site do without a consent banner, under the exemption the French data protection authority (CNIL) provides for audience measurement.</p>
+
+<h2>What is left</h2>
+<p>20 human visits out of 126. Few, but real: it is the only figure I care about. Without this sorting, I would have believed in 126 visitors, with click and reading statistics skewed by programs.</p>
+
+<p class="end">The collection and sorting code is public: <a href="https://github.com/MathisBernarde/portfolio">github.com/MathisBernarde/portfolio</a> (<code>server/src/Collect.php</code>). What this site measures: <a href="/en/#confidentialite">Privacy</a> window.</p>

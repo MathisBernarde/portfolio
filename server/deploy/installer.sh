@@ -24,7 +24,7 @@ rsync -a "$SRC"/.well-known "$STAGE"/
 for f in app.js i18n.js projects.js projects.en.js tsunami.js gravity.js stats.js robots.txt sitemap.xml; do cp "$SRC/$f" "$STAGE/"; done
 # Référencement : pages générées par tools/build-seo.mjs, clé IndexNow (<clé>.txt), fichiers de validation
 # de la Search Console (google*.html) et de Bing (BingSiteAuth.xml) s'ils sont présents
-rsync -a "$SRC"/en "$SRC"/projets "$STAGE"/
+rsync -a "$SRC"/en "$SRC"/projets "$SRC"/articles "$STAGE"/
 shopt -s nullglob
 for f in "$SRC"/[0-9a-f]*.txt "$SRC"/google*.html "$SRC"/BingSiteAuth.xml; do if [ -f "$f" ]; then cp "$f" "$STAGE/"; fi; done
 shopt -u nullglob

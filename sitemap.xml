@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Généré par tools/build-seo.mjs : ne pas modifier à la main -->
-<!-- sources: 9268502c0cdce36385f52bba3c0c86e6433afd66bc08d5a79e5bf9dfcc97c944 -->
+<!-- sources: 08b8a3688f1d0fec3fd3a64fd84fcd39bb8b56098a191a01ce0ff7f5e348acaf -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://mathis-bernarde.fr/</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://mathis-bernarde.fr/en/</loc><lastmod>2026-12-28</lastmod></url>
@@ -40,4 +40,12 @@
   <url><loc>https://mathis-bernarde.fr/en/projects/resto/</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://mathis-bernarde.fr/projets/folio/</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://mathis-bernarde.fr/en/projects/folio/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/articles/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/articles/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/articles/chiffrement-bout-en-bout/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/articles/chiffrement-bout-en-bout/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/articles/robots-sans-cookie/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/articles/robots-sans-cookie/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/articles/serveur-1-go/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/articles/serveur-1-go/</loc><lastmod>2026-12-28</lastmod></url>
 </urlset>

@@ -245,7 +245,7 @@ final class Collect
     /** Page du site : seulement les adresses qui existent (accueil FR / EN, page d'une fiche) */
     public static function page(mixed $v): ?string
     {
-        return self::str($v, 40, '~^/(projets/[a-z0-9]{2,16}/|en/(projects/[a-z0-9]{2,16}/)?)?$~');
+        return self::str($v, 40, '~^/(projets/[a-z0-9]{2,16}/|articles/(?:[a-z0-9-]{2,26}/)?|en/(?:projects/[a-z0-9]{2,16}/|articles/(?:[a-z0-9-]{2,26}/)?)?)?$~');
     }
 
     /** Raisons « robot » qu'une vraie action humaine annule (VPN, outil de développement, extension qui change l'agent) */
