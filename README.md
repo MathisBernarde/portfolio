@@ -91,6 +91,8 @@ Déposer `assets/videos/<id>.mp4`, puis ajouter `video: { src: 'assets/videos/<i
 - Préférence « réduire les animations » respectée partout, y compris pour la vague (simple fondu).
 - Aucune librairie JavaScript ; les polices (Archivo, Geist, Geist Mono, licence SIL OFL 1.1) sont hébergées dans `assets/fonts/`.
 
-## Crédits
+## Crédits et licence
 
 Conception, design et code : Mathis Bernardé. Polices : Archivo, Geist et Geist Mono (SIL Open Font License).
+
+Le code est sous licence MIT (voir `LICENSE`) : réutilisable en citant son auteur. Les textes, la photo, les vidéos et le logo n'en font pas partie : tous droits réservés.
