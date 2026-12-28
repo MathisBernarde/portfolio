@@ -718,6 +718,7 @@ final class Api
                 FROM visits v WHERE v.is_bot = 1 AND v.day >= ? ORDER BY v.started_at DESC LIMIT 60', [$since]),
             'unknown_country' => (int)$this->one('SELECT COUNT(*) FROM visits WHERE country IS NULL AND day >= ? AND is_bot = 0', [$since]),
             'php' => PHP_VERSION, 'db' => $this->one('SELECT VERSION()'),
+            'server' => Sante::checks($this->db),
         ];
     }
 

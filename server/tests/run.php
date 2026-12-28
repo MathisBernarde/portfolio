@@ -200,5 +200,27 @@ foreach (['court', 'avec espace dedans 1234567', str_repeat('a', 65), 'abc;def01
 }
 check('plan du site lu', count(Search::sitemapUrls()) >= 30, (string)count(Search::sitemapUrls()));
 
+/* Santé du serveur : repères de la sauvegarde et de la copie sur le PC (sans base) */
+require_once __DIR__ . '/../src/Sante.php';
+$sd = sys_get_temp_dir() . '/folio-sante-' . bin2hex(random_bytes(4));
+mkdir($sd);
+$byK = static fn(array $cs): array => array_column($cs, null, 'k');
+$c = $byK(Sante::checks(false, $sd));
+check('santé : sauvegarde absente = panne', isset($c['sauvegarde']) && !$c['sauvegarde']['ok']);
+check('santé : copie absente = panne', isset($c['copie-pc']) && !$c['copie-pc']['ok']);
+file_put_contents("$sd/sauvegarde", (string)(time() - 3600));
+file_put_contents("$sd/copie-pc", (string)(time() - 6 * 86400));
+$c = $byK(Sante::checks(false, $sd));
+check('santé : sauvegarde d\'il y a 1 h = ok', $c['sauvegarde']['ok']);
+check('santé : copie d\'il y a 6 jours = ok', $c['copie-pc']['ok']);
+file_put_contents("$sd/sauvegarde", (string)(time() - 27 * 3600));
+file_put_contents("$sd/copie-pc", (string)(time() - 8 * 86400));
+$c = $byK(Sante::checks(false, $sd));
+check('santé : sauvegarde de 27 h = panne', !$c['sauvegarde']['ok']);
+check('santé : copie de 8 jours = panne', !$c['copie-pc']['ok']);
+check('santé : security.txt lu et valide', isset($c['security.txt']) && $c['security.txt']['ok'], $c['security.txt']['detail'] ?? 'absent');
+check('santé : pas de vérification de base demandée', !isset($c['base']) && !isset($c['tache-de-nuit']));
+array_map('unlink', glob("$sd/*")); rmdir($sd);
+
 echo "$pass réussis, $fail échoués\n";
 exit($fail ? 1 : 0);

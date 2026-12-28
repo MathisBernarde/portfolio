@@ -7,6 +7,7 @@ require $APP . '/src/Totp.php';
 require $APP . '/src/Auth.php';
 require $APP . '/src/Collect.php';
 require $APP . '/src/Search.php';
+require $APP . '/src/Sante.php';
 require $APP . '/src/Api.php';
 
 header('X-Robots-Tag: noindex, nofollow');
