@@ -14,6 +14,7 @@ $root = realpath(__DIR__ . '/../..');
 if (preg_match('~^/(server|docs|\.git|\.env|README|CLAUDE)~i', $path)) { http_response_code(404); header('Content-Type: text/html; charset=utf-8'); readfile($root . '/404.html'); exit; }
 
 if ($path === '/collect') { require $pub . '/collect.php'; return true; }
+if ($path === '/sante') { require $pub . '/sante.php'; return true; }
 
 if ($path === '/stats' || str_starts_with($path, '/stats/')) {
     $file = realpath($pub . $path);

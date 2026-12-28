@@ -97,6 +97,11 @@ chmod 644 /etc/cron.d/folio
 for f in /var/log/folio-nuit.log /var/log/folio-geo.log /var/log/folio-recherche.log; do touch "$f"; chown www-data:adm "$f"; done
 # Clés de Google et de Bing (onglet Recherche) : hors du site, lisibles par PHP seulement
 install -d -o www-data -g www-data -m 700 /var/lib/folio/search
+# Page /sante : dossier de ses repères (dernière sauvegarde, dernière copie sur le PC) et liste des
+# certificats à surveiller, lue sur la machine (jamais dans le dépôt public)
+install -d -o www-data -g www-data -m 755 /var/lib/folio/sante
+DOMS=$(find /etc/letsencrypt/live -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort | paste -sd, -)
+if grep -q '^SANTE_DOMAINES=' "$DEST/app/.env"; then sed -i "s/^SANTE_DOMAINES=.*/SANTE_DOMAINES=$DOMS/" "$DEST/app/.env"; else echo "SANTE_DOMAINES=$DOMS" >> "$DEST/app/.env"; fi
 
 # 5. Apache + HTTPS : HTTP vers HTTPS, ancienne adresse redirigée, certificats par certbot --webroot
 #    (n'écrit rien dans la configuration d'Apache ; renouvelés par certbot.timer)
