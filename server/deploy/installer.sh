@@ -100,6 +100,8 @@ install -d -o www-data -g www-data -m 700 /var/lib/folio/search
 # Page /sante : dossier de ses repères (dernière sauvegarde, dernière copie sur le PC) et liste des
 # certificats à surveiller, lue sur la machine (jamais dans le dépôt public)
 install -d -o www-data -g www-data -m 755 /var/lib/folio/sante
+# Jeton de /sante (tiré une fois, jamais affiché ; même valeur dans le secret SANTE_TOKEN du dépôt GitHub)
+grep -q '^SANTE_TOKEN=' "$DEST/app/.env" || echo "SANTE_TOKEN=$(openssl rand -hex 32)" >> "$DEST/app/.env"
 DOMS=$(find /etc/letsencrypt/live -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | sort | paste -sd, -)
 if grep -q '^SANTE_DOMAINES=' "$DEST/app/.env"; then sed -i "s/^SANTE_DOMAINES=.*/SANTE_DOMAINES=$DOMS/" "$DEST/app/.env"; else echo "SANTE_DOMAINES=$DOMS" >> "$DEST/app/.env"; fi
 
