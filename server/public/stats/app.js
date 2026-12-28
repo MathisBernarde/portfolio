@@ -321,7 +321,7 @@
         ['_', 'Comportement'], ['chaleur', 'Carte de chaleur', 'flame'], ['lecture', 'Lecture de la page', 'book-open'], ['projets', 'Projets', 'folder-open'],
         ['contact', 'Contact', 'mail'], ['clics', 'Clics', 'mouse-pointer-click'], ['frictions', 'Frictions', 'triangle-alert'], ['vitesse', 'Vitesse réelle', 'gauge'],
         ['secrets', 'Secrets', 'sparkles'],
-        ['_', 'Données'], ['historique', 'Historique', 'history'], ['sante', 'Santé de la collecte', 'heart-pulse'], ['reglages', 'Réglages', 'settings'],
+        ['_', 'Données'], ['historique', 'Historique', 'history'], ['sante', 'Santé du site', 'heart-pulse'], ['reglages', 'Réglages', 'settings'],
     ];
     function shell() {
         app.className = 'shell';
@@ -1302,13 +1302,19 @@
 
     /* ------------------------------------------------------------ Santé */
     async function vHealth() {
-        filterBar('Santé de la collecte', { filters: false });
+        filterBar('Santé du site', { filters: false });
         const d = await api('health', { params: '' });
+        const srv = d.server || [], down = srv.filter((c) => !c.ok);
         const REASONS = { too_big: 'Envoi trop gros', cross_site: 'Envoyé depuis un autre site', bad_origin: 'Origine invalide', rate_ip: 'Trop d\'envois (limite)', bad_json: 'JSON invalide',
             bad_visit: 'Identifiant de visite invalide', bad_events: 'Liste d\'événements invalide', bad_event: 'Événement mal formé', bad_time: 'Horodatage invalide', bad_type: 'Type inconnu',
             visit_owner: 'Visite d\'un autre navigateur', visit_payloads: 'Trop d\'envois pour une visite', visit_events: 'Trop d\'événements pour une visite' };
         const tot = d.tables.reduce((s, t) => s + +t.mb, 0);
         setView(`
+            <section class="card health ${down.length ? 'health--ko' : ''}">
+                <header><h2>${ic(down.length ? 'triangle-alert' : 'circle-check')} ${down.length ? `${down.length} point${down.length > 1 ? 's' : ''} à regarder` : 'Serveur : tout va bien'}</h2>
+                    <span class="mono muted">vérifié aussi chaque heure par GitHub, qui envoie un e-mail en cas de panne</span></header>
+                <ul class="health__list">${srv.map((c) => `<li class="${c.ok ? '' : 'is-ko'}">${ic(c.ok ? 'circle-check' : 'circle-x')}<b>${esc(c.label)}</b><span class="muted">${esc(c.detail)}</span></li>`).join('')}</ul>
+            </section>
             <div class="kpis">
                 ${kpi('Envois reçus (30 j)', n(d.payloads), '', `${n(d.events)} événements`)}
                 ${kpi('Envois refusés (30 j)', n(d.rejects.reduce((s, r) => s + +r.n, 0)), '', 'voir le détail par raison')}

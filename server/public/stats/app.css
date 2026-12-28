@@ -320,3 +320,13 @@ details.visit[open] summary::before { transform: rotate(90deg); }
 details > summary { cursor: pointer; margin: 10px 0 4px; font-weight: 600; }
 .nw { white-space: nowrap; }
 .scroll-y { max-height: 620px; overflow: auto; }
+/* Santé du site : une ligne par vérification du serveur */
+.health { margin-bottom: 18px; }
+.health header h2 { display: flex; align-items: center; gap: 8px; }
+.health header h2 .i { width: 20px; height: 20px; color: var(--green, #1f9d55); }
+.health--ko header h2 .i { color: var(--signal); }
+.health__list { list-style: none; display: grid; gap: 2px; margin-top: 12px; }
+.health__list li { display: grid; grid-template-columns: 20px minmax(150px, 220px) 1fr; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); }
+.health__list .i { width: 16px; height: 16px; color: var(--green, #1f9d55); align-self: center; }
+.health__list li.is-ko .i, .health__list li.is-ko b { color: var(--signal); }
+@media (max-width: 560px) { .health__list li { grid-template-columns: 20px 1fr; } .health__list li > span { grid-column: 2; } }
