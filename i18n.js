@@ -175,7 +175,6 @@ const T = {
         cryptoNo: 'Web Crypto indisponible ici (page à ouvrir en https)',
 
         seeSheet: 'Voir la fiche →',
-        moreProjects: (n) => `Voir les ${n} autres projets ↓`,
         need: 'Le besoin', delivered: 'Ce que j\'ai livré', value: 'Ce que ça apporte', tech: 'Sous le capot',
         stack: 'Technologies', role: 'Mon rôle', talk: 'Parler de ce projet',
         privateCode: 'Code privé · accès ou démo sur demande',
@@ -186,7 +185,7 @@ const T = {
         videoAsk: 'demander une démo →',
         videoLabel: (n) => `Vidéo de présentation : ${n}`,
 
-        skillFilter: 'Compétence', skillClear: 'Retirer ce filtre', skillGo: 'Voir les projets',
+        skillFilter: 'Compétence', skillClear: 'Retirer ce filtre', skillGo: 'Voir les projets', skillN: (n) => `${n} projet${n > 1 ? 's' : ''}`, skillsMore: (n) => `Voir les ${n} autres compétences ↓`,
         skill: 'Compétence', count: 'Nombre de projets', openSheet: (n) => `Ouvrir la fiche ${n}`, yes: 'oui',
         privateRepo: ' · privé',
 
@@ -245,7 +244,6 @@ const T = {
         cryptoNo: 'Web Crypto unavailable here (open the page over https)',
 
         seeSheet: 'Open case study →',
-        moreProjects: (n) => `See the other ${n} projects ↓`,
         need: 'The need', delivered: 'What I delivered', value: 'What it brings', tech: 'Under the hood',
         stack: 'Technologies', role: 'My role', talk: 'Talk about this project',
         privateCode: 'Private code · access or demo on request',
@@ -256,7 +254,7 @@ const T = {
         videoAsk: 'request a demo →',
         videoLabel: (n) => `Presentation video: ${n}`,
 
-        skillFilter: 'Skill', skillClear: 'Remove this filter', skillGo: 'See the projects',
+        skillFilter: 'Skill', skillClear: 'Remove this filter', skillGo: 'See the projects', skillN: (n) => `${n} project${n > 1 ? 's' : ''}`, skillsMore: (n) => `See the other ${n} skills ↓`,
         skill: 'Skill', count: 'Number of projects', openSheet: (n) => `Open the ${n} case study`, yes: 'yes',
         privateRepo: ' · private',
 

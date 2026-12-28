@@ -372,23 +372,34 @@ function coverHTML(p) {
         <span class="cover__sig${long}"${font}>${esc(p.cover.sig)}</span></div>`;
 }
 
-// Mobile : 18 cartes l'une sous l'autre font une page interminable. On en montre 6, le reste sur demande.
+// Mobile : 18 cartes l'une sous l'autre faisaient une section de 3 800 px. Les cartes défilent de côté,
+// une à la fois (style.css), avec la position sous la rangée. Sur ordinateur rien ne change.
 const mobileGrid = window.matchMedia('(max-width: 720px)');
-let gridOpen = false;
+const gridPos = $('#grid-pos');
+let gridSwiped = false, posTick = false;
+function gridPosition() {
+    posTick = false;
+    const shown = $$('.card:not(.is-hidden)', grid);
+    if (!mobileGrid.matches || shown.length < 2) { gridPos.hidden = true; return; }
+    const step = shown[1].offsetLeft - shown[0].offsetLeft;
+    const end = grid.scrollLeft >= grid.scrollWidth - grid.clientWidth - 2;
+    const i = end ? shown.length - 1 : Math.min(shown.length - 1, Math.round(grid.scrollLeft / step));
+    gridPos.hidden = false;
+    $('i', gridPos).style.transform = `scaleX(${(i + 1) / shown.length})`;
+    $('.grid-pos__n', gridPos).textContent = `${i + 1} / ${shown.length}`;
+    // Même mesure qu'avant (« a voulu voir plus de projets ») : une fois arrivé à la 4e carte
+    if (!gridSwiped && i >= 3) { gridSwiped = true; track('grid_more'); }
+}
+grid.addEventListener('scroll', () => { if (!posTick) { posTick = true; requestAnimationFrame(gridPosition); } }, { passive: true });
 function applyFilter() {
     const skill = currentFilter.startsWith('skill:') ? SKILLS[+currentFilter.slice(6)] : null;
     $$('.card', grid).forEach((c) => c.classList.toggle('is-hidden',
         skill ? !skill[1].includes(c.dataset.id) : currentFilter !== 'all' && c.dataset.cat !== currentFilter));
-    const fold = mobileGrid.matches && !gridOpen && currentFilter === 'all';
-    const shown = $$('.card:not(.is-hidden)', grid);
-    shown.forEach((c, i) => c.classList.toggle('is-folded', fold && i >= 6));
-    const more = $('#grid-more');
-    more.hidden = !fold || shown.length <= 6;
-    more.textContent = t().moreProjects(shown.length - 6);
+    grid.scrollLeft = 0;
+    gridPosition();
     renderSkillChip();
 }
-$('#grid-more').addEventListener('click', () => { gridOpen = true; track('grid_more'); applyFilter(); });
-mobileGrid.addEventListener('change', applyFilter);
+mobileGrid.addEventListener('change', gridPosition);
 
 /* Pastille « Compétence : PHP ✕ » quand la grille est filtrée depuis la matrice */
 function renderSkillChip() {
@@ -659,14 +670,28 @@ function renderMatrix() {
             }<td class="count">${ids.length}</td></tr>`;
     }).join('')}</tbody>`;
     matrixTable.insertAdjacentHTML('beforeend', head + body);
-    // Sur mobile, la grille de points devient une liste : chaque compétence et ses projets
+    // Sur mobile, la grille de points devient une liste repliée : chaque compétence et son nombre de projets,
+    // ouverte d'un toucher (les projets qui la prouvent, et le filtre de la grille)
     $('#skills-m').innerHTML = SKILLS.map(([skillFr, ids], si) => {
         const skill = LANG === 'en' ? SKILLS_EN[si] : skillFr;
         const ps = cols.filter((p) => ids.includes(p.id));
-        return `<li><button class="skill-btn" data-skill="${si}">${esc(skill)}<span aria-hidden="true">→</span></button>
-            <div class="skills-m__p">${ps.map((p) => `<button data-open="${p.id}">${esc(p.short)}</button>`).join('')}</div></li>`;
+        return `<li><details><summary><span>${esc(skill)}</span><span class="skills-m__n mono">${tt.skillN(ps.length)}</span></summary>
+            <div class="skills-m__p">${ps.map((p) => `<button data-open="${p.id}">${esc(p.short)}</button>`).join('')}</div>
+            <button class="skill-btn skills-m__go mono" data-skill="${si}">${esc(tt.skillGo)}<span aria-hidden="true">→</span></button></details></li>`;
     }).join('');
+    // Les 10 premières (les plus prouvées), les 16 autres sur demande
+    const more = $('#skills-more'), lis = $$('#skills-m > li');
+    lis.forEach((li, i) => li.classList.toggle('is-folded', !skillsOpen && i >= SKILLS_SHOWN));
+    more.hidden = skillsOpen || lis.length <= SKILLS_SHOWN;
+    more.textContent = tt.skillsMore(lis.length - SKILLS_SHOWN);
 }
+const SKILLS_SHOWN = 10;
+let skillsOpen = false;
+$('#skills-more').addEventListener('click', (e) => {
+    skillsOpen = true;
+    $$('#skills-m > li').forEach((li) => li.classList.remove('is-folded'));
+    e.currentTarget.hidden = true;
+});
 new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { matrixTable.classList.add('is-in'); o.disconnect(); } }, { threshold: 0.2 }).observe(matrixTable);
 matrixTable.addEventListener('pointerover', (e) => {
     const cell = e.target.closest('[data-col]');
