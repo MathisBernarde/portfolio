@@ -389,7 +389,7 @@ section { scroll-margin-top: 64px; }
    ========================================================================== */
 .hub { background: var(--paper-2); }
 .now { max-width: 380px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
-.now__l { display: flex; align-items: center; gap: 8px; color: var(--signal); margin-bottom: 6px; }
+.now__l { display: flex; align-items: center; gap: 8px; color: #bf3b0f; margin-bottom: 6px; } /* orange foncé : 4,7:1 sur le papier (l'orange vif n'atteint que 2,7:1) */
 .now p:last-child { font-size: .95rem; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
