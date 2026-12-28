@@ -389,7 +389,7 @@ section { scroll-margin-top: 64px; }
    ========================================================================== */
 .hub { background: var(--paper-2); }
 .now { max-width: 380px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
-.now__l { display: flex; align-items: center; gap: 8px; color: var(--signal); margin-bottom: 6px; }
+.now__l { display: flex; align-items: center; gap: 8px; color: #bf3b0f; margin-bottom: 6px; } /* orange foncé : 4,7:1 sur le papier (l'orange vif n'atteint que 2,7:1) */
 .now p:last-child { font-size: .95rem; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
@@ -959,8 +959,7 @@ html.is-morph::view-transition-old(root), html.is-morph::view-transition-new(roo
 /* ==========================================================================
    Mobile & tablette (la version ordinateur n'est pas touchée)
    ========================================================================== */
-.menubtn, .mnav, .skills-m, .grid-more { display: none; }
-.card.is-folded { display: none; }
+.menubtn, .mnav, .skills-m, .grid-pos, .skills-more { display: none; }
 
 @media (max-width: 820px) {
     /* Menu : bouton deux traits qui devient une croix, panneau plein écran */
@@ -1000,11 +999,24 @@ html.is-morph::view-transition-old(root), html.is-morph::view-transition-new(roo
     /* Compétences : la grille de points devient une liste lisible au doigt (mobile et tablette) */
     .matrix-wrap { display: none; }
     .skills-m { display: grid; list-style: none; border: 1px solid var(--line); border-radius: var(--radius); background: #f5f5f1; overflow: hidden; }
-    .skills-m li { display: grid; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+    .skills-m li { border-bottom: 1px solid var(--line); }
     .skills-m li:last-child { border-bottom: 0; }
-    .skills-m .skill-btn { font-size: .98rem; justify-content: space-between; width: 100%; }
+    /* Repliée : le nom et le nombre de projets sur une ligne ; ouverte : les projets puis « Voir les projets » */
+    .skills-m summary {
+        display: flex; align-items: baseline; gap: 12px; padding: 13px 16px;
+        list-style: none; cursor: pointer; font-size: .98rem; -webkit-tap-highlight-color: transparent;
+    }
+    .skills-m summary::-webkit-details-marker { display: none; }
+    .skills-m summary::after { content: '+'; flex: none; width: 14px; font: 500 1rem var(--f-mono); color: var(--blue); text-align: center; transition: transform .25s var(--ease); }
+    .skills-m details[open] summary::after { transform: rotate(45deg); }
+    .skills-m__n { flex: none; margin-left: auto; font-size: .7rem; color: var(--muted); }
+    .skills-m details > div { margin: 0 16px; }
+    .skills-m .skills-m__go { margin: 12px 16px 14px; font-size: .74rem; text-transform: uppercase; color: var(--blue); gap: 6px; }
     .skills-m .skill-btn span { opacity: 1; transform: none; }
     .skills-m__p { display: flex; flex-wrap: wrap; gap: 6px; }
+    .skills-m li.is-folded { display: none; }
+    .skills-more { display: flex; margin: 18px auto 0; }
+    .skills-more[hidden] { display: none; }
     .skills-m__p button {
         padding: 6px 10px; border-radius: 999px; background: var(--blue); color: var(--paper);
         font: 500 .72rem var(--f-mono); letter-spacing: .02em;
@@ -1012,9 +1024,32 @@ html.is-morph::view-transition-old(root), html.is-morph::view-transition-new(roo
 }
 
 @media (max-width: 720px) {
-    /* Projets : 6 cartes puis « voir les autres » */
-    .grid-more { display: flex; margin: 18px auto 0; }
-    .grid-more[hidden] { display: none; }
+    /* Projets : une rangée qui défile de côté, carte par carte, au lieu de 18 cartes empilées (3 800 px) */
+    .grid {
+        display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+        margin: 0 calc(var(--pad) * -1); padding: 6px var(--pad) 8px; scroll-padding-inline: var(--pad); scrollbar-width: none;
+    }
+    .grid::-webkit-scrollbar { display: none; }
+    .card, .card.is-wide { flex: 0 0 min(84%, 360px); scroll-snap-align: start; }
+    .card.is-wide .cover { aspect-ratio: 16 / 9; }
+    .card.is-wide .cover__sig { font-size: clamp(1.8rem, 4.2vw, 3.6rem); }
+    .grid-pos { display: flex; align-items: center; gap: 14px; margin-top: 12px; font-size: .72rem; color: var(--muted); }
+    .grid-pos[hidden] { display: none; }
+    .grid-pos__bar { flex: 1; height: 2px; border-radius: 2px; background: var(--line); overflow: hidden; }
+    .grid-pos__bar i { display: block; height: 100%; background: var(--blue); transform-origin: left; transition: transform .3s var(--ease); }
+    /* Filtres sur une seule ligne qui défile */
+    .filters { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--pad) * -1) 18px; padding: 0 var(--pad); scrollbar-width: none; }
+    .filters::-webkit-scrollbar { display: none; }
+    .filters > * { flex: none; }
+    /* Aussi sur GitHub : même rangée */
+    .more ul {
+        display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; border-top: 0;
+        margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad) 6px; scroll-padding-inline: var(--pad); scrollbar-width: none;
+    }
+    .more ul::-webkit-scrollbar { display: none; }
+    .more li { flex: 0 0 min(76%, 320px); scroll-snap-align: start; }
+    .more li > a, .more li > span { align-content: start; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+    .more li > a:hover { padding-left: 16px; }
 }
 @media (max-width: 400px) {
     .brand { white-space: nowrap; font-size: .94rem; }

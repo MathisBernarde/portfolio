@@ -347,6 +347,7 @@
             </div>`;
         $('#logout').addEventListener('click', async () => { await api('logout', { body: {} }).catch(() => {}); S.me = null; renderLogin(); });
         const side = $('#side');
+        side.inert = SMALL.matches;   // fermé sur petit écran : ni clavier ni lecteur d'écran
         side.addEventListener('click', (e) => { if (e.target.closest('a')) menu(false); });
         $('#side-close').addEventListener('click', () => menu(false));
         $('#side-veil').addEventListener('click', () => menu(false));
@@ -370,6 +371,7 @@
         if (open === undefined) open = !was;
         if (open === was) return;
         side.classList.toggle('is-open', open);
+        side.inert = SMALL.matches && !open;
         document.documentElement.classList.toggle('menu-open', open);
         const t = $('#side-toggle');
         if (t) t.setAttribute('aria-expanded', String(open));
@@ -377,7 +379,7 @@
         else if (t && side.contains(document.activeElement)) t.focus({ preventScroll: true });
     }
     addEventListener('keydown', (e) => { if (e.key === 'Escape') menu(false); });
-    SMALL.addEventListener('change', () => { if (!SMALL.matches) menu(false); });
+    SMALL.addEventListener('change', () => { menu(false); const side = $('#side'); if (side) side.inert = SMALL.matches && !side.classList.contains('is-open'); });
     /* Barre du haut sur petit écran : elle se cache quand on descend dans la page et revient dès qu'on remonte */
     let lastY = 0, barTick = false;
     addEventListener('scroll', () => {
