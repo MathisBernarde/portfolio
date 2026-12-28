@@ -1,43 +1,43 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Généré par tools/build-seo.mjs : ne pas modifier à la main -->
-<!-- sources: 8f043ec681d4ac6e040ff3549faaf7b4f60109bee61fc2f0b46d63bc9a2b7da1 -->
+<!-- sources: ae6aed989d6ca547468ec9ce8e557bf3b7c8621e0ba6cc13fd121dbf9ccdf6d7 -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://mathis-bernarde.fr/</loc><lastmod>2026-12-28</lastmod></url>
   <url><loc>https://mathis-bernarde.fr/en/</loc><lastmod>2026-12-28</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/todo/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/todo/</loc><lastmod>2026-12-22</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/hpb/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/hpb/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/sasp/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/sasp/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/saas/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/saas/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/park/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/park/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/adp/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/adp/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/fin/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/fin/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/recipes/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/recipes/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/gmap/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/gmap/</loc><lastmod>2026-12-24</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/job/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/job/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/srv/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/srv/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/httpd/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/httpd/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/ai/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/ai/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/agent/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/agent/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/qp/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/qp/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/conv/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/conv/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/resto/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/resto/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/projets/folio/</loc><lastmod>2026-12-16</lastmod></url>
-  <url><loc>https://mathis-bernarde.fr/en/projects/folio/</loc><lastmod>2026-12-16</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/todo/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/todo/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/hpb/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/hpb/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/sasp/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/sasp/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/saas/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/saas/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/park/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/park/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/adp/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/adp/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/fin/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/fin/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/recipes/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/recipes/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/gmap/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/gmap/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/job/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/job/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/srv/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/srv/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/httpd/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/httpd/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/ai/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/ai/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/agent/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/agent/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/qp/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/qp/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/conv/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/conv/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/resto/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/resto/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/projets/folio/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://mathis-bernarde.fr/en/projects/folio/</loc><lastmod>2026-12-28</lastmod></url>
 </urlset>

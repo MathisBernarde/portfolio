@@ -516,6 +516,7 @@ function renderSheet(id, { animate = true } = {}) {
         ${p.metrics ? `<dl class="sx sheet__metrics" ${d()}>${p.metrics.map((m) =>
             `<div><dt class="mono">${esc(m.l)}</dt><dd>${esc(m.n)}</dd></div>`).join('')}</dl>` : ''}
         ${p.role ? `<p class="sx sheet__role" ${d()}><span class="mono">${tt.role}</span><span>${esc(p.role)}</span></p>` : ''}
+        ${p.quote ? `<figure class="sx sheet__quote" ${d()}><blockquote><p>${esc(p.quote.text)}</p></blockquote><figcaption class="mono">${esc(p.quote.who)}</figcaption></figure>` : ''}
         <div class="sx sheet__duo" ${d()}>
             <section><h4 class="mono">${tt.need}</h4><p>${esc(p.need)}</p></section>
             <section><h4 class="mono">${tt.delivered}</h4><p>${esc(p.delivered)}</p></section>
