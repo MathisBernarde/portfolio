@@ -459,8 +459,12 @@ final class Search
             sitemaps, referring, rich, link, error) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $log = $this->db->prepare('INSERT IGNORE INTO gsc_inspect_log (url, at, verdict, coverage) VALUES (?, ?, ?, ?)');
         $n = 0;
-        // Par lots de 8 en même temps (quota de Google : 600 inspections par minute, 2000 par jour et par propriété)
-        foreach (array_chunk($urls, 8) as $batch) {
+        // Par lots de 8 en même temps (quota de Google : 600 inspections par minute, 2000 par jour et par propriété).
+        // Une erreur passagère de Google (500, 503, pas de réponse) est retentée une fois, après les autres pages.
+        $queue = array_chunk($urls, 8);
+        $again = [];
+        $retried = [];
+        while ($batch = array_shift($queue)) {
             $reqs = [];
             foreach ($batch as $u) $reqs[] = ['POST', $this->gUrl('inspect'), json_encode(['inspectionUrl' => $u, 'siteUrl' => self::gSite(), 'languageCode' => 'fr-FR'], JSON_UNESCAPED_SLASHES),
                 ['Authorization: Bearer ' . $this->gToken(), 'Content-Type: application/json']];
@@ -469,6 +473,7 @@ final class Search
                 $u = $batch[$j];
                 $res = json_decode($raw, true);
                 if ($code !== 200) {
+                    if (($code === 0 || $code >= 500) && !isset($retried[$u])) { $retried[$u] = true; $again[] = $u; continue; }
                     $this->fail('Google inspection ' . $u, 'HTTP ' . $code . ' ' . self::cut($res['error']['message'] ?? ($code ? $raw : 'pas de réponse'), 200));
                     if ($code === 429 || $code === 403) $stop = true;
                     continue;
@@ -493,6 +498,7 @@ final class Search
                 $n++;
             }
             if ($stop) break;
+            if (!$queue && $again) { sleep(2); $queue = array_chunk($again, 8); $again = []; }
         }
         return $n;
     }
