@@ -444,6 +444,7 @@
         <span>© <span id="year">2026</span> Mathis Bernardé</span>
         <span data-i18n="footer_made">Sans framework, sans template.</span>
         <button type="button" class="footer__link" id="privacy-open" data-i18n="footer_privacy">Confidentialité</button>
+        <button type="button" class="footer__link" id="legal-open" data-i18n="footer_legal">Mentions légales</button>
         <a href="#top" data-i18n="footer_top">Haut de page ↑</a>
     </footer>
 
@@ -467,6 +468,22 @@
                 <div><dt class="mono" data-i18n="pv_rights_t">Vos droits</dt><dd data-i18n="pv_rights">« Do Not Track » et « Global Privacy Control » sont respectés : avec eux, rien n'est envoyé ni gardé dans votre navigateur. Pour toute question, écrivez-moi via le formulaire.</dd></div>
             </dl>
             <p class="pdlg__credit mono"><a href="https://db-ip.com" rel="noopener" target="_blank">IP Geolocation by DB-IP</a></p>
+        </div>
+    </dialog>
+
+    <dialog class="pdlg" id="legal" aria-labelledby="legal-title">
+        <div class="pdlg__in">
+            <header class="pdlg__head">
+                <h2 id="legal-title" data-i18n="lg_title">Mentions légales</h2>
+                <button class="sheet__close" type="button" id="legal-close" aria-label="Fermer" data-i18n-attr="aria-label:close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </header>
+            <dl class="pdlg__list">
+                <div><dt class="mono" data-i18n="lg_pub_t">Éditeur</dt><dd data-i18n="lg_pub">Mathis Bernardé, à titre personnel, également directeur de la publication. Contact&nbsp;: le formulaire de contact de ce site.</dd></div>
+                <div><dt class="mono" data-i18n="lg_host_t">Hébergement</dt><dd data-i18n="lg_host">Sur un serveur que j'administre moi-même, loué à Oracle France SAS (Oracle Cloud Infrastructure), 15 boulevard Charles de Gaulle, 92700 Colombes, France, +33&nbsp;1&nbsp;57&nbsp;60&nbsp;20&nbsp;20. Centre de données&nbsp;: région de Paris.</dd></div>
+                <div><dt class="mono" data-i18n="lg_domain_t">Nom de domaine</dt><dd data-i18n="lg_domain">mathis-bernarde.fr, enregistré chez OVH SAS, 2 rue Kellermann, 59100 Roubaix, France.</dd></div>
+                <div><dt class="mono" data-i18n="lg_ip_t">Propriété intellectuelle</dt><dd data-i18n="lg_ip">Le code source est public sur GitHub, sous licence MIT&nbsp;: il peut être réutilisé en citant son auteur. Les textes, la photo, les vidéos et le logo restent ma propriété et ne peuvent pas être repris sans mon accord. Polices Archivo, Geist et Geist Mono&nbsp;: SIL Open Font License 1.1.</dd></div>
+                <div><dt class="mono" data-i18n="lg_data_t">Données personnelles</dt><dd data-i18n="lg_data">Ce qui est mesuré, combien de temps c'est gardé et comment le refuser&nbsp;: fenêtre «&nbsp;Confidentialité&nbsp;», en bas de chaque page.</dd></div>
+            </dl>
         </div>
     </dialog>
 

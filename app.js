@@ -1464,3 +1464,15 @@ if (talk && project(talk[1])) {
         render(); dlg.showModal();
     }
 })();
+
+/* Mentions légales : même fenêtre que Confidentialité ; #mentions-legales l'ouvre depuis les pages de fiche */
+(function legal() {
+    const dlg = $('#legal');
+    $('#legal-open').addEventListener('click', () => dlg.showModal());
+    $('#legal-close').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    if (location.hash === '#mentions-legales') {
+        history.replaceState(null, '', location.pathname + location.search);
+        dlg.showModal();
+    }
+})();

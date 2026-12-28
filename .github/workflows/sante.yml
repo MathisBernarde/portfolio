@@ -2,6 +2,7 @@
 #   1. les pages publiques répondent (serveur, Apache, DNS, certificat) ;
 #   2. /sante répond « ok » : tâche de nuit, Google et Bing, sauvegarde et sa copie sur le PC,
 #      certificats des sites du serveur, disque, échéance de security.txt (server/public/sante.php).
+#      La page est privée : sans le jeton (secret SANTE_TOKEN du dépôt), elle répond 404.
 # GitHub met en pause les tâches planifiées d'un dépôt public sans activité depuis 60 jours :
 # un commit (ou « Enable workflow » dans l'onglet Actions) les relance.
 name: Santé du site
@@ -26,7 +27,9 @@ jobs:
             [ "$code" = 200 ] || exit 1
           done
       - name: Serveur (/sante)
+        env:
+          JETON: ${{ secrets.SANTE_TOKEN }}
         run: |
-          r=$(curl -s --retry 3 --retry-delay 20 --max-time 20 https://mathis-bernarde.fr/sante || true)
+          r=$(curl -s --retry 3 --retry-delay 20 --max-time 20 -H "X-Sante-Jeton: $JETON" https://mathis-bernarde.fr/sante || true)
           echo "$r"
           [ "$r" = ok ]
