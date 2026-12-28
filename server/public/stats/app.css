@@ -267,12 +267,16 @@ details.visit[open] summary::before { transform: rotate(90deg); }
 @media (max-width: 1180px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 900px) {
     .shell { grid-template-columns: 1fr; }
-    /* Menu par-dessus la page, refermable (croix, voile, Échap, glissement), invisible et hors du clavier une fois fermé */
+    /* Menu par-dessus la page, refermable (croix, voile, Échap, glissement), hors du clavier une fois fermé (inert, posé par app.js).
+       Hauteur = écran visible (haut et bas à 0, pas 100vh : sur iPhone, 100vh passe sous la barre de Safari).
+       Pas de visibility: hidden : Safari iOS ne rendait pas défilable un menu qui avait été caché ainsi. */
     .side {
-        position: fixed; inset: 0 auto 0 0; z-index: 30; width: min(280px, 86vw); overscroll-behavior: contain;
-        transform: translateX(-100%); visibility: hidden; transition: transform .35s var(--ease), visibility 0s .35s;
+        position: fixed; inset: 0 auto 0 0; z-index: 30; width: min(280px, 86vw); height: auto;
+        overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y;
+        padding-bottom: max(20px, env(safe-area-inset-bottom));
+        transform: translateX(-100%); transition: transform .35s var(--ease);
     }
-    .side.is-open { transform: none; visibility: visible; transition: transform .35s var(--ease); box-shadow: 40px 0 80px rgba(0, 0, 0, .4); }
+    .side.is-open { transform: none; box-shadow: 40px 0 80px rgba(0, 0, 0, .4); }
     .side__close { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: rgba(238, 238, 233, .08); color: var(--paper); }
     .side__close:hover, .side__close:focus-visible { background: rgba(238, 238, 233, .18); }
     .side__close .i { width: 20px; height: 20px; }
