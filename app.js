@@ -79,7 +79,7 @@ function setLangButtons(lang) {
     $$('.lang__btn').forEach((b) => {
         const on = b.dataset.lang === lang;
         b.classList.toggle('is-on', on);
-        b.setAttribute('aria-pressed', on);
+        if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
     });
     $('.lang').dataset.active = lang;
 }
@@ -1329,7 +1329,13 @@ async function switchLang(lang, btn, src = 'button') {
     }
     switching = false;
 }
-$$('.lang__btn').forEach((b) => b.addEventListener('click', () => { hideLangHint('used'); switchLang(b.dataset.lang, b); }));
+// Liens /  et /en/ (lisibles par les moteurs) ; un clic simple garde la bascule animée sans recharger la page
+$$('.lang__btn').forEach((b) => b.addEventListener('click', (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;   // nouvel onglet : le lien fait son travail
+    e.preventDefault();
+    hideLangHint('used');
+    switchLang(b.dataset.lang, b);
+}));
 
 /* Invitation à lire le site dans l'autre langue.
    Apparaît à chaque visite et reste tant que la personne est en haut de page : elle se range
