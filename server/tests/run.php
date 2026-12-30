@@ -152,6 +152,19 @@ check('accueil anglais : bouton EN actif dès le HTML', str_contains($rd('en/ind
 preg_match('/function initialLang\(\) \{[\s\S]*?\n\}/', $rd('app.js'), $il);
 check('accueil : la langue de départ ne dépend pas du navigateur (sinon / et /en/ sont des doublons pour Google)',
     isset($il[0]) && !preg_match('/navigator|BROWSER_FR/', $il[0]) && str_contains($il[0], "return 'fr';"));
+// Langue du visiteur : les expressions sont lues dans la configuration d'Apache, pas recopiées ici
+$conf = $rd('server/apache/folio-common.conf');
+preg_match_all('~^RewriteCond %\{HTTP:Accept-Language\} (!?)(\S+(?: \S+)*?) \[NC\]$~m', $conf, $al, PREG_SET_ORDER);
+check('langue du visiteur : deux conditions sur Accept-Language dans la configuration Apache', count($al) === 2 && $al[0][1] === '' && $al[1][1] === '!');
+$toEn = fn (string $h) => count($al) === 2 && preg_match('~' . $al[0][2] . '~i', $h) === 1 && preg_match('~' . $al[1][2] . '~i', $h) === 0;
+foreach ([
+    '' => false, '*' => false,   // robots des moteurs : aucune langue annoncée, jamais redirigés
+    'fr' => false, 'fr-FR,fr;q=0.9,en-US;q=0.8,en;q=0.7' => false, 'fr-CA' => false, 'de,fr;q=0.9,en;q=0.8' => false,
+    'en-US,en;q=0.9' => true, 'en-US,en;q=0.9,fr;q=0.8' => true, 'en-FR,en' => true, 'de-DE,de;q=0.9' => true,
+    'es-ES,es;q=0.9,en;q=0.8,fr;q=0.7' => true, 'zh-CN' => true, 'fy-NL,nl;q=0.8' => true,
+] as $h => $want) check('langue du visiteur « ' . ($h ?: 'aucune') . ' » → ' . ($want ? 'anglais' : 'français'), $toEn($h) === $want);
+check('langue du visiteur : redirection temporaire (302), jamais permanente', preg_match_all('~^RewriteRule \^/\S+ /en/\S+ \[R=302,L\]$~m', $conf) === 2);
+check('langue du visiteur : le bouton FR de la page anglaise passe par ?lang=fr (pas de retour forcé vers /en/)', str_contains($rd('app.js'), "location.href = '/?lang=fr'") && str_contains($conf, '%{QUERY_STRING} !(?:^|&)lang='));
 check('robots.txt déclare le plan du site', str_contains($rd('robots.txt'), 'Sitemap: https://mathis-bernarde.fr/sitemap.xml'));
 check('robots.txt n\'interdit pas /stats (son noindex doit rester lisible)', !preg_match('~^Disallow:\s*/stats/?\s*$~m', $rd('robots.txt')));
 $keys = array_filter(glob("$root/*.txt") ?: [], fn ($f) => preg_match('/^[0-9a-f]{32}$/', basename($f, '.txt')) && trim((string) file_get_contents($f)) === basename($f, '.txt'));

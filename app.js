@@ -97,10 +97,9 @@ function applyLang(lang) {
     langHooks.forEach((fn) => fn());
 }
 
-/* La page / reste en français tant que la personne n'a pas choisi l'anglais, même si son navigateur
-   est en anglais : c'est le cas du robot de Google, qui voyait donc deux fois la page anglaise
-   (/ et /en/) et refusait la seconde comme doublon. La bulle propose l'anglais à ces visiteurs. */
-const BROWSER_FR = (navigator.language || 'fr').toLowerCase().startsWith('fr');
+/* La langue du navigateur est suivie par le serveur (server/apache/folio-common.conf) : il envoie sur /en/
+   les visiteurs qui ne préfèrent pas le français. Ici, jamais : traduire / sur place donnait deux pages
+   anglaises (/ et /en/), et Google refusait la seconde comme doublon. */
 function initialLang() {
     if (PAGE_EN) return 'en';
     const q = new URLSearchParams(location.search).get('lang');
@@ -1317,7 +1316,7 @@ async function switchLang(lang, btn, src = 'button') {
     // La page anglaise n'a pas le texte français : on rejoint la page française
     if (PAGE_EN && lang === 'fr') {
         try { localStorage.setItem('lang', 'fr'); } catch { /* stockage bloqué */ }
-        location.href = '/' + location.hash;
+        location.href = '/?lang=fr' + location.hash;   // ?lang : le serveur ne renvoie pas vers /en/
         return;
     }
     if (window.Tsunami && !reduceMotion) track('egg', 'tsunami');
@@ -1344,8 +1343,7 @@ $$('.lang__btn').forEach((b) => b.addEventListener('click', (e) => {
 /* Invitation à lire le site dans l'autre langue.
    Apparaît à chaque visite et reste tant que la personne est en haut de page : elle se range
    quand on descend et revient quand on remonte. Elle s'arrête quand on change de langue,
-   ou pour tout l'onglet si on la ferme. ?hint la force (pour tester).
-   Navigateur pas en français : elle arrive plus tôt et parle anglais. */
+   ou pour tout l'onglet si on la ferme. ?hint la force (pour tester). */
 const langHint = $('#langhint');
 let hintReady = false, hintDone = false, hintOn = false, hintT = 0, hintRaf = 0, hintShownOnce = false;
 function showLangHint(on) {
@@ -1355,10 +1353,6 @@ function showLangHint(on) {
     cancelAnimationFrame(hintRaf);
     $('.lang').classList.toggle('is-inviting', on);
     if (on) {
-        const label = $('[data-i18n="lang_hint"]', langHint);
-        const inEn = LANG === 'en' || !BROWSER_FR;
-        if (LANG === 'fr' && inEn) label.textContent = EN.lang_hint_fr;
-        label.lang = inEn ? 'en' : 'fr';
         langHint.hidden = false;
         // la pointe de la bulle vise le bouton de l'autre langue
         const target = $(`.lang__btn[data-lang="${LANG === 'fr' ? 'en' : 'fr'}"]`).getBoundingClientRect();
@@ -1381,7 +1375,7 @@ function hideLangHint(reason) {
     try { hintDone = sessionStorage.getItem('langhint-closed') === '1'; } catch { /* stockage bloqué */ }
     if (new URLSearchParams(location.search).has('hint')) hintDone = false;
     if (hintDone) return;
-    setTimeout(() => { hintReady = true; updateLangHint(); }, BROWSER_FR ? 4000 : 1000);
+    setTimeout(() => { hintReady = true; updateLangHint(); }, 4000);
     let raf = 0;
     addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; updateLangHint(); }); }, { passive: true });
     sheet.addEventListener('close', () => nextPaint().then(updateLangHint)); // lit des positions : après l'affichage
@@ -1401,7 +1395,16 @@ const offIO = new IntersectionObserver((entries) => {
 $$('main > section, footer').forEach((s) => offIO.observe(s));
 
 /* Premier affichage */
+// Déjà venu et français choisi, mais envoyé sur /en/ par le serveur : retour à la version choisie
+// (un lien ouvert directement vers /en/ reste en anglais)
+if (PAGE_EN && performance.getEntriesByType('navigation')[0]?.redirectCount > 0) {
+    let chosen = null;
+    try { chosen = localStorage.getItem('lang'); } catch { /* stockage bloqué */ }
+    if (chosen === 'fr') location.replace('/?lang=fr' + location.hash);
+}
 const startLang = initialLang();
+// ?lang=fr a servi : l'adresse redevient /
+if (!PAGE_EN && /^\?lang=fr$/.test(location.search)) history.replaceState(history.state, '', '/' + location.hash);
 if (startLang === 'en') applyLang('en');
 else { applyStatic('fr'); renderDynamic(); }
 if (deep) openSheet(deep[1], 'link');
