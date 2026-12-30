@@ -202,6 +202,10 @@ function homeEn(indexHtml) {
     html = head + translate(body);
     // Chemins relatifs → absolus : la page vit dans /en/ (et la CSP interdit <base>)
     html = html.replace(/(\s(?:src|href|poster)=")(?!https?:|\/|#|mailto:|data:|tel:)([^"]+")/g, '$1/$2');
+    // Bouton de langue actif : EN (sans attendre le JavaScript)
+    html = html.replace('class="lang__btn is-on" href="/" hreflang="fr" data-lang="fr" aria-current="true"', 'class="lang__btn" href="/" hreflang="fr" data-lang="fr"')
+        .replace('class="lang__btn" href="/en/" hreflang="en" data-lang="en"', 'class="lang__btn is-on" href="/en/" hreflang="en" data-lang="en" aria-current="true"')
+        .replace('<div class="lang" ', '<div class="lang" data-active="en" ');
     // Les articles ont leur version anglaise
     html = html.replace(/href="\/articles\//g, 'href="/en/articles/');
     return html.replace('<body', '<!-- Page générée par tools/build-seo.mjs depuis index.html et i18n.js : ne pas modifier à la main -->\n<body');
