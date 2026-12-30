@@ -76,7 +76,7 @@ Déposer `assets/videos/<id>.mp4`, puis ajouter `video: { src: 'assets/videos/<i
 
 - Les textes de la page sont écrits en français dans `index.html` et marqués `data-i18n="clé"`.
 - Leur version anglaise est dans l'objet `EN` de `i18n.js`.
-- La langue de départ suit, dans l'ordre : la page `/en/` (toujours en anglais), `?lang=en` dans l'adresse, le dernier choix du visiteur, puis la langue du navigateur.
+- La langue de départ suit, dans l'ordre : la page `/en/` (toujours en anglais), `?lang=en` dans l'adresse, le dernier choix du visiteur, puis le français. La langue du navigateur ne change pas la page (le robot de Google a un navigateur en anglais : il prenait `/` pour une copie de `/en/`) ; elle sert seulement à proposer l'anglais dans une bulle.
 
 ## Contact et protection de l'adresse email
 

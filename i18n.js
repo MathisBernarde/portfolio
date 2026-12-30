@@ -124,6 +124,7 @@ const EN = {
     ph_name: 'First Last',
     ph_email: 'you@company.com',
     lang_hint: 'This site is also available in French',
+    lang_hint_fr: 'This site is also available in English', // page française, navigateur pas en français
     close: 'Close',
     mail_copy: 'Copy',
     mail_write: 'Open my mail app',

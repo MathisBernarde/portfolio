@@ -147,6 +147,11 @@ preg_match('/<!-- sources: ([0-9a-f]{64}) -->/', $sitemap, $mm);
 check('pages de référencement à jour : lancer node tools/build-seo.mjs', ($mm[1] ?? '') === hash('sha256', implode("\0", $src)));
 check('accueil : lien vers la version anglaise (Google suit les liens, pas les boutons)', str_contains($rd('index.html'), 'href="/en/" hreflang="en"'));
 check('accueil anglais : lien vers la version française', str_contains($rd('en/index.html'), 'href="/" hreflang="fr"'));
+check('accueil anglais : bouton EN actif dès le HTML', str_contains($rd('en/index.html'), 'class="lang__btn is-on" href="/en/"') && !str_contains($rd('en/index.html'), 'class="lang__btn is-on" href="/"'));
+// Le robot de Google a un navigateur en anglais : si / suivait la langue du navigateur, il y verrait une copie de /en/
+preg_match('/function initialLang\(\) \{[\s\S]*?\n\}/', $rd('app.js'), $il);
+check('accueil : la langue de départ ne dépend pas du navigateur (sinon / et /en/ sont des doublons pour Google)',
+    isset($il[0]) && !preg_match('/navigator|BROWSER_FR/', $il[0]) && str_contains($il[0], "return 'fr';"));
 check('robots.txt déclare le plan du site', str_contains($rd('robots.txt'), 'Sitemap: https://mathis-bernarde.fr/sitemap.xml'));
 check('robots.txt n\'interdit pas /stats (son noindex doit rester lisible)', !preg_match('~^Disallow:\s*/stats/?\s*$~m', $rd('robots.txt')));
 $keys = array_filter(glob("$root/*.txt") ?: [], fn ($f) => preg_match('/^[0-9a-f]{32}$/', basename($f, '.txt')) && trim((string) file_get_contents($f)) === basename($f, '.txt'));
