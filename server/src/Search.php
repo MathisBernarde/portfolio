@@ -20,6 +20,7 @@ final class Search
     public const TYPES = ['web', 'image', 'video', 'news', 'discover', 'googleNews'];
     /** Types qui acceptent la dimension « requête » */
     private const WITH_QUERY = ['web', 'image', 'video', 'news'];
+    private const BING_URLS_PER_RUN = 10;   // adresses vérifiées par passage (Bing limite les appels par site)
     private const SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
     /** Pays : ISO 3166 alpha-3 (Google) → alpha-2 (drapeaux et noms du tableau de bord) */
     private const ISO3 = 'afgAFalaAXalbALdzaDZasmASandADagoAOaiaAIataAQatgAGargARarmAMabwAWausAUautATazeAZbhsBSbhrBHbgdBDbrbBBblrBYbelBEblzBZbenBJbmuBMbtnBTbolBObesBQbihBAbwaBWbvtBVbraBRiotIObrnBNbgrBGbfaBFbdiBIcpvCVkhmKHcmrCMcanCAcymKYcafCFtcdTDchlCLchnCNcxrCXcckCCcolCOcomKMcogCGcodCDcokCKcriCRcivCIhrvHRcubCUcuwCWcypCYczeCZdnkDKdjiDJdmaDMdomDOecuECegyEGslvSVgnqGQeriERestEEswzSZethETflkFKfroFOfjiFJfinFIfraFRgufGFpyfPFatfTFgabGAgmbGMgeoGEdeuDEghaGHgibGIgrcGRgrlGLgrdGDglpGPgumGUgtmGTggyGGginGNgnbGWguyGYhtiHThmdHMvatVAhndHNhkgHKhunHUislISindINidnIDirnIRirqIQirlIEimnIMisrILitaITjamJMjpnJPjeyJEjorJOkazKZkenKEkirKIprkKPkorKRkwtKWkgzKGlaoLAlvaLVlbnLBlsoLSlbrLRlbyLYlieLIltuLTluxLUmacMOmdgMGmwiMWmysMYmdvMVmliMLmltMTmhlMHmtqMQmrtMRmusMUmytYTmexMXfsmFMmdaMDmcoMCmngMNmneMEmsrMSmarMAmozMZmmrMMnamNAnruNRnplNPnldNLnclNCnzlNZnicNInerNEngaNGniuNUnfkNFmkdMKmnpMPnorNOomnOMpakPKplwPWpsePSpanPApngPGpryPYperPEphlPHpcnPNpolPLprtPTpriPRqatQAreuRErouROrusRUrwaRWblmBLshnSHknaKNlcaLCmafMFspmPMvctVCwsmWSsmrSMstpSTsauSAsenSNsrbRSsycSCsleSLsgpSGsxmSXsvkSKsvnSIslbSBsomSOzafZAsgsGSssdSSespESlkaLKsdnSDsurSRsjmSJsweSEcheCHsyrSYtwnTWtjkTJtzaTZthaTHtlsTLtgoTGtklTKtonTOttoTTtunTNturTRtkmTMtcaTCtuvTVugaUGukrUAareAEgbrGBusaUSumiUMuryUYuzbUZvutVUvenVEvnmVNvgbVGvirVIwlfWFeshEHyemYEzmbZMzweZWxkkXK';
@@ -689,8 +690,15 @@ final class Search
     {
         $up = $this->db->prepare('REPLACE INTO bing_urls (url, http_status, discovered, last_crawled, size, anchors, is_page, children, clicks, impressions, checked_at, error)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        // Bing refuse les appels trop rapprochés pour un même site (« ThrottleHost ») : 10 adresses par passage,
+        // jamais vérifiées ou en erreur d'abord, puis les plus anciennes, avec 1 s entre deux adresses.
+        // Refus de Bing : on s'arrête et on garde les données d'avant ; le passage suivant reprend.
+        $prev = $this->db->query('SELECT url, checked_at, error IS NOT NULL bad FROM bing_urls')->fetchAll(PDO::FETCH_UNIQUE);
+        $urls = array_slice(self::sitemapUrls(), 0, 200);
+        usort($urls, static fn($a, $b) => [isset($prev[$a]) && !$prev[$a]['bad'], $prev[$a]['checked_at'] ?? ''] <=> [isset($prev[$b]) && !$prev[$b]['bad'], $prev[$b]['checked_at'] ?? '']);
         $n = 0;
-        foreach (array_slice(self::sitemapUrls(), 0, 200) as $u) {
+        foreach (array_slice($urls, 0, self::BING_URLS_PER_RUN) as $k => $u) {
+            if ($k && !self::$transport) usleep(1000000);
             try {
                 $i = $this->bGet('GetUrlInfo', ['siteUrl' => $su, 'url' => $u]) ?: [];
                 $t = [];
@@ -699,7 +707,9 @@ final class Search
                     (int)($i['DocumentSize'] ?? 0), (int)($i['AnchorCount'] ?? 0), (int)!empty($i['IsPage']), (int)($i['TotalChildUrlCount'] ?? 0),
                     (int)($t['Clicks'] ?? 0), (int)($t['Impressions'] ?? 0), now(), null]);
             } catch (Throwable $e) {
-                $up->execute([self::cut($u, 255), null, null, null, 0, 0, 0, 0, 0, 0, now(), self::cut(preg_replace('/apikey=[^&\s]+/i', '', $e->getMessage()), 255)]);
+                $msg = preg_replace('/apikey=[^&\s]+/i', '', $e->getMessage());
+                if (str_contains($msg, 'ThrottleHost')) break;
+                $up->execute([self::cut($u, 255), null, null, null, 0, 0, 0, 0, 0, 0, now(), self::cut($msg, 255)]);
             }
             $n++;
         }
