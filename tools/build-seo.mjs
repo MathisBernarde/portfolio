@@ -413,7 +413,7 @@ function articlePage(a, lang) {
         '@graph': [
             {
                 '@type': 'BlogPosting', '@id': `${SITE}${path}#article`, headline: x.title, description: x.description, url: `${SITE}${path}`,
-                inLanguage: u.inLang, datePublished: x.date, dateModified: '__LASTMOD__', image: `${SITE}${OG.home(lang)}`,
+                inLanguage: u.inLang, datePublished: isoDateTime(x.date), dateModified: '__LASTMOD__', image: `${SITE}${OG.home(lang)}`,
                 author: { '@id': `${SITE}/#mathis` }, publisher: { '@id': `${SITE}/#mathis` }, mainEntityOfPage: { '@id': `${SITE}${path}` },
             },
             { '@type': 'WebPage', '@id': `${SITE}${path}`, url: `${SITE}${path}`, name: x.title, inLanguage: u.inLang, isPartOf: { '@id': `${SITE}/#site` } },
@@ -436,7 +436,7 @@ function articlesIndex(lang) {
             {
                 '@type': 'Blog', '@id': `${SITE}${path}#blog`, name: u.articlesTitle, description: u.articlesDesc, url: `${SITE}${path}`, inLanguage: u.inLang,
                 author: { '@id': `${SITE}/#mathis` }, dateModified: '__LASTMOD__',
-                blogPost: ARTICLES.map((a) => ({ '@type': 'BlogPosting', headline: a[lang].title, url: `${SITE}${URLS.article(a.slug)[lang]}`, datePublished: a[lang].date })),
+                blogPost: ARTICLES.map((a) => ({ '@type': 'BlogPosting', headline: a[lang].title, url: `${SITE}${URLS.article(a.slug)[lang]}`, datePublished: isoDateTime(a[lang].date) })),
             },
             { '@type': 'Person', '@id': `${SITE}/#mathis`, name: NAME, url: `${SITE}/`, sameAs: [GITHUB, LINKEDIN] },
         ],
@@ -465,12 +465,15 @@ const state = existsSync(join(ROOT, statePath)) ? JSON.parse(read(statePath)) : 
 const nextState = {};
 const data = ['i18n.js', 'projects.js', 'projects.en.js'].map(read).join('\0');
 
+/* Date et heure ISO 8601 avec fuseau, exigées par Google dans les données structurées (une date seule est refusée) */
+const isoDateTime = (d) => `${d}T12:00:00+01:00`;
+
 /* Date de dernière modification : celle d'avant, sauf si le contenu a changé */
 function stamp(path, html, extra = '') {
     const h = sha(html + '\0' + extra);
     const d = state[path] && state[path].h === h ? state[path].d : today;
     nextState[path] = { h, d };
-    return html.replace(/__LASTMOD__/g, d);
+    return html.replace(/__LASTMOD__/g, isoDateTime(d));
 }
 
 const pages = []; // [chemin public, fichier]

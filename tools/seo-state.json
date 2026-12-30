@@ -1,11 +1,11 @@
 {
  "/": {
-  "h": "c963f838e3c2d1ca1f0c3ce7030452fd9738245d7a0d206b6c15511e1c007a59",
-  "d": "2026-12-28"
+  "h": "235d601a9961cdcc76464630c78795652f206a98f49267eb5d60141436261f83",
+  "d": "2026-12-30"
  },
  "/en/": {
-  "h": "9766dc23a73ee4d19ccf0969f571da69375e84f7a0e3f8c8f9c8d937fc5d1959",
-  "d": "2026-12-28"
+  "h": "6588d66e15a08a40bb6d97b84286723abb14e10ec8ccc6bec3bb3cc44a21bcef",
+  "d": "2026-12-30"
  },
  "/projets/todo/": {
   "h": "e31bf1410c302bcdbbb648215b3e796aa513714730b32ff289f4562fea5727b7",
@@ -152,35 +152,35 @@
   "d": "2026-12-28"
  },
  "/articles/": {
-  "h": "cbfad8febf22c974d0dfc2a4644718fc4acee21664df78416b855645f221acf9",
-  "d": "2026-12-28"
+  "h": "a0118cc75f1a88b2f58f97dfe9fc7581e7034ef5ef305a6c53c26914f869ffc7",
+  "d": "2026-12-30"
  },
  "/en/articles/": {
-  "h": "7324d46cf622ad421adcc58a459a3624a2004f27a7d31f461412580dc931a893",
-  "d": "2026-12-28"
+  "h": "1039bc4e1b5335b7b5b8a1627c5be0c49166a4b74d0f09837df5c12243e34f88",
+  "d": "2026-12-30"
  },
  "/articles/chiffrement-bout-en-bout/": {
-  "h": "64b5c8bf657e38df122c8b653d0e0060b26aaf6c72f019dc5a6f69db3672081e",
-  "d": "2026-12-28"
+  "h": "6c09fac736266f1fc39b85ce736cd6f8ab9f56cb41ff0a0748ba1610e5b90a0e",
+  "d": "2026-12-30"
  },
  "/en/articles/chiffrement-bout-en-bout/": {
-  "h": "aaf64a0841c6c6229275288878f1f395922d6e3022764ac7dd77e9b8d5937472",
-  "d": "2026-12-28"
+  "h": "2eba0cd054a71a34051e4ad850dad7cfe6004db7b8b5fbf02c44a266b663808e",
+  "d": "2026-12-30"
  },
  "/articles/robots-sans-cookie/": {
-  "h": "277baabab151b46b7e12f1ef2cee8b049e3fde1b786d5d7e26082adfbe03f91f",
-  "d": "2026-12-28"
+  "h": "b741eda15ab0d13ced62470992737c9b21619fc3296f5e3477652da259635744",
+  "d": "2026-12-30"
  },
  "/en/articles/robots-sans-cookie/": {
-  "h": "e750cc1ece20080d31273d73e05a894733c3dad4c8e70589d4af9eb734b8166c",
-  "d": "2026-12-28"
+  "h": "dd3bf6353f846bc034fc4deaf25be48dfe7a68cb424f518f08d07e0f9c359125",
+  "d": "2026-12-30"
  },
  "/articles/serveur-1-go/": {
-  "h": "1480cb593c867caccdeaa76768c4571bc4131bda5062b54f73786c4ff000c2d0",
-  "d": "2026-12-28"
+  "h": "ed0084db84170e586ce340cda0b63733317e89f0d2f00b02b8ef5db022008c1f",
+  "d": "2026-12-30"
  },
  "/en/articles/serveur-1-go/": {
-  "h": "ca5cdd618f2510ec1033929aa5b40238d5054709dfac09616edaae7197511a88",
-  "d": "2026-12-28"
+  "h": "46d75efde974bfa69ee9cc15bdb99f8ae6985720c697e582571c8bfb3ffecb7d",
+  "d": "2026-12-30"
  }
 }

@@ -145,6 +145,8 @@ foreach (['index.html', 'i18n.js', 'projects.js', 'projects.en.js', 'tools/build
 $sitemap = $rd('sitemap.xml');
 preg_match('/<!-- sources: ([0-9a-f]{64}) -->/', $sitemap, $mm);
 check('pages de référencement à jour : lancer node tools/build-seo.mjs', ($mm[1] ?? '') === hash('sha256', implode("\0", $src)));
+check('accueil : lien vers la version anglaise (Google suit les liens, pas les boutons)', str_contains($rd('index.html'), 'href="/en/" hreflang="en"'));
+check('accueil anglais : lien vers la version française', str_contains($rd('en/index.html'), 'href="/" hreflang="fr"'));
 check('robots.txt déclare le plan du site', str_contains($rd('robots.txt'), 'Sitemap: https://mathis-bernarde.fr/sitemap.xml'));
 check('robots.txt n\'interdit pas /stats (son noindex doit rester lisible)', !preg_match('~^Disallow:\s*/stats/?\s*$~m', $rd('robots.txt')));
 $keys = array_filter(glob("$root/*.txt") ?: [], fn ($f) => preg_match('/^[0-9a-f]{32}$/', basename($f, '.txt')) && trim((string) file_get_contents($f)) === basename($f, '.txt'));
@@ -166,6 +168,9 @@ foreach ($locs[1] as $path) {
     check("une seule balise h1 sur $path", substr_count($html, '<h1') === 1);
     preg_match('~<script type="application/ld\+json">(.*?)</script>~s', $html, $j);
     check("données structurées lisibles sur $path", isset($j[1]) && is_array(json_decode($j[1], true)));
+    // Google refuse une date seule (« Valeur de date et heure incorrecte ») : date, heure et fuseau
+    preg_match_all('~"date(?:Modified|Published)":"([^"]*)"~', $j[1] ?? '', $dd);
+    check("dates complètes dans les données structurées de $path", count(array_filter($dd[1], fn ($d) => !preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[+-]\\d{2}:\\d{2}$/', $d))) === 0, implode(' ', $dd[1]));
 }
 foreach ($alts as $path => $a) {
     // hreflang réciproques : la page de l'autre langue renvoie vers celle-ci
